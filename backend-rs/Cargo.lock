@@ -3868,11 +3868,15 @@ name = "worker-zkillboard"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "chrono",
+ "futures-util",
+ "killmail-refs",
  "killmail-value",
  "killmail-writer",
  "mq",
  "redis",
  "reqwest",
+ "runner",
  "serde",
  "serde_json",
  "sqlx",
