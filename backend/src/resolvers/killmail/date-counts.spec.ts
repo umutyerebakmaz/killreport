@@ -19,6 +19,12 @@ const { prisma, redis, filtersMaterialized } = vi.hoisted(() => ({
   filtersMaterialized: vi.fn(),
 }));
 
+// queries.ts reaches config.ts through @config/cache, and config.ts exits the
+// process when EVE_CLIENT_ID and the other required variables are unset, as
+// they are in CI. cache.ts reads only config.redis.url at load.
+vi.mock('@config/config', () => ({
+  config: { redis: { url: 'redis://unused' } },
+}));
 vi.mock('@services/prisma', () => ({ default: prisma }));
 vi.mock('@services/redis', () => ({ default: redis, redis }));
 vi.mock('./filters-materialized', () => ({ filtersMaterialized }));
