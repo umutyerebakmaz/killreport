@@ -6,14 +6,19 @@ publish.workspace = true
 
 [dependencies]
 anyhow.workspace = true
+killmail-value.workspace = true
 killmail-writer.workspace = true
 mq.workspace = true
 redis.workspace = true
 reqwest = { workspace = true, features = ["gzip"] }
 serde.workspace = true
 serde_json.workspace = true
+sqlx.workspace = true
 tokio.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
+# `#[sqlx::test]` needs the feature even with `migrations = false`; it
+# creates the throwaway databases, it runs no migration.
+sqlx = { workspace = true, features = ["migrate"] }
 wiremock.workspace = true
