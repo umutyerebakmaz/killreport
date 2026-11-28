@@ -1,0 +1,18 @@
+[package]
+name = "worker-zkillboard"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+mq.workspace = true
+redis.workspace = true
+reqwest = { workspace = true, features = ["gzip"] }
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+wiremock.workspace = true
