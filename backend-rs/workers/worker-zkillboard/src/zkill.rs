@@ -111,6 +111,13 @@ impl ZkillClient {
             response = self.send(target.as_str()).await?;
         }
         let value = Self::body(response, &url).await?;
+        match &value {
+            Value::Object(map) if map.contains_key("error") => {
+                return Err(anyhow!("{url}: zKillboard error: {}", map["error"]));
+            }
+            Value::Object(_) => {}
+            _ => return Err(anyhow!("{url}: body is not an object")),
+        }
         let stats: Stats =
             serde_json::from_value(value).with_context(|| format!("{url}: stats shape"))?;
         Ok(stats

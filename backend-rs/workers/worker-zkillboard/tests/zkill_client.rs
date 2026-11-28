@@ -174,3 +174,19 @@ async fn server_error_and_bad_json_fail() {
         assert!(!is_throttle(&err));
     }
 }
+
+#[tokio::test]
+async fn stats_error_body_is_failure() {
+    for body in [
+        serde_json::json!({"error": "something broke"}),
+        serde_json::json!([]),
+    ] {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(body))
+            .mount(&server)
+            .await;
+        let err = client(&server).stats(7).await.unwrap_err();
+        assert!(err.downcast_ref::<HttpStatusError>().is_none());
+    }
+}
