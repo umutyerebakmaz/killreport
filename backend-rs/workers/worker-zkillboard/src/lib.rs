@@ -1,6 +1,7 @@
 //! zKillboard history import: the HTTP client and the spacing every
 //! request waits on.
 
+pub mod element;
 pub mod spacer;
 pub mod zkill;
 

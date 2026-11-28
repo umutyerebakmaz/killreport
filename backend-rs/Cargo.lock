@@ -3868,6 +3868,7 @@ name = "worker-zkillboard"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "killmail-writer",
  "mq",
  "redis",
  "reqwest",

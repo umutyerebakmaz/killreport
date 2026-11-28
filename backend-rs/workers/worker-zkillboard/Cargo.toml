@@ -6,6 +6,7 @@ publish.workspace = true
 
 [dependencies]
 anyhow.workspace = true
+killmail-writer.workspace = true
 mq.workspace = true
 redis.workspace = true
 reqwest = { workspace = true, features = ["gzip"] }
