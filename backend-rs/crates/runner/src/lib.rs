@@ -69,6 +69,14 @@ pub trait Worker: Send + Sync + 'static {
         ctx: &Context<'_>,
     ) -> impl Future<Output = anyhow::Result<Processed>> + Send;
 
+    /// Read the queue body into a message. The default is
+    /// [`EntityQueueMessage::parse`]; a worker whose queue carries its own
+    /// shape (the zKillboard history queue's `characterId`) overrides this.
+    /// A body that does not parse goes down the shared failure path.
+    fn parse_message(body: &[u8]) -> Result<EntityQueueMessage, serde_json::Error> {
+        EntityQueueMessage::parse(body)
+    }
+
     /// Handle a whole message. The default hands [`Worker::handle`] its ID;
     /// a worker that needs another field of the message (the killmail syncs
     /// read `fullSync`) overrides this instead.
