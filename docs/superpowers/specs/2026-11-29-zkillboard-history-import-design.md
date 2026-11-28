@@ -89,6 +89,21 @@ https://github.com/zKillboard/zKillboard (`view/api.php`, `classes/Util.php`,
   killmail'leri etkileyen ayrı bir iş; bu aktarımdan sonra ele alınacak.
 - Sitede "geçmişimi aktar" düğmesi ya da ilerleme göstergesi. Tetikleme yalnızca
   giriş.
+- Kill tarihindeki fiyatla değer hesabı (yukarıda **Değerler**, sonraki proje).
+- Canlı akışın kaçırdıklarını zKillboard'un günlük arşiviyle
+  (`r2z2.zkillboard.com/history/YYYYMMDD.json`) dolduran saatlik bir iş
+  (EVE-KILL'in `missed_killmails`'i gibi). Ayrı iş.
+
+## Başkaları nasıl yapıyor: EVE-KILL
+
+EVE-KILL/Shrike (`f0379ab`, 2026-11-25) karakter bazlı bir zKillboard aktarımı
+yapmaz. Geçmişi bütün evren için gün gün alır: zKillboard'un günlük
+`{id: hash}` arşivi (elle çalışan komut ve son 14 günü tarayan saatlik cron) ve
+EVE Ref günlük arşivleri; giriş yapan kullanıcı için yalnızca ESI'nin son ~90
+günü (bizdeki #349). Sayfa tavanına hiç girmez. Bizden aldığımız: zKillboard
+değerlerini kullanmamak ("iki farklı cevap olmasın"), 403'ü de kısıtlama
+saymak, tanımlayıcı User-Agent. Bizim yaptığımız ve onların yapmadığı: tek bir
+karakterin 2007'ye kadar bütün geçmişini, bütün evreni indirmeden almak.
 
 ## Yaklaşım seçimi
 
@@ -231,6 +246,12 @@ Gerekçe (kullanıcı): sayfadaki item değerleri bizim fiyatlarımızla göster
 toplamı zKillboard'dan almak item toplamıyla ve dropped/destroyed ayrımıyla
 tutmaz. Sonuç: eski bir killmail zKillboard'dakinden farklı bir toplam
 gösterebilir; bu bilinçli.
+
+Fiyat **bugünkü** Jita fiyatıdır. Kill tarihindeki fiyat (EVE-KILL'in yolu:
+item başına kill gününden önceki son Jita günlük ortalaması, EVE Ref piyasa
+geçmişinden) ayrı bir proje olarak bu aktarımın hemen arkasından gelir
+(kullanıcı kararı, 2026-11-29). O gelince `backfill-values` bütün
+killmail'leri yeniden hesaplar; bu aktarımın bir şeyi beklemesi gerekmez.
 
 ### Node
 
