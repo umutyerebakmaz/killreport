@@ -37,8 +37,8 @@ Seri boyunca olduğu gibi "düzelterek taşıyoruz, TypeScript tarafında da".
 
 ## zKillboard hakkında doğrulananlar (2026-11-29)
 
-Kaynak: https://zkillboard.com/api/docs/ ve
-https://github.com/zKillboard/zKillboard (`view/api.php`, `classes/Util.php`,
+Kaynak: <https://zkillboard.com/api/docs/> ve
+<https://github.com/zKillboard/zKillboard> (`view/api.php`, `classes/Util.php`,
 `classes/MongoFilter.php`, `classes/Feed.php`, `classes/Price.php`).
 
 1. **Sayfa tavanı 100, sayfa 200 kayıt.** `Util.php`:
