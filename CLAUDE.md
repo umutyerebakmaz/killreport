@@ -356,11 +356,12 @@ is `id < 1_000_000 || (id >= 3_000_000 && id < 4_000_000)`.
 
 ### zKillboard sync
 
-No auth needed for public character history. Fetch IDs from zKillboard, then
-details from ESI, then save. 200 killmails per page.
-`worker-zkillboard-sync.ts` defaults to `MAX_PAGES = 100` (20,000 killmails);
-the direct script defaults to 50 and takes an override:
-`yarn sync:character 365974960 10`.
+No auth needed for public character history. `worker:zkillboard` (and its
+Rust twin) imports month by month: it compares `/api/stats/` with our counts,
+walks only the missing months, and saves the killmails embedded in each
+200-element page directly, without a detail fetch (`services/zkillboard/`).
+The direct script still pages the whole history up to its own limit, 50 by
+default: `yarn sync:character 365974960 10`.
 
 ### Declaring a queue
 
