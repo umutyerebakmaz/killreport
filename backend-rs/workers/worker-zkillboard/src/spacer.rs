@@ -46,16 +46,27 @@ impl Spacer {
     /// Returns when this caller may send its request, and books the next
     /// slot `gap` later.
     pub async fn wait(&self) {
+        self.wait_until(None).await;
+    }
+
+    /// As `wait`, but gives up rather than wait past `deadline`: `false`
+    /// means no slot was taken and no request may go. A slot that is free
+    /// at once is taken even when the deadline has already passed.
+    pub async fn wait_until(&self, deadline: Option<Instant>) -> bool {
         if let Some(redis) = &self.redis {
-            match self.wait_redis(redis.clone()).await {
-                Ok(()) => return,
+            match self.wait_redis(redis.clone(), deadline).await {
+                Ok(took) => return took,
                 Err(err) => warn!("zKillboard spacer: Redis failed, spacing locally: {err}"),
             }
         }
-        self.wait_local().await;
+        self.wait_local(deadline).await
     }
 
-    async fn wait_redis(&self, mut conn: ConnectionManager) -> redis::RedisResult<()> {
+    async fn wait_redis(
+        &self,
+        mut conn: ConnectionManager,
+        deadline: Option<Instant>,
+    ) -> redis::RedisResult<bool> {
         let gap_ms = u64::try_from(self.gap.as_millis()).unwrap_or(u64::MAX);
         loop {
             let set: Option<String> = redis::cmd("SET")
@@ -67,7 +78,7 @@ impl Spacer {
                 .query_async(&mut conn)
                 .await?;
             if set.is_some() {
-                return Ok(());
+                return Ok(true);
             }
             let ttl: i64 = redis::cmd("PTTL")
                 .arg(&self.key)
@@ -77,11 +88,14 @@ impl Spacer {
                 .ok()
                 .filter(|ms| *ms > 0)
                 .map_or(FALLBACK_WAIT, Duration::from_millis);
+            if ends_after(deadline, wait) {
+                return Ok(false);
+            }
             tokio::time::sleep(wait).await;
         }
     }
 
-    async fn wait_local(&self) {
+    async fn wait_local(&self, deadline: Option<Instant>) -> bool {
         loop {
             let wait = {
                 let mut next = self.local_next.lock().expect("spacer mutex");
@@ -90,11 +104,19 @@ impl Spacer {
                     Some(at) if at > now => at - now,
                     _ => {
                         *next = Some(now + self.gap);
-                        return;
+                        return true;
                     }
                 }
             };
+            if ends_after(deadline, wait) {
+                return false;
+            }
             tokio::time::sleep(wait).await;
         }
     }
+}
+
+/// Whether a wait of `wait` from now would end after `deadline`.
+fn ends_after(deadline: Option<Instant>, wait: Duration) -> bool {
+    deadline.is_some_and(|d| Instant::now() + wait > d)
 }

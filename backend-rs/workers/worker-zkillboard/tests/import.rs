@@ -10,7 +10,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use chrono::{NaiveDate, NaiveDateTime};
 use futures_util::future::BoxFuture;
-use mq::EntityMessage;
+use mq::{EntityMessage, HttpStatusError};
 use redis::aio::ConnectionManager;
 use runner::{Context, Publisher};
 use serde_json::{json, Value};
@@ -101,7 +101,10 @@ async fn set(conn: &ConnectionManager, key: &str, value: &str) {
 
 /// Removes this character's keys, and only those.
 async fn clean(conn: &ConnectionManager, character_id: i32, months: &[&str]) {
-    let mut keys = vec![format!("zkillboard:import:{character_id}")];
+    let mut keys = vec![
+        format!("zkillboard:import:{character_id}"),
+        format!("zkillboard:resume:{character_id}"),
+    ];
     keys.extend(
         months
             .iter()
@@ -120,12 +123,36 @@ fn worker(
     redis: Option<ConnectionManager>,
     budget: Duration,
 ) -> ZkillboardWorker {
+    spaced_worker(
+        pool,
+        server,
+        redis,
+        budget,
+        Spacer::new(None, Duration::from_millis(1)),
+    )
+}
+
+fn spaced_worker(
+    pool: PgPool,
+    server: &MockServer,
+    redis: Option<ConnectionManager>,
+    budget: Duration,
+    spacer: Spacer,
+) -> ZkillboardWorker {
     ZkillboardWorker {
         pool,
-        client: ZkillClient::new(&server.uri(), Spacer::new(None, Duration::from_millis(1))),
+        client: ZkillClient::new(&server.uri(), spacer),
         redis,
         budget,
     }
+}
+
+async fn ttl(conn: &ConnectionManager, key: &str) -> i64 {
+    redis::cmd("TTL")
+        .arg(key)
+        .query_async(&mut conn.clone())
+        .await
+        .unwrap()
 }
 
 const BUDGET: Duration = Duration::from_secs(600);
@@ -457,8 +484,285 @@ import_test!(out_of_budget_republishes, |pool| {
         assert!(get(&conn, &format!("zkillboard:import:{id}"))
             .await
             .is_none());
+        // The next message resumes at page 2 rather than page 1.
+        let resume = format!("zkillboard:resume:{id}");
+        assert_eq!(get(&conn, &resume).await.as_deref(), Some("202611:all:2"));
+        let left = ttl(&conn, &resume).await;
+        assert!(left > 604_000 && left <= 604_800, "TTL {left}");
         clean(&conn, id, &["202611"]).await;
     }
+});
+
+import_test!(resumes_the_cursor_month_first, |pool| {
+    let Some(conn) = redis().await else {
+        eprintln!("REDIS_URL is not set: skipping the real Redis case");
+        return;
+    };
+    let id = unique_id();
+    let resume = format!("zkillboard:resume:{id}");
+    set(&conn, &resume, "202609:all:3").await;
+    let server = MockServer::start().await;
+    mount_stats(
+        &server,
+        id,
+        &[
+            month(2026, 9, 2, 0),
+            month(2026, 10, 1, 0),
+            month(2026, 11, 3, 1),
+        ],
+    )
+    .await;
+    for (m, page) in [(9, 3), (10, 1), (11, 1)] {
+        mount_page(
+            &server,
+            format!("/characterID/{id}/year/2026/month/{m}/page/{page}/"),
+            json!([]),
+        )
+        .await;
+    }
+    let w = worker(pool, &server, Some(conn.clone()), BUDGET);
+    let recorder = Recorder::default();
+
+    let imported = import_character(&w, id, &Context::new(&recorder), Instant::now())
+        .await
+        .unwrap();
+
+    assert!(
+        matches!(imported, Imported::Done { months: 3, .. }),
+        "{imported:?}"
+    );
+    assert_eq!(
+        page_requests(&server).await,
+        vec![
+            format!("/characterID/{id}/year/2026/month/9/page/3/"),
+            format!("/characterID/{id}/year/2026/month/11/page/1/"),
+            format!("/characterID/{id}/year/2026/month/10/page/1/"),
+        ]
+    );
+    assert!(get(&conn, &resume).await.is_none(), "the cursor is spent");
+    assert!(get(&conn, &format!("zkillboard:walked:{id}:202609"))
+        .await
+        .is_some());
+    clean(&conn, id, &["202609", "202610", "202611"]).await;
+});
+
+import_test!(kills_cursor_continues_with_losses, |pool| {
+    let Some(conn) = redis().await else {
+        eprintln!("REDIS_URL is not set: skipping the real Redis case");
+        return;
+    };
+    let id = unique_id();
+    let resume = format!("zkillboard:resume:{id}");
+    set(&conn, &resume, "202611:kills:4").await;
+    let server = MockServer::start().await;
+    mount_stats(&server, id, &[month(2026, 11, 30_000, 10)]).await;
+    for slice in ["kills/", "losses/"] {
+        Mock::given(method("GET"))
+            .and(path_regex(format!(
+                r"^/characterID/{id}/{slice}year/2026/month/11/page/\d+/$"
+            )))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!([])))
+            .mount(&server)
+            .await;
+    }
+    let w = worker(pool, &server, Some(conn.clone()), BUDGET);
+    let recorder = Recorder::default();
+
+    let imported = import_character(&w, id, &Context::new(&recorder), Instant::now())
+        .await
+        .unwrap();
+
+    assert!(
+        matches!(imported, Imported::Done { months: 1, .. }),
+        "{imported:?}"
+    );
+    assert_eq!(
+        page_requests(&server).await,
+        vec![
+            format!("/characterID/{id}/kills/year/2026/month/11/page/4/"),
+            format!("/characterID/{id}/losses/year/2026/month/11/page/1/"),
+        ]
+    );
+    assert!(get(&conn, &resume).await.is_none());
+    clean(&conn, id, &["202611"]).await;
+});
+
+import_test!(stale_cursor_is_ignored_and_deleted, |pool| {
+    let Some(conn) = redis().await else {
+        eprintln!("REDIS_URL is not set: skipping the real Redis case");
+        return;
+    };
+    let id = unique_id();
+    let resume = format!("zkillboard:resume:{id}");
+    // August is no longer missing: zKillboard does not even list it.
+    set(&conn, &resume, "202608:all:5").await;
+    let server = MockServer::start().await;
+    mount_stats(&server, id, &[month(2026, 11, 3, 0)]).await;
+    mount_page(
+        &server,
+        format!("/characterID/{id}/year/2026/month/11/page/1/"),
+        json!([]),
+    )
+    .await;
+    let w = worker(pool, &server, Some(conn.clone()), BUDGET);
+    let recorder = Recorder::default();
+
+    let imported = import_character(&w, id, &Context::new(&recorder), Instant::now())
+        .await
+        .unwrap();
+
+    assert!(
+        matches!(imported, Imported::Done { months: 1, .. }),
+        "{imported:?}"
+    );
+    assert_eq!(
+        page_requests(&server).await,
+        vec![format!("/characterID/{id}/year/2026/month/11/page/1/")]
+    );
+    assert!(get(&conn, &resume).await.is_none());
+
+    // An unreadable cursor goes the same way; November is walked now.
+    set(&conn, &resume, "nonsense").await;
+    let imported = import_character(&w, id, &Context::new(&recorder), Instant::now())
+        .await
+        .unwrap();
+    assert!(
+        matches!(imported, Imported::Done { months: 0, .. }),
+        "{imported:?}"
+    );
+    assert!(get(&conn, &resume).await.is_none());
+    clean(&conn, id, &["202611"]).await;
+});
+
+import_test!(spacer_wait_past_budget_is_out_of_budget, |pool| {
+    let id = unique_id();
+    let server = MockServer::start().await;
+    mount_stats(&server, id, &[month(2026, 11, 300, 0)]).await;
+    let base = format!("/characterID/{id}/year/2026/month/11/page");
+    mount_page(&server, format!("{base}/1/"), full_page()).await;
+    mount_page(&server, format!("{base}/2/"), json!([])).await;
+    let redis = redis().await;
+    // Stats at once, page 1 two seconds later; page 2's slot, at four
+    // seconds, is past the three-second budget.
+    let w = spaced_worker(
+        pool,
+        &server,
+        redis.clone(),
+        Duration::from_secs(3),
+        Spacer::new(None, Duration::from_secs(2)),
+    );
+    let recorder = Recorder::default();
+    let started = Instant::now();
+
+    let imported = import_character(&w, id, &Context::new(&recorder), started)
+        .await
+        .unwrap();
+
+    assert_eq!(imported, Imported::OutOfBudget { months: 0 });
+    assert!(
+        started.elapsed() < Duration::from_secs(3),
+        "gave up at once, took {:?}",
+        started.elapsed()
+    );
+    assert_eq!(page_requests(&server).await, vec![format!("{base}/1/")]);
+    assert_eq!(
+        recorder.calls(),
+        vec![("zkillboard_character_queue".to_owned(), vec![id], Some(1))]
+    );
+    if let Some(conn) = redis {
+        assert_eq!(
+            get(&conn, &format!("zkillboard:resume:{id}"))
+                .await
+                .as_deref(),
+            Some("202611:all:2")
+        );
+        assert!(get(&conn, &format!("zkillboard:import:{id}"))
+            .await
+            .is_none());
+        clean(&conn, id, &["202611"]).await;
+    }
+});
+
+import_test!(stats_wait_past_budget_is_out_of_budget, |pool| {
+    let id = unique_id();
+    let server = MockServer::start().await;
+    mount_stats(&server, id, &[month(2026, 11, 3, 0)]).await;
+    let spacer = Spacer::new(None, Duration::from_secs(5));
+    // Another request just took the slot.
+    spacer.wait().await;
+    let w = spaced_worker(pool, &server, None, Duration::from_millis(100), spacer);
+    let recorder = Recorder::default();
+    let started = Instant::now();
+
+    let imported = import_character(&w, id, &Context::new(&recorder), started)
+        .await
+        .unwrap();
+
+    assert_eq!(imported, Imported::OutOfBudget { months: 0 });
+    assert!(started.elapsed() < Duration::from_secs(1));
+    assert!(server.received_requests().await.unwrap().is_empty());
+    assert_eq!(
+        recorder.calls(),
+        vec![("zkillboard_character_queue".to_owned(), vec![id], Some(1))]
+    );
+});
+
+/// A page answering `status`: the import fails, the lock is released, no
+/// month is marked and nothing is republished.
+async fn failing_page(pool: PgPool, status: u16) -> anyhow::Error {
+    let id = unique_id();
+    let server = MockServer::start().await;
+    mount_stats(&server, id, &[month(2026, 10, 1, 0), month(2026, 11, 3, 0)]).await;
+    Mock::given(method("GET"))
+        .and(path(format!(
+            "/characterID/{id}/year/2026/month/11/page/1/"
+        )))
+        .respond_with(ResponseTemplate::new(status))
+        .mount(&server)
+        .await;
+    let redis = redis().await;
+    let w = worker(pool, &server, redis.clone(), BUDGET);
+    let recorder = Recorder::default();
+
+    let err = import_character(&w, id, &Context::new(&recorder), Instant::now())
+        .await
+        .unwrap_err();
+
+    assert_eq!(
+        page_requests(&server).await,
+        vec![format!("/characterID/{id}/year/2026/month/11/page/1/")],
+        "the walk stops at the failure"
+    );
+    assert!(recorder.calls().is_empty());
+    if let Some(conn) = redis {
+        assert!(get(&conn, &format!("zkillboard:import:{id}"))
+            .await
+            .is_none());
+        for m in ["202610", "202611"] {
+            assert!(get(&conn, &format!("zkillboard:walked:{id}:{m}"))
+                .await
+                .is_none());
+        }
+        assert!(get(&conn, &format!("zkillboard:resume:{id}"))
+            .await
+            .is_none());
+        clean(&conn, id, &["202610", "202611"]).await;
+    }
+    err
+}
+
+import_test!(server_error_fails_and_releases_the_lock, |pool| {
+    let err = failing_page(pool, 500).await;
+    assert!(err.downcast_ref::<HttpStatusError>().is_none(), "{err:?}");
+});
+
+import_test!(throttle_fails_as_429_and_releases_the_lock, |pool| {
+    let err = failing_page(pool, 429).await;
+    assert_eq!(
+        err.downcast_ref::<HttpStatusError>().map(|e| e.status),
+        Some(429),
+        "{err:?}"
+    );
 });
 
 /// Reads the character's lock at the moment of each publish.

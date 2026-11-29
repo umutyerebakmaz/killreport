@@ -35,6 +35,14 @@ pub struct PageTally {
     pub queued_entities: u64,
 }
 
+/// A `save` error only sends that killmail to `killmail_refs`. Any other
+/// error once a killmail is written (`missing`, the refs `record`, an
+/// entity publish) returns `Err` and drops what the page collected so far:
+/// the refs not yet recorded and the entity messages for the killmails
+/// already written, which stay written. It
+/// heals: the retry, or the next login, walks the month again, the stored
+/// killmails are skipped and the rest are saved or recorded, and the
+/// entities the dropped messages named are found by `scan:entities`.
 pub async fn save_page(
     pool: &PgPool,
     publisher: &dyn Publisher,

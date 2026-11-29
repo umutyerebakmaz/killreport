@@ -3,7 +3,7 @@
 //! paces it.
 
 use std::collections::BTreeMap;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use anyhow::{anyhow, Context as _};
 use mq::HttpStatusError;
@@ -95,10 +95,17 @@ impl ZkillClient {
 
     /// The character's months with kills or losses; empty when zKillboard
     /// has no `months` for it. zKillboard answers this path with a 302 to
-    /// `.../kills/`, which is followed once.
-    pub async fn stats(&self, character_id: i32) -> anyhow::Result<Vec<MonthStats>> {
+    /// `.../kills/`, which is followed once. `None` when the spacer would
+    /// wait past `deadline` for either request (`Spacer::wait_until`).
+    pub async fn stats(
+        &self,
+        character_id: i32,
+        deadline: Option<Instant>,
+    ) -> anyhow::Result<Option<Vec<MonthStats>>> {
         let url = format!("{}/stats/characterID/{character_id}/", self.base_url);
-        let mut response = self.send(&url).await?;
+        let Some(mut response) = self.send(&url, deadline).await? else {
+            return Ok(None);
+        };
         if response.status() == StatusCode::FOUND {
             let target = location(&response)
                 .ok_or_else(|| anyhow!("{url}: 302 without Location"))
@@ -108,7 +115,10 @@ impl ZkillClient {
                         .join(l)
                         .with_context(|| format!("{url}: bad Location {l}"))
                 })?;
-            response = self.send(target.as_str()).await?;
+            let Some(followed) = self.send(target.as_str(), deadline).await? else {
+                return Ok(None);
+            };
+            response = followed;
         }
         let value = Self::body(response, &url).await?;
         match &value {
@@ -120,20 +130,22 @@ impl ZkillClient {
         }
         let stats: Stats =
             serde_json::from_value(value).with_context(|| format!("{url}: stats shape"))?;
-        Ok(stats
-            .months
-            .into_values()
-            .map(|m| MonthStats {
-                year: m.year,
-                month: m.month,
-                ships_destroyed: m.ships_destroyed,
-                ships_lost: m.ships_lost,
-            })
-            .collect())
+        Ok(Some(
+            stats
+                .months
+                .into_values()
+                .map(|m| MonthStats {
+                    year: m.year,
+                    month: m.month,
+                    ships_destroyed: m.ships_destroyed,
+                    ships_lost: m.ships_lost,
+                })
+                .collect(),
+        ))
     }
 
     /// One page (up to 200 killmails) of a character's month. Redirects are
-    /// never followed.
+    /// never followed. `None` when the spacer would wait past `deadline`.
     pub async fn month_page(
         &self,
         character_id: i32,
@@ -141,15 +153,18 @@ impl ZkillClient {
         month: u32,
         slice: Slice,
         page: u32,
-    ) -> anyhow::Result<Vec<Value>> {
+        deadline: Option<Instant>,
+    ) -> anyhow::Result<Option<Vec<Value>>> {
         let url = format!(
             "{}/characterID/{character_id}/{}year/{year}/month/{month}/page/{page}/",
             self.base_url,
             slice.segment()
         );
-        let response = self.send(&url).await?;
+        let Some(response) = self.send(&url, deadline).await? else {
+            return Ok(None);
+        };
         match Self::body(response, &url).await? {
-            Value::Array(items) => Ok(items),
+            Value::Array(items) => Ok(Some(items)),
             Value::Object(map) if map.contains_key("error") => {
                 Err(anyhow!("{url}: zKillboard error: {}", map["error"]))
             }
@@ -157,9 +172,12 @@ impl ZkillClient {
         }
     }
 
-    /// One spaced GET. 403, 429 and a 302 to `blocked.json` are throttles.
-    async fn send(&self, url: &str) -> anyhow::Result<Response> {
-        self.spacer.wait().await;
+    /// One spaced GET, or `None` (nothing sent) when its slot would come
+    /// after `deadline`. 403, 429 and a 302 to `blocked.json` are throttles.
+    async fn send(&self, url: &str, deadline: Option<Instant>) -> anyhow::Result<Option<Response>> {
+        if !self.spacer.wait_until(deadline).await {
+            return Ok(None);
+        }
         let response = self.http.get(url).send().await?;
         let status = response.status();
         let blocked = status == StatusCode::FOUND
@@ -167,7 +185,7 @@ impl ZkillClient {
         if status == StatusCode::FORBIDDEN || status == StatusCode::TOO_MANY_REQUESTS || blocked {
             return Err(throttled(url));
         }
-        Ok(response)
+        Ok(Some(response))
     }
 
     async fn body(response: Response, url: &str) -> anyhow::Result<Value> {

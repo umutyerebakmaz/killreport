@@ -4,10 +4,16 @@
 //! spec, "Tasarım → Worker",
 //! `docs/superpowers/specs/2026-11-29-zkillboard-history-import-design.md`.
 //!
-//! Redis holds the lock and the walked markers. Without Redis, or when a
-//! Redis call fails, the import still runs: the lock counts as taken and the
-//! markers are neither read nor written, so only the guard against walking
-//! the same months twice is lost.
+//! Redis holds the lock, the walked markers and the resume cursor. Without
+//! Redis, or when a Redis call fails, the import still runs: the lock counts
+//! as taken and the markers and cursor are neither read nor written, so only
+//! the guard against walking the same months twice is lost, and a month cut
+//! by the budget restarts at page 1.
+//!
+//! The budget bounds the spacer's wait too: a request whose slot would come
+//! after the budget's end is not sent, and the message stops as if the
+//! budget had run out. Only the first month page goes whatever the wait, so
+//! every message that got its stats walks at least one page.
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -35,6 +41,7 @@ const PAGE_SIZE: usize = 200;
 const MAX_PAGES: u32 = 100;
 const LOCK_TTL_MS: u64 = 600_000;
 const WALKED_TTL_S: u64 = 604_800;
+const RESUME_TTL_S: u64 = 604_800;
 
 const RENEW: &str = "if redis.call('GET', KEYS[1]) == ARGV[1] then \
                      return redis.call('PEXPIRE', KEYS[1], ARGV[2]) else return 0 end";
@@ -59,7 +66,8 @@ pub enum Imported {
     /// zKillboard lists no months for the character, or the ID is not one.
     NoHistory,
     /// Every missing month was walked. `short` are the walked months that
-    /// still count fewer kills or losses than zKillboard, newest first.
+    /// still count fewer kills or losses than zKillboard, in walk order: a
+    /// resumed month first, then newest first.
     Done {
         months: usize,
         tally: PageTally,
@@ -75,6 +83,72 @@ fn lock_key(character_id: i32) -> String {
 
 fn walked_key(character_id: i32, (year, month): (i32, u32)) -> String {
     format!("zkillboard:walked:{character_id}:{year:04}{month:02}")
+}
+
+fn resume_key(character_id: i32) -> String {
+    format!("zkillboard:resume:{character_id}")
+}
+
+/// Where a month's walk stands: the slice, and the next page to fetch.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Position {
+    slice: Slice,
+    page: u32,
+}
+
+/// A month walked from the beginning.
+const START: Position = Position {
+    slice: Slice::All,
+    page: 1,
+};
+
+/// A month a budget stop left unfinished, and where to go on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Cursor {
+    month: (i32, u32),
+    at: Position,
+}
+
+fn slice_name(slice: Slice) -> &'static str {
+    match slice {
+        Slice::All => "all",
+        Slice::Kills => "kills",
+        Slice::Losses => "losses",
+    }
+}
+
+/// `{YYYYMM}:{slice}:{page}`.
+fn format_cursor(cursor: Cursor) -> String {
+    let (year, month) = cursor.month;
+    format!(
+        "{year:04}{month:02}:{}:{}",
+        slice_name(cursor.at.slice),
+        cursor.at.page
+    )
+}
+
+fn parse_cursor(value: &str) -> Option<Cursor> {
+    let mut parts = value.split(':');
+    let (yyyymm, slice, page) = (parts.next()?, parts.next()?, parts.next()?);
+    if parts.next().is_some() || yyyymm.len() != 6 || !yyyymm.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    let year: i32 = yyyymm[..4].parse().ok()?;
+    let month: u32 = yyyymm[4..].parse().ok()?;
+    let slice = match slice {
+        "all" => Slice::All,
+        "kills" => Slice::Kills,
+        "losses" => Slice::Losses,
+        _ => return None,
+    };
+    if page.is_empty() || !page.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    let page: u32 = page.parse().ok()?;
+    ((1..=12).contains(&month) && (1..=MAX_PAGES).contains(&page)).then_some(Cursor {
+        month: (year, month),
+        at: Position { slice, page },
+    })
 }
 
 /// Unique per lock taken: the process, the moment, and a counter.
@@ -217,6 +291,61 @@ async fn mark_walked(redis: Option<&ConnectionManager>, character_id: i32, month
     }
 }
 
+/// The cursor, when it names one of `months`. One that does not (the month
+/// is no longer missing, or walked) or cannot be read is deleted. `None`
+/// without Redis or when Redis fails: the walk starts at page 1.
+async fn take_cursor(
+    redis: Option<&ConnectionManager>,
+    character_id: i32,
+    months: &[(i32, u32)],
+) -> Option<Cursor> {
+    let conn = redis?;
+    let key = resume_key(character_id);
+    let value: redis::RedisResult<Option<String>> = redis::cmd("GET")
+        .arg(&key)
+        .query_async(&mut conn.clone())
+        .await;
+    let value = match value {
+        Ok(value) => value?,
+        Err(err) => {
+            warn!("   ⚠️  {key} not read, walking from page 1: {err}");
+            return None;
+        }
+    };
+    let cursor = parse_cursor(&value).filter(|c| months.contains(&c.month));
+    if cursor.is_none() {
+        delete_cursor(redis, character_id).await;
+    }
+    cursor
+}
+
+async fn save_cursor(redis: Option<&ConnectionManager>, character_id: i32, cursor: Cursor) {
+    let Some(conn) = redis else { return };
+    let key = resume_key(character_id);
+    let set: redis::RedisResult<()> = redis::cmd("SET")
+        .arg(&key)
+        .arg(format_cursor(cursor))
+        .arg("EX")
+        .arg(RESUME_TTL_S)
+        .query_async(&mut conn.clone())
+        .await;
+    if let Err(err) = set {
+        warn!("   ⚠️  {key} not set, the month restarts at page 1: {err}");
+    }
+}
+
+async fn delete_cursor(redis: Option<&ConnectionManager>, character_id: i32) {
+    let Some(conn) = redis else { return };
+    let key = resume_key(character_id);
+    let deleted: redis::RedisResult<i64> = redis::cmd("DEL")
+        .arg(&key)
+        .query_async(&mut conn.clone())
+        .await;
+    if let Err(err) = deleted {
+        warn!("   ⚠️  {key} not deleted: {err}");
+    }
+}
+
 fn add(total: &mut PageTally, page: PageTally) {
     total.saved += page.saved;
     total.stored += page.stored;
@@ -231,7 +360,8 @@ enum SliceEnd {
     Ended,
     /// 100 full pages: zKillboard serves no more.
     Capped,
-    OutOfBudget,
+    /// The budget ran out before `page` was fetched.
+    OutOfBudget { page: u32 },
 }
 
 /// The state of one message's walk.
@@ -239,7 +369,8 @@ struct Walk<'a> {
     w: &'a ZkillboardWorker,
     character_id: i32,
     ctx: &'a Context<'a>,
-    started: Instant,
+    /// The budget's end.
+    deadline: Instant,
     lock: &'a Lock,
     tally: PageTally,
     /// At least one page is always walked, however late the message starts.
@@ -248,19 +379,40 @@ struct Walk<'a> {
 
 impl Walk<'_> {
     fn out_of_budget(&self) -> bool {
-        self.fetched && self.started.elapsed() >= self.w.budget
+        self.fetched && Instant::now() >= self.deadline
     }
 
-    async fn slice(&mut self, year: i32, month: u32, slice: Slice) -> anyhow::Result<SliceEnd> {
-        for page in 1..=MAX_PAGES {
+    /// The first page waits for its slot however long it takes.
+    fn page_deadline(&self) -> Option<Instant> {
+        self.fetched.then_some(self.deadline)
+    }
+
+    async fn slice(
+        &mut self,
+        year: i32,
+        month: u32,
+        slice: Slice,
+        first: u32,
+    ) -> anyhow::Result<SliceEnd> {
+        for page in first..=MAX_PAGES {
             if self.out_of_budget() {
-                return Ok(SliceEnd::OutOfBudget);
+                return Ok(SliceEnd::OutOfBudget { page });
             }
-            let elements = self
+            let Some(elements) = self
                 .w
                 .client
-                .month_page(self.character_id, year, month, slice, page)
-                .await?;
+                .month_page(
+                    self.character_id,
+                    year,
+                    month,
+                    slice,
+                    page,
+                    self.page_deadline(),
+                )
+                .await?
+            else {
+                return Ok(SliceEnd::OutOfBudget { page });
+            };
             self.fetched = true;
             let tally = save_page(
                 &self.w.pool,
@@ -278,26 +430,36 @@ impl Walk<'_> {
         Ok(SliceEnd::Capped)
     }
 
-    /// `false` when the budget ran out before the month was complete.
-    async fn month(&mut self, year: i32, month: u32) -> anyhow::Result<bool> {
-        match self.slice(year, month, Slice::All).await? {
-            SliceEnd::Ended => return Ok(true),
-            SliceEnd::OutOfBudget => return Ok(false),
-            SliceEnd::Capped => {}
-        }
-        // Over 20,000 killmails: zKillboard lists no further, so the kills
-        // and the losses are walked apart.
-        for slice in [Slice::Kills, Slice::Losses] {
-            match self.slice(year, month, slice).await? {
+    /// Walk the month from `from` on. `Some` is where the budget stopped it
+    /// before it was complete.
+    async fn month(
+        &mut self,
+        year: i32,
+        month: u32,
+        from: Position,
+    ) -> anyhow::Result<Option<Position>> {
+        // A month over 20,000 killmails fills 100 pages of `All`, the most
+        // zKillboard lists, so its kills and its losses are walked apart. A
+        // cursor in `Kills` or `Losses` means `All` already hit that cap.
+        let slices: &[Slice] = match from.slice {
+            Slice::All => &[Slice::All, Slice::Kills, Slice::Losses],
+            Slice::Kills => &[Slice::Kills, Slice::Losses],
+            Slice::Losses => &[Slice::Losses],
+        };
+        for (i, &slice) in slices.iter().enumerate() {
+            let first = if i == 0 { from.page } else { 1 };
+            match self.slice(year, month, slice, first).await? {
+                SliceEnd::Ended if slice == Slice::All => return Ok(None),
                 SliceEnd::Ended => {}
-                SliceEnd::OutOfBudget => return Ok(false),
+                SliceEnd::OutOfBudget { page } => return Ok(Some(Position { slice, page })),
+                SliceEnd::Capped if slice == Slice::All => {}
                 SliceEnd::Capped => warn!(
                     "   ⚠️  character {} {year:04}-{month:02}: {slice:?} also hit {MAX_PAGES} pages, the rest is not listed",
                     self.character_id
                 ),
             }
         }
-        Ok(true)
+        Ok(None)
     }
 }
 
@@ -339,7 +501,12 @@ async fn walk(
     started: Instant,
     lock: &Lock,
 ) -> anyhow::Result<Imported> {
-    let stats = w.client.stats(character_id).await?;
+    let deadline = started + w.budget;
+    let Some(stats) = w.client.stats(character_id, Some(deadline)).await? else {
+        // No slot for the stats within the budget: nothing walked, nothing
+        // to resume; `import_character` republishes.
+        return Ok(Imported::OutOfBudget { months: 0 });
+    };
     if stats.is_empty() {
         return Ok(Imported::NoHistory);
     }
@@ -347,24 +514,40 @@ async fn walk(
     let mut months = missing_months(&stats, &ours);
     let skipped = walked(w.redis.as_ref(), character_id, &months).await;
     months.retain(|m| !skipped.contains(m));
+    // The month a budget stop cut goes first, from where it stopped; the
+    // rest stay newest first.
+    let resume = take_cursor(w.redis.as_ref(), character_id, &months).await;
+    if let Some(cursor) = resume {
+        months.retain(|m| *m != cursor.month);
+        months.insert(0, cursor.month);
+    }
 
     let mut walk = Walk {
         w,
         character_id,
         ctx,
-        started,
+        deadline,
         lock,
         tally: PageTally::default(),
         fetched: false,
     };
     let mut done = Vec::new();
-    for (year, month) in months {
-        if !walk.month(year, month).await? {
+    for month in months {
+        let resumed = resume.filter(|c| c.month == month);
+        let from = resumed.map_or(START, |c| c.at);
+        if let Some(at) = walk.month(month.0, month.1, from).await? {
+            // Cut in the middle: the next message goes on from `at`.
+            if at != START {
+                save_cursor(w.redis.as_ref(), character_id, Cursor { month, at }).await;
+            }
             // `import_character` republishes once the lock is released.
             return Ok(Imported::OutOfBudget { months: done.len() });
         }
-        mark_walked(w.redis.as_ref(), character_id, (year, month)).await;
-        done.push((year, month));
+        mark_walked(w.redis.as_ref(), character_id, month).await;
+        if resumed.is_some() {
+            delete_cursor(w.redis.as_ref(), character_id).await;
+        }
+        done.push(month);
     }
 
     let short = verify(&w.pool, character_id, &stats, &done).await?;

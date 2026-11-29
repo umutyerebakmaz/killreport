@@ -1,4 +1,4 @@
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use mq::HttpStatusError;
 use wiremock::matchers::{header, method, path};
@@ -30,8 +30,9 @@ async fn month_page_builds_path() {
         .mount(&server)
         .await;
     let page = client(&server)
-        .month_page(7, 2015, 3, Slice::Losses, 2)
+        .month_page(7, 2015, 3, Slice::Losses, 2, None)
         .await
+        .unwrap()
         .unwrap();
     assert_eq!(page.len(), 1);
 }
@@ -52,8 +53,14 @@ async fn month_page_slice_paths() {
         .mount(&server)
         .await;
     let c = client(&server);
-    c.month_page(7, 2015, 3, Slice::All, 1).await.unwrap();
-    c.month_page(7, 2015, 3, Slice::Kills, 1).await.unwrap();
+    c.month_page(7, 2015, 3, Slice::All, 1, None)
+        .await
+        .unwrap()
+        .unwrap();
+    c.month_page(7, 2015, 3, Slice::Kills, 1, None)
+        .await
+        .unwrap()
+        .unwrap();
 }
 
 #[tokio::test]
@@ -73,7 +80,7 @@ async fn stats_reads_months() {
         .await;
     let c = client(&server);
     assert_eq!(
-        c.stats(7).await.unwrap(),
+        c.stats(7, None).await.unwrap().unwrap(),
         vec![MonthStats {
             year: 2015,
             month: 3,
@@ -81,7 +88,7 @@ async fn stats_reads_months() {
             ships_lost: 2
         }]
     );
-    assert!(c.stats(8).await.unwrap().is_empty());
+    assert!(c.stats(8, None).await.unwrap().unwrap().is_empty());
 }
 
 #[tokio::test]
@@ -101,7 +108,10 @@ async fn stats_follows_one_redirect() {
         })))
         .mount(&server)
         .await;
-    assert_eq!(client(&server).stats(7).await.unwrap().len(), 1);
+    assert_eq!(
+        client(&server).stats(7, None).await.unwrap().unwrap().len(),
+        1
+    );
 }
 
 #[tokio::test]
@@ -112,7 +122,7 @@ async fn month_page_does_not_follow_redirects() {
         .mount(&server)
         .await;
     let err = client(&server)
-        .month_page(7, 2015, 3, Slice::All, 1)
+        .month_page(7, 2015, 3, Slice::All, 1, None)
         .await
         .unwrap_err();
     assert!(!is_throttle(&err));
@@ -129,7 +139,7 @@ async fn error_body_is_failure() {
         .mount(&server)
         .await;
     let err = client(&server)
-        .month_page(7, 2015, 3, Slice::All, 101)
+        .month_page(7, 2015, 3, Slice::All, 101, None)
         .await
         .unwrap_err();
     assert!(err.downcast_ref::<HttpStatusError>().is_none());
@@ -148,9 +158,12 @@ async fn throttles_are_429() {
             .mount(&server)
             .await;
         let c = client(&server);
-        let err = c.month_page(7, 2015, 3, Slice::All, 1).await.unwrap_err();
+        let err = c
+            .month_page(7, 2015, 3, Slice::All, 1, None)
+            .await
+            .unwrap_err();
         assert!(is_throttle(&err), "month_page: {err:?}");
-        let err = c.stats(7).await.unwrap_err();
+        let err = c.stats(7, None).await.unwrap_err();
         assert!(is_throttle(&err), "stats: {err:?}");
     }
 }
@@ -168,7 +181,7 @@ async fn server_error_and_bad_json_fail() {
             .mount(&server)
             .await;
         let err = client(&server)
-            .month_page(7, 2015, 3, Slice::All, 1)
+            .month_page(7, 2015, 3, Slice::All, 1, None)
             .await
             .unwrap_err();
         assert!(!is_throttle(&err));
@@ -186,7 +199,32 @@ async fn stats_error_body_is_failure() {
             .respond_with(ResponseTemplate::new(200).set_body_json(body))
             .mount(&server)
             .await;
-        let err = client(&server).stats(7).await.unwrap_err();
+        let err = client(&server).stats(7, None).await.unwrap_err();
         assert!(err.downcast_ref::<HttpStatusError>().is_none());
     }
+}
+
+/// The slot is held past the deadline: no request goes, for either call.
+#[tokio::test]
+async fn wait_past_deadline_sends_nothing() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!([])))
+        .mount(&server)
+        .await;
+    let spacer = Spacer::new(None, Duration::from_secs(5));
+    spacer.wait().await;
+    let c = ZkillClient::new(&server.uri(), spacer);
+    let deadline = Some(Instant::now() + Duration::from_millis(100));
+    let started = Instant::now();
+
+    assert!(c
+        .month_page(7, 2015, 3, Slice::All, 1, deadline)
+        .await
+        .unwrap()
+        .is_none());
+    assert!(c.stats(7, deadline).await.unwrap().is_none());
+
+    assert!(started.elapsed() < Duration::from_secs(1));
+    assert!(server.received_requests().await.unwrap().is_empty());
 }
