@@ -155,6 +155,25 @@ kararım). Bunun iki sonucu var, ikisi de çözülür:
   yayınlanır (onaylı, `Context::publisher`), sonra ack. Güvenli, çünkü 2. adım
   eksik ayları her seferinde yeniden hesaplar; yeniden yayın başarısızsa `Err`
   (mesaj ortak hata yolundan döner).
+- **Devam imleci.** Ortak aralığı 25 mesaj paylaşınca her mesaj 20 dakikada
+  ~5 istek atabilir; ayı her seferinde 1. sayfadan başlatmak 3+ sayfalık bir
+  ayı hiç bitirmez. Bütçe bir ayın ortasında dolunca (kilit bırakılıp yeniden
+  yayınlanmadan önce) `zkillboard:resume:{characterId}` =
+  `{YYYYMM}:{dilim}:{sayfa}` yazılır (`dilim` `all|kills|losses`, `sayfa`
+  sıradaki çekilecek sayfa), `EX 604800`. Sonraki mesaj eksik ve
+  işaretsiz ayları bulduktan sonra imleci okur: ayı bunlardan biriyse önce o
+  ayı imleçteki dilim ve sayfadan sürdürür (`kills` ise ardından `losses`;
+  `all` zaten tavana çarpmıştır), sonra kalanları yeniden eskiye. Ay artık
+  eksik değilse ya da imleç okunamıyorsa imleç yok sayılıp silinir. Ay
+  bitince (işaretiyle birlikte) silinir. Redis yoksa ya da hata verirse imleç
+  yok: uyarı, ay 1. sayfadan.
+- **Aralık beklemesi de bütçeye bağlı.** Bütçe kontrolü yalnızca istekten
+  önceydi; ardından gelen aralık beklemesi sınırsızdı ve 25 rakiple teslim
+  30 dakikayı aşabiliyordu. Bekleme mesajın bütçe sonunu alır: slot o andan
+  sonra gelecekse slot alınmadan, istek atılmadan döner ve mesaj tam bir bütçe
+  durması gibi biter (imleç, kilidi bırak, yeniden yayın). İstatistik isteği
+  de bu sınırı tanır. Mesaj başına en az bir sayfa kuralı kalır: istatistiği
+  alan mesajın ilk sayfası sınırsız bekler.
 
 1. **Karakter** = mesajdaki `characterId`. `users`'a bakılmaz, token
    okunmaz. `characterId` yoksa ya da pozitif değilse: log, ack.
@@ -284,7 +303,8 @@ bulamaz (her biri bir istatistik isteği). Sürekli çalışan bir consumer
 - Worker havuzu `prisma-worker` / `db::worker_pool` (10 bağlantı).
 - Saatler UTC: ay sınırları ve `discovered_at` uygulamadan UTC bağlanır.
 - Yeni Redis anahtarları (hepsi TTL'li): `zkillboard:api:next`,
-  `zkillboard:import:{characterId}`, `zkillboard:walked:{characterId}:{YYYYMM}`.
+  `zkillboard:import:{characterId}`, `zkillboard:walked:{characterId}:{YYYYMM}`,
+  `zkillboard:resume:{characterId}`.
 
 ## Builder'a kalanlar
 

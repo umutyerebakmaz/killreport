@@ -20,6 +20,8 @@
 - Karakter kilidi `zkillboard:import:{characterId}`, `PX 600000`, her sayfadan sonra yenilenir, yalnızca kendi token'ıyla silinir.
 - Gezildi işareti `zkillboard:walked:{characterId}:{YYYYMM}`, `EX 604800` (7 gün).
 - Bütçe: mesaj başına 20 dakika; dolunca o ayın o anki sayfası biter, karakter yeniden yayınlanır (priority 1), ack.
+- Devam imleci `zkillboard:resume:{characterId}` = `{YYYYMM}:{all|kills|losses}:{sıradaki sayfa}`, `EX 604800`; bütçe ayın ortasında dolunca yazılır, sonraki mesaj o ayı önce oradan sürdürür, ay bitince silinir; ay artık eksik değilse yok sayılıp silinir; Redis yoksa imleç yok.
+- Aralık beklemesi bütçe sonuna kadar: slot sonra gelecekse istek atılmaz, bütçe durması gibi biter (istatistik dahil); istatistiği alan mesajın ilk sayfası sınırsız bekler.
 - Sayfa 200 eleman, en fazla 100 sayfa; 100 tam sayfada ay `kills/` ve `losses/` ile yeniden gezilir.
 - Kapsül = victim gemisinin `types.group_id = 29` (`killmail_value::CAPSULE_GROUP_ID`).
 - `killmail_refs.source = 'zkillboard'`; duyuru yok (`NEW_KILLMAIL` yok, Discord yok).
@@ -34,7 +36,7 @@
 2. Ayın tam 200'ün katı killmail'i var: son dolu sayfadan sonra `[]` gelir → gezinme orada biter, 101. sayfa istenmez. → Task 6 testi.
 3. Victim gemi tipi `types`'ta yok → kapsül mü bilinmez, sayımdan düşer; ay "eksik" kalır, 7 günlük işaretle tekrar gezilmez. → Task 4 testi.
 4. Aynı sayfada aynı killmail iki kez (ya da önceki sayfada da) → bir kez yazılır, hata yok. → Task 5 testi.
-5. Bütçe tam bir ayın ortasında dolar → ay işaretlenmez, karakter yeniden yayınlanır, sonraki mesaj aynı ayı baştan gezer (yazılmışlar atlanır). → Task 6 testi.
+5. Bütçe tam bir ayın ortasında dolar → ay işaretlenmez, karakter yeniden yayınlanır, sonraki mesaj aynı ayı devam imlecinden sürdürür (yazılmışlar atlanır). → Task 6 testi, final düzeltmeleri.
 
 ---
 
