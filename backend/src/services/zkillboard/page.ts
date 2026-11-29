@@ -69,6 +69,16 @@ export function parseElement(value: unknown): Element {
     : { kind: 'ref', id, hash };
 }
 
+/**
+ * A `saveKillmail` error only sends that killmail to `killmail_refs`. Any
+ * other error once a killmail is written (`findMissingEntities`,
+ * `recordRefs`, an entity publish) throws and drops what the page collected
+ * so far: the refs not yet recorded and the entity messages for the
+ * killmails already written, which stay written. It heals: the retry, or the
+ * next login, walks the month again, the stored killmails are skipped and
+ * the rest are saved or recorded, and the entities the dropped messages
+ * named are found by `scan:entities`.
+ */
 export async function saveZkillPage(
   elements: unknown[],
   now: Date,

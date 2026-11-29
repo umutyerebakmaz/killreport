@@ -31,51 +31,65 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+/** Whether a wait of `ms` from now would end after `deadline` (epoch ms). */
+function endsAfter(deadline: number | undefined, ms: number): boolean {
+  return deadline !== undefined && Date.now() + ms > deadline;
+}
+
 /**
- * A wait function: it returns when the caller may send its request, and
- * books the next slot `gapMs` later. With no Redis, or when a Redis call
- * fails, it spaces within this process only.
+ * A wait function: it resolves `true` when the caller may send its request,
+ * and books the next slot `gapMs` later. Given a `deadline` (epoch ms), it
+ * resolves `false` rather than wait past it: no slot was taken and no
+ * request may go. A slot that is free at once is taken even when the
+ * deadline has already passed. With no Redis, or when a Redis call fails, it
+ * spaces within this process only.
  */
 export function createSpacer(
   client: SpacerRedis | null,
   gapMs: number,
   key: string = SPACER_KEY,
-): () => Promise<void> {
+): (deadline?: number) => Promise<boolean> {
   const token = `${process.pid}-${process.hrtime.bigint()}`;
   /** The earliest the next request may go, for the local fallback. */
   let localNext = 0;
 
-  async function waitRedis(c: SpacerRedis): Promise<void> {
+  async function waitRedis(
+    c: SpacerRedis,
+    deadline: number | undefined,
+  ): Promise<boolean> {
     for (;;) {
-      if ((await c.set(key, token, 'PX', gapMs, 'NX')) !== null) return;
+      if ((await c.set(key, token, 'PX', gapMs, 'NX')) !== null) return true;
       const ttl = await c.pttl(key);
-      await sleep(ttl > 0 ? ttl : FALLBACK_WAIT_MS);
+      const wait = ttl > 0 ? ttl : FALLBACK_WAIT_MS;
+      if (endsAfter(deadline, wait)) return false;
+      await sleep(wait);
     }
   }
 
-  async function waitLocal(): Promise<void> {
+  async function waitLocal(deadline: number | undefined): Promise<boolean> {
     for (;;) {
       const now = Date.now();
       if (localNext <= now) {
         localNext = now + gapMs;
-        return;
+        return true;
       }
-      await sleep(localNext - now);
+      const wait = localNext - now;
+      if (endsAfter(deadline, wait)) return false;
+      await sleep(wait);
     }
   }
 
-  return async () => {
+  return async (deadline?: number) => {
     if (client) {
       try {
-        await waitRedis(client);
-        return;
+        return await waitRedis(client, deadline);
       } catch (error) {
         logger.warn(
           `zKillboard spacer: Redis failed, spacing locally: ${(error as Error)?.message ?? error}`,
         );
       }
     }
-    await waitLocal();
+    return waitLocal(deadline);
   };
 }
 

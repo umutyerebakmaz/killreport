@@ -6,14 +6,20 @@
  * scripts, is `backend-rs/workers/worker-zkillboard/src/import.rs`; see the
  * spec, `docs/superpowers/specs/2026-11-29-zkillboard-history-import-design.md`.
  *
- * Redis holds the lock and the walked markers. When a Redis call fails the
- * import still runs: the lock counts as taken and the markers are neither
- * read nor written, so only the guard against walking the same months twice
- * is lost.
+ * Redis holds the lock, the walked markers and the resume cursor. When a
+ * Redis call fails the import still runs: the lock counts as taken and the
+ * markers and cursor are neither read nor written, so only the guard against
+ * walking the same months twice is lost, and a month cut by the budget
+ * restarts at page 1.
+ *
+ * The budget bounds the spacer's wait too: a request whose slot would come
+ * after the budget's end is not sent, and the message stops as if the budget
+ * had run out. Only the first month page goes whatever the wait, so every
+ * message that got its stats walks at least one page.
  */
 
 import logger from '@services/logger';
-import { getRabbitMQChannel } from '@services/rabbitmq';
+import { getRabbitMQConfirmChannel } from '@services/rabbitmq';
 import redis from '@services/redis';
 import {
   getCharacterMonthPage,
@@ -34,6 +40,7 @@ const PAGE_SIZE = 200;
 const MAX_PAGES = 100;
 const LOCK_TTL_MS = 600_000;
 const WALKED_TTL_S = 604_800;
+const RESUME_TTL_S = 604_800;
 /**
  * How long one message may walk before it hands the rest back to the queue:
  * under RabbitMQ's 30-minute `consumer_timeout`.
@@ -55,7 +62,8 @@ export type ImportResult =
   | { kind: 'no-history' }
   /**
    * Every missing month was walked. `short` are the walked months that still
-   * count fewer kills or losses than zKillboard, newest first.
+   * count fewer kills or losses than zKillboard, in walk order: a resumed
+   * month first, then newest first.
    */
   | { kind: 'done'; months: number; tally: PageTally; short: YearMonth[] }
   /** The budget ran out; the character was republished. */
@@ -75,6 +83,42 @@ function lockKey(characterId: number): string {
 
 function walkedKey(characterId: number, { year, month }: YearMonth): string {
   return `zkillboard:walked:${characterId}:${pad(year, 4)}${pad(month, 2)}`;
+}
+
+function resumeKey(characterId: number): string {
+  return `zkillboard:resume:${characterId}`;
+}
+
+/** Where a month's walk stands: the slice, and the next page to fetch. */
+interface Position {
+  slice: Slice;
+  page: number;
+}
+
+/** A month walked from the beginning. */
+const START: Position = { slice: 'all', page: 1 };
+
+/** A month a budget stop left unfinished, and where to go on. */
+interface Cursor {
+  month: YearMonth;
+  at: Position;
+}
+
+/** `{YYYYMM}:{slice}:{page}`. */
+function formatCursor({ month, at }: Cursor): string {
+  return `${pad(month.year, 4)}${pad(month.month, 2)}:${at.slice}:${at.page}`;
+}
+
+function parseCursor(value: string): Cursor | null {
+  const match = /^(\d{4})(\d{2}):(all|kills|losses):(\d+)$/.exec(value);
+  if (!match) return null;
+  const [year, month, page] = [match[1], match[2], match[4]].map(Number);
+  if (month < 1 || month > 12 || page < 1 || page > MAX_PAGES) return null;
+  return { month: { year, month }, at: { slice: match[3] as Slice, page } };
+}
+
+function sameMonth(a: YearMonth, b: YearMonth): boolean {
+  return a.year === b.year && a.month === b.month;
 }
 
 let nextToken = 0;
@@ -171,6 +215,52 @@ async function markWalked(
   }
 }
 
+/**
+ * The cursor, when it names one of `months`. One that does not (the month is
+ * no longer missing, or walked) or cannot be read is deleted. `null` when
+ * Redis fails: the walk starts at page 1.
+ */
+async function takeCursor(
+  characterId: number,
+  months: YearMonth[],
+): Promise<Cursor | null> {
+  const key = resumeKey(characterId);
+  let value: string | null;
+  try {
+    value = await redis.get(key);
+  } catch (error) {
+    logger.warn(
+      `   ⚠️  ${key} not read, walking from page 1: ${message(error)}`,
+    );
+    return null;
+  }
+  if (value === null) return null;
+  const cursor = parseCursor(value);
+  if (cursor && months.some((m) => sameMonth(m, cursor.month))) return cursor;
+  await deleteCursor(characterId);
+  return null;
+}
+
+async function saveCursor(characterId: number, cursor: Cursor): Promise<void> {
+  const key = resumeKey(characterId);
+  try {
+    await redis.set(key, formatCursor(cursor), 'EX', RESUME_TTL_S);
+  } catch (error) {
+    logger.warn(
+      `   ⚠️  ${key} not set, the month restarts at page 1: ${message(error)}`,
+    );
+  }
+}
+
+async function deleteCursor(characterId: number): Promise<void> {
+  const key = resumeKey(characterId);
+  try {
+    await redis.del(key);
+  } catch (error) {
+    logger.warn(`   ⚠️  ${key} not deleted: ${message(error)}`);
+  }
+}
+
 function add(total: PageTally, page: PageTally): void {
   total.saved += page.saved;
   total.stored += page.stored;
@@ -182,10 +272,11 @@ function add(total: PageTally, page: PageTally): void {
 /** How one walk of a slice ended. */
 type SliceEnd =
   /** An empty or short page: the slice is complete. */
-  | 'ended'
+  | { kind: 'ended' }
   /** 100 full pages: zKillboard serves no more. */
-  | 'capped'
-  | 'out-of-budget';
+  | { kind: 'capped' }
+  /** The budget ran out before `page` was fetched. */
+  | { kind: 'out-of-budget'; page: number };
 
 /** The state of one message's walk. */
 class Walk {
@@ -195,53 +286,70 @@ class Walk {
 
   constructor(
     private readonly characterId: number,
-    private readonly startedAt: number,
+    /** The budget's end (epoch ms). */
+    private readonly deadline: number,
     private readonly lock: Lock,
   ) {}
 
   private outOfBudget(): boolean {
-    return this.fetched && Date.now() - this.startedAt >= BUDGET_MS;
+    return this.fetched && Date.now() >= this.deadline;
   }
 
   private async slice(
     year: number,
     month: number,
     slice: Slice,
+    first: number,
   ): Promise<SliceEnd> {
-    for (let page = 1; page <= MAX_PAGES; page++) {
-      if (this.outOfBudget()) return 'out-of-budget';
+    for (let page = first; page <= MAX_PAGES; page++) {
+      if (this.outOfBudget()) return { kind: 'out-of-budget', page };
+      // The first page waits for its slot however long it takes.
       const elements = await getCharacterMonthPage(
         this.characterId,
         year,
         month,
         slice,
         page,
+        this.fetched ? this.deadline : undefined,
       );
+      if (elements === null) return { kind: 'out-of-budget', page };
       this.fetched = true;
       add(this.tally, await saveZkillPage(elements, new Date()));
       await renew(this.lock);
-      if (elements.length < PAGE_SIZE) return 'ended';
+      if (elements.length < PAGE_SIZE) return { kind: 'ended' };
     }
-    return 'capped';
+    return { kind: 'capped' };
   }
 
-  /** `false` when the budget ran out before the month was complete. */
-  async month(year: number, month: number): Promise<boolean> {
-    const all = await this.slice(year, month, 'all');
-    if (all === 'ended') return true;
-    if (all === 'out-of-budget') return false;
-    // Over 20,000 killmails: zKillboard lists no further, so the kills and
-    // the losses are walked apart.
-    for (const slice of ['kills', 'losses'] as const) {
-      const end = await this.slice(year, month, slice);
-      if (end === 'out-of-budget') return false;
-      if (end === 'capped') {
+  /**
+   * Walk the month from `from` on. A position is where the budget stopped it
+   * before it was complete; `null` when it is complete.
+   */
+  async month(
+    year: number,
+    month: number,
+    from: Position,
+  ): Promise<Position | null> {
+    // A month over 20,000 killmails fills 100 pages of `all`, the most
+    // zKillboard lists, so its kills and its losses are walked apart. A
+    // cursor in `kills` or `losses` means `all` already hit that cap.
+    const slices: Slice[] =
+      from.slice === 'all'
+        ? ['all', 'kills', 'losses']
+        : from.slice === 'kills'
+          ? ['kills', 'losses']
+          : ['losses'];
+    for (const [i, slice] of slices.entries()) {
+      const end = await this.slice(year, month, slice, i === 0 ? from.page : 1);
+      if (end.kind === 'out-of-budget') return { slice, page: end.page };
+      if (end.kind === 'ended' && slice === 'all') return null;
+      if (end.kind === 'capped' && slice !== 'all') {
         logger.warn(
           `   ⚠️  character ${this.characterId} ${pad(year, 4)}-${pad(month, 2)}: ${slice} also hit ${MAX_PAGES} pages, the rest is not listed`,
         );
       }
     }
-    return true;
+    return null;
   }
 }
 
@@ -268,8 +376,14 @@ export async function importCharacterHistory(
     // rather than be acked as locked.
     await release(lock);
   }
-  if (result.kind === 'out-of-budget') {
-    const channel = await getRabbitMQChannel();
+  if (result.kind === 'out-of-budget') await republish(characterId);
+  return result;
+}
+
+/** Hand the rest back to the queue; a nack or a lost channel throws. */
+async function republish(characterId: number): Promise<void> {
+  const channel = await getRabbitMQConfirmChannel();
+  try {
     channel.sendToQueue(
       QUEUE_NAME,
       Buffer.from(
@@ -281,8 +395,12 @@ export async function importCharacterHistory(
       ),
       { persistent: true, priority: REPUBLISH_PRIORITY },
     );
+    await channel.waitForConfirms();
+  } finally {
+    // On a channel that has already died, close() rejects as well; letting
+    // that through would replace the confirm error, which is the real cause.
+    await channel.close().catch(() => {});
   }
-  return result;
 }
 
 async function walk(
@@ -290,21 +408,41 @@ async function walk(
   startedAt: number,
   lock: Lock,
 ): Promise<ImportResult> {
-  const stats = await getCharacterStats(characterId);
+  const deadline = startedAt + BUDGET_MS;
+  const stats = await getCharacterStats(characterId, deadline);
+  // No slot for the stats within the budget: nothing walked, nothing to
+  // resume; `importCharacterHistory` republishes.
+  if (stats === null) return { kind: 'out-of-budget', months: 0 };
   if (stats.length === 0) return { kind: 'no-history' };
   const ours = await ourCounts(characterId);
   const missing = missingMonths(stats, ours);
   const skipped = await walked(characterId, missing);
-  const months = missing.filter((m) => !skipped.has(monthKey(m.year, m.month)));
+  let months = missing.filter((m) => !skipped.has(monthKey(m.year, m.month)));
+  // The month a budget stop cut goes first, from where it stopped; the rest
+  // stay newest first.
+  const resume = await takeCursor(characterId, months);
+  if (resume) {
+    months = [
+      resume.month,
+      ...months.filter((m) => !sameMonth(m, resume.month)),
+    ];
+  }
 
-  const w = new Walk(characterId, startedAt, lock);
+  const w = new Walk(characterId, deadline, lock);
   const done: YearMonth[] = [];
   for (const m of months) {
-    if (!(await w.month(m.year, m.month))) {
+    const resumed = resume !== null && sameMonth(m, resume.month);
+    const at = await w.month(m.year, m.month, resumed ? resume.at : START);
+    if (at !== null) {
+      // Cut in the middle: the next message goes on from `at`.
+      if (at.slice !== START.slice || at.page !== START.page) {
+        await saveCursor(characterId, { month: m, at });
+      }
       // `importCharacterHistory` republishes once the lock is released.
       return { kind: 'out-of-budget', months: done.length };
     }
     await markWalked(characterId, m);
+    if (resumed) await deleteCursor(characterId);
     done.push(m);
   }
 

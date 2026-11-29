@@ -13,6 +13,8 @@ const mocks = vi.hoisted(() => ({
   saveZkillPage: vi.fn(),
   ourCounts: vi.fn(),
   sendToQueue: vi.fn(),
+  waitForConfirms: vi.fn(),
+  closeChannel: vi.fn(),
   store: new Map<string, string>(),
   redisFails: { value: false },
 }));
@@ -31,6 +33,14 @@ const redis = vi.hoisted(() => {
       store.set(key, value);
       redis.ttls.set(key, args);
       return 'OK';
+    }),
+    get: vi.fn(async (key: string) => {
+      guard();
+      return store.get(key) ?? null;
+    }),
+    del: vi.fn(async (key: string) => {
+      guard();
+      return store.delete(key) ? 1 : 0;
     }),
     mget: vi.fn(async (...keys: string[]) => {
       guard();
@@ -52,7 +62,11 @@ vi.mock('@config/config', () => ({
 }));
 vi.mock('@services/redis', () => ({ default: redis, redis }));
 vi.mock('@services/rabbitmq', () => ({
-  getRabbitMQChannel: async () => ({ sendToQueue: mocks.sendToQueue }),
+  getRabbitMQConfirmChannel: async () => ({
+    sendToQueue: mocks.sendToQueue,
+    waitForConfirms: mocks.waitForConfirms,
+    close: mocks.closeChannel,
+  }),
 }));
 vi.mock('@services/logger', () => ({
   default: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
@@ -85,6 +99,7 @@ import {
 import { monthKey } from './months';
 
 const ID = 365974960;
+const RESUME = `zkillboard:resume:${ID}`;
 
 function month(year: number, m: number, destroyed: number, lost: number) {
   return { year, month: m, shipsDestroyed: destroyed, shipsLost: lost };
@@ -129,6 +144,8 @@ beforeEach(() => {
   mocks.store.clear();
   redis.ttls.clear();
   mocks.redisFails.value = false;
+  mocks.waitForConfirms.mockResolvedValue(undefined);
+  mocks.closeChannel.mockResolvedValue(undefined);
   mocks.ourCounts.mockResolvedValue(new Map());
   mocks.saveZkillPage.mockImplementation(async (elements: unknown[]) => ({
     saved: 0,
@@ -331,6 +348,125 @@ describe('importCharacterHistory', () => {
     );
     expect(mocks.store.has(`zkillboard:import:${ID}`)).toBe(false);
     expect(mocks.sendToQueue).not.toHaveBeenCalled();
+  });
+
+  it('out_of_budget_saves_the_resume_cursor', async () => {
+    mocks.getCharacterStats.mockResolvedValue([month(2026, 11, 300, 0)]);
+    const base = `/characterID/${ID}/year/2026/month/11/page`;
+    pages({ [`${base}/1/`]: fullPage() });
+
+    await importCharacterHistory(ID, Date.now() - BUDGET_MS);
+
+    // The next message resumes at page 2 rather than page 1.
+    expect(mocks.store.get(RESUME)).toBe('202611:all:2');
+    expect(redis.ttls.get(RESUME)).toEqual(['EX', 604800]);
+  });
+
+  it('resumes_the_cursor_month_first', async () => {
+    mocks.store.set(RESUME, '202609:all:3');
+    mocks.getCharacterStats.mockResolvedValue([
+      month(2026, 9, 2, 0),
+      month(2026, 10, 1, 0),
+      month(2026, 11, 3, 1),
+    ]);
+
+    const result = await importCharacterHistory(ID, Date.now());
+
+    expect(result).toMatchObject({ kind: 'done', months: 3 });
+    expect(pageRequests()).toEqual([
+      `/characterID/${ID}/year/2026/month/9/page/3/`,
+      `/characterID/${ID}/year/2026/month/11/page/1/`,
+      `/characterID/${ID}/year/2026/month/10/page/1/`,
+    ]);
+    expect(mocks.store.has(RESUME)).toBe(false);
+    expect(mocks.store.has(`zkillboard:walked:${ID}:202609`)).toBe(true);
+  });
+
+  it('kills_cursor_continues_with_losses', async () => {
+    mocks.store.set(RESUME, '202611:kills:4');
+    mocks.getCharacterStats.mockResolvedValue([month(2026, 11, 30_000, 10)]);
+
+    const result = await importCharacterHistory(ID, Date.now());
+
+    expect(result).toMatchObject({ kind: 'done', months: 1 });
+    expect(pageRequests()).toEqual([
+      `/characterID/${ID}/kills/year/2026/month/11/page/4/`,
+      `/characterID/${ID}/losses/year/2026/month/11/page/1/`,
+    ]);
+    expect(mocks.store.has(RESUME)).toBe(false);
+  });
+
+  it('stale_cursor_is_ignored_and_deleted', async () => {
+    // August is no longer missing: zKillboard does not even list it.
+    mocks.store.set(RESUME, '202608:all:5');
+    mocks.getCharacterStats.mockResolvedValue([month(2026, 11, 3, 0)]);
+
+    expect(await importCharacterHistory(ID, Date.now())).toMatchObject({
+      kind: 'done',
+      months: 1,
+    });
+    expect(pageRequests()).toEqual([
+      `/characterID/${ID}/year/2026/month/11/page/1/`,
+    ]);
+    expect(mocks.store.has(RESUME)).toBe(false);
+
+    // An unreadable cursor goes the same way; November is walked now.
+    mocks.store.set(RESUME, 'nonsense');
+    expect(await importCharacterHistory(ID, Date.now())).toMatchObject({
+      kind: 'done',
+      months: 0,
+    });
+    expect(mocks.store.has(RESUME)).toBe(false);
+  });
+
+  it('spacer_wait_past_budget_is_out_of_budget', async () => {
+    mocks.getCharacterStats.mockResolvedValue([month(2026, 11, 300, 0)]);
+    const base = `/characterID/${ID}/year/2026/month/11/page`;
+    // Page 2's slot would come after the budget's end.
+    mocks.getCharacterMonthPage.mockImplementation(
+      async (...args: unknown[]) => (args[4] === 1 ? fullPage() : null),
+    );
+    const startedAt = Date.now();
+
+    const result = await importCharacterHistory(ID, startedAt);
+
+    expect(result).toEqual({ kind: 'out-of-budget', months: 0 });
+    expect(pageRequests()).toEqual([`${base}/1/`, `${base}/2/`]);
+    const deadline = startedAt + BUDGET_MS;
+    expect(mocks.getCharacterStats).toHaveBeenCalledWith(ID, deadline);
+    // The first page waits whatever it takes; the rest only to the deadline.
+    expect(mocks.getCharacterMonthPage.mock.calls[0][5]).toBeUndefined();
+    expect(mocks.getCharacterMonthPage.mock.calls[1][5]).toBe(deadline);
+    expect(mocks.store.get(RESUME)).toBe('202611:all:2');
+    expect(mocks.store.has(`zkillboard:import:${ID}`)).toBe(false);
+    expect(mocks.sendToQueue).toHaveBeenCalledTimes(1);
+  });
+
+  it('stats_wait_past_budget_is_out_of_budget', async () => {
+    mocks.getCharacterStats.mockResolvedValue(null);
+
+    const result = await importCharacterHistory(ID, Date.now());
+
+    expect(result).toEqual({ kind: 'out-of-budget', months: 0 });
+    expect(pageRequests()).toEqual([]);
+    expect(mocks.sendToQueue).toHaveBeenCalledTimes(1);
+    expect(mocks.store.has(RESUME)).toBe(false);
+  });
+
+  it('republish_is_confirmed', async () => {
+    mocks.getCharacterStats.mockResolvedValue([month(2026, 11, 300, 0)]);
+    pages({}, fullPage());
+
+    await importCharacterHistory(ID, Date.now() - BUDGET_MS);
+    expect(mocks.waitForConfirms).toHaveBeenCalledTimes(1);
+    expect(mocks.closeChannel).toHaveBeenCalledTimes(1);
+
+    const nack = new Error('nacked');
+    mocks.waitForConfirms.mockRejectedValueOnce(nack);
+    await expect(
+      importCharacterHistory(ID, Date.now() - BUDGET_MS),
+    ).rejects.toBe(nack);
+    expect(mocks.closeChannel).toHaveBeenCalledTimes(2);
   });
 });
 

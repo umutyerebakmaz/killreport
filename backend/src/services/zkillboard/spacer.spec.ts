@@ -93,4 +93,32 @@ describe('zKillboard spacer', () => {
 
     expect(Date.now() - started).toBeGreaterThanOrEqual(GAP - 5);
   });
+
+  it('local_wait_past_deadline_takes_no_slot', async () => {
+    const wait = createSpacer(null, 5_000);
+    await wait();
+    const started = Date.now();
+
+    expect(await wait(Date.now() + 100)).toBe(false);
+
+    expect(Date.now() - started).toBeLessThan(1_000);
+    // A slot that comes before the deadline is still taken.
+    const soon = createSpacer(null, GAP);
+    await soon();
+    expect(await soon(Date.now() + 5_000)).toBe(true);
+  });
+
+  it('held_slot_past_deadline_returns_no_slot', async () => {
+    const redis = fakeRedis();
+    redis.keys.set(SPACER_KEY, {
+      value: 'another-process',
+      expiresAt: Date.now() + 5_000,
+    });
+    const started = Date.now();
+
+    expect(await createSpacer(redis, GAP)(Date.now() + 100)).toBe(false);
+
+    expect(Date.now() - started).toBeLessThan(1_000);
+    expect(redis.keys.get(SPACER_KEY)?.value).toBe('another-process');
+  });
 });

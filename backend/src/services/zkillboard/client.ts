@@ -45,9 +45,12 @@ const SEGMENT: Record<Slice, string> = {
   losses: 'losses/',
 };
 
-/** One spaced GET. Redirects are never followed here. */
-async function send(url: string): Promise<Response> {
-  await waitForZkillSlot();
+/**
+ * One spaced GET, or `null` (nothing sent) when its slot would come after
+ * `deadline` (epoch ms). Redirects are never followed here.
+ */
+async function send(url: string, deadline?: number): Promise<Response | null> {
+  if (!(await waitForZkillSlot(deadline))) return null;
   const response = await fetch(url, {
     headers: {
       'User-Agent': ZKILL_USER_AGENT,
@@ -84,17 +87,21 @@ function isObject(value: unknown): value is Record<string, unknown> {
 /**
  * The character's months with kills or losses; empty when zKillboard has no
  * `months` for it. zKillboard answers this path with a 302 to `.../kills/`,
- * which is followed once.
+ * which is followed once. `null` when the spacer would wait past `deadline`
+ * for either request.
  */
 export async function getCharacterStats(
   characterId: number,
-): Promise<MonthStats[]> {
+  deadline?: number,
+): Promise<MonthStats[] | null> {
   const url = `${ZKILL_BASE_URL}/stats/characterID/${characterId}/`;
-  let response = await send(url);
+  let response = await send(url, deadline);
+  if (response === null) return null;
   if (response.status === 302) {
     const location = response.headers.get('location');
     if (!location) throw new Error(`${url}: 302 without Location`);
-    response = await send(new URL(location, url).toString());
+    response = await send(new URL(location, url).toString(), deadline);
+    if (response === null) return null;
   }
   const value = await body(response, url);
   if (!isObject(value)) throw new Error(`${url}: body is not an object`);
@@ -107,32 +114,45 @@ export async function getCharacterStats(
     .sort()
     .map((key) => {
       const m = months[key];
+      // An absent count is zero; a present one must be an integer, as the
+      // Rust worker's `i64` with `#[serde(default)]`.
+      const count = (v: unknown) => (v === undefined ? 0 : v);
+      const destroyed = isObject(m) ? count(m.shipsDestroyed) : undefined;
+      const lost = isObject(m) ? count(m.shipsLost) : undefined;
       if (
         !isObject(m) ||
         !Number.isInteger(m.year) ||
-        !Number.isInteger(m.month)
+        !Number.isInteger(m.month) ||
+        !Number.isInteger(destroyed) ||
+        !Number.isInteger(lost)
       ) {
         throw new Error(`${url}: stats shape`);
       }
       return {
         year: m.year as number,
         month: m.month as number,
-        shipsDestroyed: Number(m.shipsDestroyed ?? 0),
-        shipsLost: Number(m.shipsLost ?? 0),
+        shipsDestroyed: destroyed as number,
+        shipsLost: lost as number,
       };
     });
 }
 
-/** One page (up to 200 killmails) of a character's month. */
+/**
+ * One page (up to 200 killmails) of a character's month. `null` when the
+ * spacer would wait past `deadline`.
+ */
 export async function getCharacterMonthPage(
   characterId: number,
   year: number,
   month: number,
   slice: Slice,
   page: number,
-): Promise<unknown[]> {
+  deadline?: number,
+): Promise<unknown[] | null> {
   const url = `${ZKILL_BASE_URL}/characterID/${characterId}/${SEGMENT[slice]}year/${year}/month/${month}/page/${page}/`;
-  const value = await body(await send(url), url);
+  const response = await send(url, deadline);
+  if (response === null) return null;
+  const value = await body(response, url);
   if (Array.isArray(value)) return value;
   if (isObject(value) && 'error' in value) {
     throw new Error(`${url}: zKillboard error: ${JSON.stringify(value.error)}`);

@@ -8,7 +8,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('@config/config', () => ({
   config: { redis: { url: 'redis://unused' } },
 }));
-vi.mock('./spacer', () => ({ waitForZkillSlot: vi.fn(async () => {}) }));
+const { waitForZkillSlot } = vi.hoisted(() => ({
+  waitForZkillSlot: vi.fn(async (_deadline?: number) => true),
+}));
+vi.mock('./spacer', () => ({ waitForZkillSlot }));
 
 import { getCharacterMonthPage, getCharacterStats } from './client';
 
@@ -46,6 +49,8 @@ async function failure(promise: Promise<unknown>): Promise<unknown> {
 
 beforeEach(() => {
   fetchMock.mockReset();
+  waitForZkillSlot.mockReset();
+  waitForZkillSlot.mockResolvedValue(true);
 });
 
 describe('zKillboard client', () => {
@@ -171,5 +176,42 @@ describe('zKillboard client', () => {
       expect(error).toBeInstanceOf(Error);
       expect(isThrottle(error)).toBe(false);
     }
+  });
+
+  it('wait_past_deadline_sends_nothing', async () => {
+    waitForZkillSlot.mockResolvedValue(false);
+    const deadline = Date.now() + 100;
+
+    expect(
+      await getCharacterMonthPage(7, 2015, 3, 'all', 1, deadline),
+    ).toBeNull();
+    expect(await getCharacterStats(7, deadline)).toBeNull();
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(waitForZkillSlot.mock.calls).toEqual([[deadline], [deadline]]);
+  });
+
+  it('stats_counts_must_be_integers', async () => {
+    for (const counts of [
+      { shipsDestroyed: 1.5, shipsLost: 0 },
+      { shipsDestroyed: 1, shipsLost: '2' },
+      { shipsDestroyed: null },
+    ]) {
+      fetchMock.mockReset();
+      fetchMock.mockResolvedValueOnce(
+        json({ months: { '201503': { year: 2015, month: 3, ...counts } } }),
+      );
+
+      const error = await failure(getCharacterStats(7));
+      expect(String((error as Error).message)).toMatch(/stats shape/);
+      expect(isThrottle(error)).toBe(false);
+    }
+    // Absent counts are zero, as serde's default.
+    fetchMock.mockResolvedValueOnce(
+      json({ months: { '201503': { year: 2015, month: 3 } } }),
+    );
+    expect(await getCharacterStats(7)).toEqual([
+      { year: 2015, month: 3, shipsDestroyed: 0, shipsLost: 0 },
+    ]);
   });
 });
