@@ -7,6 +7,8 @@
 
 use crate::embed::cap;
 use serde_json::Value;
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -31,9 +33,17 @@ pub struct PostResult {
 pub const RATE_LIMIT_BUDGET: Duration = Duration::from_secs(60);
 pub const DISCORD_TIMEOUT: Duration = Duration::from_secs(10);
 
+/// The form Discord asks HTTP clients to send; reqwest sends none by default.
+const USER_AGENT: &str = concat!(
+    "DiscordBot (https://github.com/umutyerebakmaz/killreport, ",
+    env!("CARGO_PKG_VERSION"),
+    ")"
+);
+
 pub struct DiscordClient {
     http: reqwest::Client,
     budget: Duration,
+    locks: Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
 }
 
 impl DiscordClient {
@@ -45,14 +55,32 @@ impl DiscordClient {
     pub fn with_budget(budget: Duration) -> anyhow::Result<Self> {
         let http = reqwest::Client::builder()
             .timeout(DISCORD_TIMEOUT)
+            .user_agent(USER_AGENT)
             .build()
             .map_err(|_| anyhow::anyhow!("could not build the Discord HTTP client"))?;
-        Ok(Self { http, budget })
+        Ok(Self {
+            http,
+            budget,
+            locks: Mutex::new(HashMap::new()),
+        })
+    }
+
+    /// The lock that serializes posts to one webhook URL. Keyed by the URL in
+    /// memory only. The map keeps one entry per webhook posted to since the
+    /// worker started; there are as many as `discord_webhooks` has rows.
+    fn lock_for(&self, url: &str) -> Arc<tokio::sync::Mutex<()>> {
+        let mut locks = self.locks.lock().unwrap_or_else(|e| e.into_inner());
+        locks.entry(url.to_string()).or_default().clone()
     }
 
     /// POST the payload to `{url}?wait=false`. A 429 is waited out and
     /// retried while the waits stay within the budget.
     pub async fn post(&self, url: &str, payload: &Value) -> PostResult {
+        // One post at a time per webhook, 429 waits included: Discord has no
+        // shared limiter, and concurrent messages hitting one webhook would
+        // otherwise multiply its 429s.
+        let lock = self.lock_for(url);
+        let _turn = lock.lock().await;
         let mut waited = Duration::ZERO;
         loop {
             let response = match self

@@ -138,3 +138,66 @@ async fn sends_json_payload() {
         .await;
     assert_eq!(r.outcome, PostOutcome::Ok);
 }
+
+#[tokio::test]
+async fn sends_a_user_agent() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path(HOOK))
+        .and(wiremock::matchers::header_regex(
+            "user-agent",
+            r"^DiscordBot \(https://github\.com/umutyerebakmaz/killreport, ",
+        ))
+        .respond_with(ResponseTemplate::new(204))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let r = DiscordClient::new()
+        .unwrap()
+        .post(&url(&server), &payload())
+        .await;
+    assert_eq!(r.outcome, PostOutcome::Ok);
+}
+
+async fn slow(server: &MockServer, route: &str) {
+    Mock::given(method("POST"))
+        .and(path(route))
+        .respond_with(ResponseTemplate::new(204).set_delay(Duration::from_millis(300)))
+        .mount(server)
+        .await;
+}
+
+#[tokio::test]
+async fn posts_to_one_webhook_one_at_a_time() {
+    let server = MockServer::start().await;
+    slow(&server, HOOK).await;
+    let client = DiscordClient::new().unwrap();
+    let target = url(&server);
+    let started = std::time::Instant::now();
+    let body = payload();
+    let (a, b) = tokio::join!(client.post(&target, &body), client.post(&target, &body));
+    assert_eq!((a.outcome, b.outcome), (PostOutcome::Ok, PostOutcome::Ok));
+    assert!(
+        started.elapsed() >= Duration::from_millis(600),
+        "{:?}",
+        started.elapsed()
+    );
+}
+
+#[tokio::test]
+async fn different_webhooks_post_in_parallel() {
+    let server = MockServer::start().await;
+    slow(&server, HOOK).await;
+    slow(&server, "/api/webhooks/2/tok").await;
+    let client = DiscordClient::new().unwrap();
+    let (one, two) = (url(&server), format!("{}/api/webhooks/2/tok", server.uri()));
+    let started = std::time::Instant::now();
+    let body = payload();
+    let (a, b) = tokio::join!(client.post(&one, &body), client.post(&two, &body));
+    assert_eq!((a.outcome, b.outcome), (PostOutcome::Ok, PostOutcome::Ok));
+    assert!(
+        started.elapsed() < Duration::from_millis(550),
+        "{:?}",
+        started.elapsed()
+    );
+}

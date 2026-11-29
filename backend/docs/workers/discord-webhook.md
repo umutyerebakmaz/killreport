@@ -43,7 +43,12 @@ Two differences:
   half a surrogate pair, which a Rust `String` cannot hold.
 
 Discord is not ESI, so the Rust worker has its own HTTP client and does not
-go through `esiClient` or the shared limiter.
+go through `esiClient` or the shared limiter. With no limiter to pace it, the
+client serializes posts per webhook URL, 429 waits included: during a big
+fight, 25 messages for one tracked alliance post to its webhook one after
+another instead of racing each other into Discord's per-webhook rate limit.
+Different webhooks still post in parallel. It sends a
+`DiscordBot (<repo url>, <version>)` User-Agent, as Discord asks.
 
 ## A failed sent marker
 
