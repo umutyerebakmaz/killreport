@@ -1,0 +1,57 @@
+{
+  "attackers": [
+    {
+      "alliance_id": 99000001,
+      "character_id": 2001,
+      "corporation_id": 98000001,
+      "damage_done": 1200,
+      "final_blow": true,
+      "security_status": -1.5,
+      "ship_type_id": 587,
+      "weapon_type_id": 2488
+    },
+    {
+      "alliance_id": 99000001,
+      "character_id": 2002,
+      "corporation_id": 98000001,
+      "damage_done": 800,
+      "final_blow": false,
+      "security_status": 0.4,
+      "ship_type_id": 588,
+      "weapon_type_id": 2488
+    }
+  ],
+  "killmail_id": 123456789,
+  "killmail_time": "2026-11-20T18:42:07Z",
+  "solar_system_id": 30000142,
+  "victim": {
+    "alliance_id": 99000002,
+    "character_id": 365974960,
+    "corporation_id": 98000002,
+    "damage_taken": 2000,
+    "items": [
+      {
+        "flag": 5,
+        "item_type_id": 3001,
+        "quantity_dropped": 3,
+        "singleton": 0
+      }
+    ],
+    "position": { "x": 1.5e10, "y": -2.25e9, "z": 3.75e10 },
+    "ship_type_id": 17738
+  },
+  "zkb": {
+    "locationID": 40009077,
+    "hash": "0123456789abcdef0123456789abcdef01234567",
+    "fittedValue": 1000000.5,
+    "droppedValue": 250000.0,
+    "destroyedValue": 750000.5,
+    "totalValue": 1000000.5,
+    "totalDroppableValue": 1000000.5,
+    "points": 12,
+    "npc": false,
+    "solo": false,
+    "awox": false,
+    "labels": ["cat:6", "#:2+", "pvp", "loc:nullsec"]
+  }
+}

@@ -4,7 +4,7 @@
 use mq::{handle_worker_error, Settle, WorkerLog};
 use tracing::{error, info, warn};
 
-use crate::{success_line, Context, EntityQueueMessage, Outcome, PublisherLost, Totals, Worker};
+use crate::{success_line, Context, Outcome, PublisherLost, Totals, Worker};
 
 /// How [`process_one`] left the message.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -38,7 +38,7 @@ pub async fn process_one<W: Worker>(
 ) -> Settled {
     totals.touch();
 
-    let parsed = EntityQueueMessage::parse(settle.body());
+    let parsed = W::parse_message(settle.body());
     let context = match &parsed {
         Ok(message) => format!("{} {}", W::ENTITY, message.entity_id),
         Err(_) => "unparseable message".to_owned(),

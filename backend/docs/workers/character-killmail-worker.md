@@ -1,5 +1,11 @@
 # Character Killmail Sync Worker
 
+> **Historical.** This page describes the old zKillboard → ESI flow. Since
+> 2026-11-29 `worker-zkillboard-sync.ts` and the Rust `worker-zkillboard`
+> import a logged-in character's missing months from zKillboard's own pages
+> and call ESI for nothing; see the
+> [design spec](../../../docs/superpowers/specs/2026-11-29-zkillboard-history-import-design.md).
+
 > **Outdated sync logic.** Since 2026-11-26 the sync records what it finds in
 > `killmail_refs` and no longer uses an incremental cursor or publishes to the
 > detail queue itself. The current behaviour is in

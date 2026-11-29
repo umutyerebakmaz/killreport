@@ -15,6 +15,7 @@
 //! `x ?? null` a 0 is kept.
 
 mod detail;
+pub mod missing;
 
 use std::collections::HashSet;
 

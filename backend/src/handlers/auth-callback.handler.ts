@@ -9,6 +9,7 @@ import { exchangeCodeForToken, verifyToken } from '@services/eve-sso';
 import logger from '@services/logger';
 import prisma from '@services/prisma';
 import { queueOwnCharacterIfMissing } from '@services/character/queue-own-character';
+import { queueHistoryImportOnLogin } from '@services/zkillboard/queue-history-on-login';
 import { createSession } from '@services/session-store';
 import { serializeSessionCookie } from '@services/session-cookie';
 
@@ -108,6 +109,13 @@ export async function handleAuthCallback(
 
     // Never throws; a missing character row is queued for ESI enrichment.
     await queueOwnCharacterIfMissing(character.characterId);
+
+    // Also never throws; the guard keeps a bug in it from failing the login.
+    try {
+      await queueHistoryImportOnLogin(user);
+    } catch (error) {
+      logger.error('zKillboard history import queueing failed:', error);
+    }
 
     // The redirect used to carry the token pair in its query string, which
     // wrote a refresh token into whatever serves the frontend, its access log
