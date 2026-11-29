@@ -461,6 +461,65 @@ import_test!(out_of_budget_republishes, |pool| {
     }
 });
 
+/// Reads the character's lock at the moment of each publish.
+struct LockProbe {
+    conn: ConnectionManager,
+    key: String,
+    seen: Mutex<Vec<Option<String>>>,
+}
+
+impl Publisher for LockProbe {
+    fn publish<'a>(
+        &'a self,
+        _queue: &'a str,
+        messages: &'a [EntityMessage],
+        _priority: Option<u8>,
+    ) -> BoxFuture<'a, anyhow::Result<u64>> {
+        Box::pin(async move {
+            let lock = get(&self.conn, &self.key).await;
+            self.seen.lock().unwrap().push(lock);
+            Ok(messages.len() as u64)
+        })
+    }
+
+    fn publish_killmails<'a>(
+        &'a self,
+        queue: &'a str,
+        _source: &'static str,
+        _ids: &'a [i32],
+    ) -> BoxFuture<'a, anyhow::Result<u64>> {
+        panic!("the import announces nothing, got a killmail publish to {queue}")
+    }
+}
+
+import_test!(republish_finds_the_lock_released, |pool| {
+    let Some(conn) = redis().await else {
+        eprintln!("REDIS_URL is not set: skipping the real Redis case");
+        return;
+    };
+    let id = unique_id();
+    let server = MockServer::start().await;
+    mount_stats(&server, id, &[month(2026, 11, 300, 0)]).await;
+    let base = format!("/characterID/{id}/year/2026/month/11/page");
+    mount_page(&server, format!("{base}/1/"), full_page()).await;
+    let w = worker(pool, &server, Some(conn.clone()), Duration::ZERO);
+    let probe = LockProbe {
+        conn: conn.clone(),
+        key: format!("zkillboard:import:{id}"),
+        seen: Mutex::new(Vec::new()),
+    };
+
+    let imported = import_character(&w, id, &Context::new(&probe), Instant::now())
+        .await
+        .unwrap();
+
+    assert_eq!(imported, Imported::OutOfBudget { months: 0 });
+    // The republished message, delivered at once, must not find the lock
+    // still held and be dropped as `Locked`.
+    assert_eq!(*probe.seen.lock().unwrap(), vec![None]);
+    clean(&conn, id, &["202611"]).await;
+});
+
 import_test!(walked_month_skipped, |pool| {
     let Some(conn) = redis().await else {
         eprintln!("REDIS_URL is not set: skipping the real Redis case");

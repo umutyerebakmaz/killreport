@@ -315,8 +315,21 @@ pub async fn import_character(
         return Ok(Imported::Locked);
     };
     let imported = walk(w, character_id, ctx, started, &lock).await;
+    // Released before the republish: the continuation can be delivered, to
+    // this process or another, before the publish confirm returns, and it
+    // must find the lock free rather than be acked as `Locked`.
     lock.release().await;
-    imported
+    let imported = imported?;
+    if matches!(imported, Imported::OutOfBudget { .. }) {
+        ctx.publisher()
+            .publish(
+                QUEUE_NAME,
+                &[EntityMessage::new(character_id, SOURCE)],
+                Some(REPUBLISH_PRIORITY),
+            )
+            .await?;
+    }
+    Ok(imported)
 }
 
 async fn walk(
@@ -347,13 +360,7 @@ async fn walk(
     let mut done = Vec::new();
     for (year, month) in months {
         if !walk.month(year, month).await? {
-            ctx.publisher()
-                .publish(
-                    QUEUE_NAME,
-                    &[EntityMessage::new(character_id, SOURCE)],
-                    Some(REPUBLISH_PRIORITY),
-                )
-                .await?;
+            // `import_character` republishes once the lock is released.
             return Ok(Imported::OutOfBudget { months: done.len() });
         }
         mark_walked(w.redis.as_ref(), character_id, (year, month)).await;
