@@ -1,0 +1,101 @@
+{
+  "input": {
+    "kind": "kill",
+    "killmail_id": 133900250,
+    "frontend_url": "https://killreport.com/",
+    "ship_type_id": 587,
+    "ship_name": null,
+    "victim": {
+      "id": null,
+      "name": null
+    },
+    "victim_corp": {
+      "id": null,
+      "name": null
+    },
+    "victim_alliance": {
+      "id": null,
+      "name": null
+    },
+    "final_blow": {
+      "id": null,
+      "name": null
+    },
+    "final_blow_ship_name": null,
+    "total_value": null,
+    "destroyed_value": null,
+    "dropped_value": null,
+    "attacker_count": 3,
+    "system": {
+      "id": null,
+      "name": null
+    },
+    "security_status": null,
+    "region": {
+      "id": null,
+      "name": null
+    },
+    "entities": [
+      {
+        "type": "ALLIANCE",
+        "id": 99000009,
+        "name": null
+      }
+    ]
+  },
+  "output": {
+    "embeds": [
+      {
+        "author": {
+          "name": "Unknown"
+        },
+        "title": "Unknown",
+        "url": "https://killreport.com/killmails/133900250",
+        "description": "Unknown ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀",
+        "color": 3066993,
+        "fields": [
+          {
+            "name": "Destroyed",
+            "value": "Unknown",
+            "inline": true
+          },
+          {
+            "name": "Dropped",
+            "value": "Unknown",
+            "inline": true
+          },
+          {
+            "name": "Total",
+            "value": "**Unknown**",
+            "inline": true
+          },
+          {
+            "name": "Final blow",
+            "value": "Unknown",
+            "inline": true
+          },
+          {
+            "name": "Attackers",
+            "value": "3",
+            "inline": true
+          },
+          {
+            "name": "Location",
+            "value": "Unknown",
+            "inline": true
+          }
+        ],
+        "thumbnail": {
+          "url": "https://images.evetech.net/types/587/render?size=256"
+        },
+        "footer": {
+          "text": "Unknown",
+          "icon_url": "https://images.evetech.net/alliances/99000009/logo?size=64"
+        }
+      }
+    ],
+    "allowed_mentions": {
+      "parse": []
+    }
+  }
+}

@@ -3645,6 +3645,8 @@ dependencies = [
  "anyhow",
  "chrono",
  "runner",
+ "serde",
+ "serde_json",
  "sqlx",
  "tokio",
 ]

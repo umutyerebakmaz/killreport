@@ -1,0 +1,103 @@
+{
+  "input": {
+    "kind": "kill",
+    "killmail_id": 133900250,
+    "frontend_url": "https://killreport.com/",
+    "ship_type_id": 587,
+    "ship_name": "Rifter",
+    "victim": {
+      "id": 90000001,
+      "name": "Victim Pilot"
+    },
+    "victim_corp": {
+      "id": 98000001,
+      "name": "Victim Corp"
+    },
+    "victim_alliance": {
+      "id": 99000001,
+      "name": "Victim Alliance"
+    },
+    "final_blow": {
+      "id": 90000002,
+      "name": "Killer Pilot"
+    },
+    "final_blow_ship_name": "Thrasher",
+    "total_value": 999.5,
+    "destroyed_value": 0,
+    "dropped_value": 12345678901234,
+    "attacker_count": 3,
+    "system": {
+      "id": 30000142,
+      "name": "Jita"
+    },
+    "security_status": 0.9459,
+    "region": {
+      "id": 10000002,
+      "name": "The Forge"
+    },
+    "entities": [
+      {
+        "type": "CORPORATION",
+        "id": 98000009,
+        "name": "Tracked Corp"
+      }
+    ]
+  },
+  "output": {
+    "embeds": [
+      {
+        "author": {
+          "name": "Victim Pilot",
+          "icon_url": "https://images.evetech.net/characters/90000001/portrait?size=128",
+          "url": "https://killreport.com/characters/90000001"
+        },
+        "title": "Rifter",
+        "url": "https://killreport.com/killmails/133900250",
+        "description": "[Victim Corp](https://killreport.com/corporations/98000001), [Victim Alliance](https://killreport.com/alliances/99000001) ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀",
+        "color": 3066993,
+        "fields": [
+          {
+            "name": "Destroyed",
+            "value": "0 ISK",
+            "inline": true
+          },
+          {
+            "name": "Dropped",
+            "value": "12.35T ISK",
+            "inline": true
+          },
+          {
+            "name": "Total",
+            "value": "**1,000 ISK**",
+            "inline": true
+          },
+          {
+            "name": "Final blow",
+            "value": "[Killer Pilot](https://killreport.com/characters/90000002)\nThrasher",
+            "inline": true
+          },
+          {
+            "name": "Attackers",
+            "value": "3",
+            "inline": true
+          },
+          {
+            "name": "Location",
+            "value": "[Jita](https://killreport.com/solar-systems/30000142) (0.9)\n[The Forge](https://killreport.com/regions/10000002)",
+            "inline": true
+          }
+        ],
+        "thumbnail": {
+          "url": "https://images.evetech.net/types/587/render?size=256"
+        },
+        "footer": {
+          "text": "Tracked Corp",
+          "icon_url": "https://images.evetech.net/corporations/98000009/logo?size=64"
+        }
+      }
+    ],
+    "allowed_mentions": {
+      "parse": []
+    }
+  }
+}
