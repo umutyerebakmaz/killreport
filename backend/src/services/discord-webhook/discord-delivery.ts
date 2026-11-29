@@ -32,6 +32,26 @@ const ids = (values: (number | null | undefined)[]): number[] => [
 const nameMap = (rows: { id: number; name: string }[]) =>
   new Map(rows.map((r) => [r.id, r.name]));
 
+/**
+ * Mark a delivery sent. The card is already in the channel, so a Redis
+ * failure here is logged and swallowed: throwing would retry the message and
+ * post the card a second time.
+ */
+async function markSent(
+  key: string,
+  killmailId: number,
+  webhookIds: number[],
+): Promise<void> {
+  try {
+    await redis.set(key, '1', 'EX', SENT_TTL_SECONDS, 'NX');
+  } catch (error) {
+    logger.error(
+      `discord sent-mark failed: killmail ${killmailId}, webhook(s) ${webhookIds.join(',')}`,
+      error,
+    );
+  }
+}
+
 export async function deliverKillmail(
   killmailId: number,
   now: Date = new Date(),
@@ -210,7 +230,7 @@ export async function deliverKillmail(
     const result = await postWebhook(delivery.url, payload);
     switch (result.outcome) {
       case 'ok':
-        await redis.set(key, '1', 'EX', SENT_TTL_SECONDS, 'NX');
+        await markSent(key, killmailId, delivery.webhookIds);
         break;
       case 'disable':
         await prismaWorker.discordWebhook.updateMany({
@@ -225,7 +245,7 @@ export async function deliverKillmail(
         logger.error(
           `discord delivery dropped: killmail ${killmailId}, webhook(s) ${delivery.webhookIds.join(',')}, status ${result.status}, body ${result.body ?? ''}`,
         );
-        await redis.set(key, '1', 'EX', SENT_TTL_SECONDS, 'NX');
+        await markSent(key, killmailId, delivery.webhookIds);
         break;
       case 'transient':
         pending += 1;
