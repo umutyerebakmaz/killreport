@@ -12,8 +12,11 @@
 //!
 //! The budget bounds the spacer's wait too: a request whose slot would come
 //! after the budget's end is not sent, and the message stops as if the
-//! budget had run out. Only the first month page goes whatever the wait, so
-//! every message that got its stats walks at least one page.
+//! budget had run out. The first month page alone may wait past the budget,
+//! up to the hard ceiling (`HARD_CEILING`, 25 minutes from the start), so
+//! every message that got its stats walks at least one page unless that
+//! page's slot would come after the ceiling; then it stops the same way,
+//! with nothing walked.
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -56,7 +59,14 @@ pub struct ZkillboardWorker {
     /// queue. 20 minutes in production, under RabbitMQ's 30-minute
     /// `consumer_timeout`.
     pub budget: Duration,
+    /// The latest the first page of a message may get its spacer slot,
+    /// counted from the start like `budget`: `HARD_CEILING` in production.
+    pub ceiling: Duration,
 }
+
+/// The first page's bound: past the 20-minute budget, with room for one
+/// page and its save under RabbitMQ's 30-minute `consumer_timeout`.
+pub const HARD_CEILING: Duration = Duration::from_secs(25 * 60);
 
 /// What one import came to.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -371,9 +381,12 @@ struct Walk<'a> {
     ctx: &'a Context<'a>,
     /// The budget's end.
     deadline: Instant,
+    /// The hard ceiling: the latest the first page may get its slot.
+    ceiling: Instant,
     lock: &'a Lock,
     tally: PageTally,
-    /// At least one page is always walked, however late the message starts.
+    /// At least one page is walked however late the message starts, unless
+    /// its slot would come after the hard ceiling.
     fetched: bool,
 }
 
@@ -382,9 +395,14 @@ impl Walk<'_> {
         self.fetched && Instant::now() >= self.deadline
     }
 
-    /// The first page waits for its slot however long it takes.
-    fn page_deadline(&self) -> Option<Instant> {
-        self.fetched.then_some(self.deadline)
+    /// The first page waits for its slot up to the hard ceiling, past the
+    /// budget; every later page only to the budget's end.
+    fn page_deadline(&self) -> Instant {
+        if self.fetched {
+            self.deadline
+        } else {
+            self.ceiling
+        }
     }
 
     async fn slice(
@@ -407,7 +425,7 @@ impl Walk<'_> {
                     month,
                     slice,
                     page,
-                    self.page_deadline(),
+                    Some(self.page_deadline()),
                 )
                 .await?
             else {
@@ -507,6 +525,9 @@ async fn walk(
         // to resume; `import_character` republishes.
         return Ok(Imported::OutOfBudget { months: 0 });
     };
+    // The stats wait can take most of the budget, longer than the lock's
+    // TTL: renew it before the walk, as after every page.
+    lock.renew().await;
     if stats.is_empty() {
         return Ok(Imported::NoHistory);
     }
@@ -527,6 +548,7 @@ async fn walk(
         character_id,
         ctx,
         deadline,
+        ceiling: started + w.ceiling,
         lock,
         tally: PageTally::default(),
         fetched: false,

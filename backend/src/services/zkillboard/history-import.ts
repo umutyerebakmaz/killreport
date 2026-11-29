@@ -14,8 +14,11 @@
  *
  * The budget bounds the spacer's wait too: a request whose slot would come
  * after the budget's end is not sent, and the message stops as if the budget
- * had run out. Only the first month page goes whatever the wait, so every
- * message that got its stats walks at least one page.
+ * had run out. The first month page alone may wait past the budget, up to the
+ * hard ceiling (`HARD_CEILING_MS`, 25 minutes from the start), so every
+ * message that got its stats walks at least one page unless that page's slot
+ * would come after the ceiling; then it stops the same way, with nothing
+ * walked.
  */
 
 import logger from '@services/logger';
@@ -46,6 +49,12 @@ const RESUME_TTL_S = 604_800;
  * under RabbitMQ's 30-minute `consumer_timeout`.
  */
 export const BUDGET_MS = 20 * 60 * 1000;
+/**
+ * The latest the first page of a message may get its spacer slot, counted
+ * from the start like the budget: past the budget, with room for one page and
+ * its save under the 30-minute `consumer_timeout`.
+ */
+export const HARD_CEILING_MS = 25 * 60 * 1000;
 
 const RENEW =
   "if redis.call('GET', KEYS[1]) == ARGV[1] then " +
@@ -281,13 +290,18 @@ type SliceEnd =
 /** The state of one message's walk. */
 class Walk {
   readonly tally = emptyTally();
-  /** At least one page is always walked, however late the message starts. */
+  /**
+   * At least one page is walked however late the message starts, unless its
+   * slot would come after the hard ceiling.
+   */
   private fetched = false;
 
   constructor(
     private readonly characterId: number,
     /** The budget's end (epoch ms). */
     private readonly deadline: number,
+    /** The hard ceiling (epoch ms): the latest the first page may get its slot. */
+    private readonly ceiling: number,
     private readonly lock: Lock,
   ) {}
 
@@ -303,14 +317,15 @@ class Walk {
   ): Promise<SliceEnd> {
     for (let page = first; page <= MAX_PAGES; page++) {
       if (this.outOfBudget()) return { kind: 'out-of-budget', page };
-      // The first page waits for its slot however long it takes.
+      // The first page waits for its slot up to the hard ceiling, past the
+      // budget; every later page only to the budget's end.
       const elements = await getCharacterMonthPage(
         this.characterId,
         year,
         month,
         slice,
         page,
-        this.fetched ? this.deadline : undefined,
+        this.fetched ? this.deadline : this.ceiling,
       );
       if (elements === null) return { kind: 'out-of-budget', page };
       this.fetched = true;
@@ -413,6 +428,9 @@ async function walk(
   // No slot for the stats within the budget: nothing walked, nothing to
   // resume; `importCharacterHistory` republishes.
   if (stats === null) return { kind: 'out-of-budget', months: 0 };
+  // The stats wait can take most of the budget, longer than the lock's TTL:
+  // renew it before the walk, as after every page.
+  await renew(lock);
   if (stats.length === 0) return { kind: 'no-history' };
   const ours = await ourCounts(characterId);
   const missing = missingMonths(stats, ours);
@@ -428,7 +446,7 @@ async function walk(
     ];
   }
 
-  const w = new Walk(characterId, deadline, lock);
+  const w = new Walk(characterId, deadline, startedAt + HARD_CEILING_MS, lock);
   const done: YearMonth[] = [];
   for (const m of months) {
     const resumed = resume !== null && sameMonth(m, resume.month);

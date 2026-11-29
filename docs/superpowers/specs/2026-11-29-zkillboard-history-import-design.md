@@ -152,8 +152,8 @@ kararım). Bunun iki sonucu var, ikisi de çözülür:
 
 - **Aynı karakter için iki mesaj** (iki giriş) aynı anda işlenebilir.
   Karakter başına bir Redis kilidi alınır:
-  `SET zkillboard:import:{characterId} <token> NX PX 600000`, her sayfadan
-  sonra süresi yenilenir, bitince yalnızca kendi token'ıyla silinir. Kilit
+  `SET zkillboard:import:{characterId} <token> NX PX 600000`, istatistikten
+  ve her sayfadan sonra süresi yenilenir, bitince yalnızca kendi token'ıyla silinir. Kilit
   alınamazsa: log, ack (çalışan aktarım işi bitirecek).
 - **Uzun aktarım.** RabbitMQ'nun varsayılan `consumer_timeout`'u 30 dakika ve
   25 mesaj aynı aralığı paylaşırken her birinin süresi teslimden itibaren
@@ -179,8 +179,17 @@ kararım). Bunun iki sonucu var, ikisi de çözülür:
   30 dakikayı aşabiliyordu. Bekleme mesajın bütçe sonunu alır: slot o andan
   sonra gelecekse slot alınmadan, istek atılmadan döner ve mesaj tam bir bütçe
   durması gibi biter (imleç, kilidi bırak, yeniden yayın). İstatistik isteği
-  de bu sınırı tanır. Mesaj başına en az bir sayfa kuralı kalır: istatistiği
-  alan mesajın ilk sayfası sınırsız bekler.
+  de bu sınırı tanır. İstatistiği alan mesajın ilk sayfası bütçeyi aşabilir,
+  ama sınırsız beklemez: **sert tavan** teslimden itibaren 25 dakikadır
+  (`HARD_CEILING`, Node'da `HARD_CEILING_MS`). İlk sayfanın slotu tavandan
+  sonra gelecekse istek atılmaz ve mesaj bütçe durması gibi biter (hiçbir şey
+  gezilmediği için `all:1`'de imleç yazılmaz, kilit bırakılır, yeniden
+  yayın). Yani mesaj başına en az bir sayfa, tavana çarpılmadıkça geçerlidir.
+  Önceki hali (ilk sayfa sınırsız bekler) 25 mesajlık rekabette mesajların
+  ~%0,8'inde 30 dakikalık `consumer_timeout`'u aşabiliyordu.
+- **İstatistikten sonra kilit yenilenir.** İstatistik beklemesi bütçenin
+  çoğunu alabilir, 600 sn'lik kilit o arada düşebilir: kilit istatistik
+  dönünce de yenilenir (her sayfadan sonraki yenilemeye ek olarak).
 
 1. **Karakter** = mesajdaki `characterId`. `users`'a bakılmaz, token
    okunmaz. `characterId` yoksa ya da pozitif değilse: log, ack.

@@ -17,7 +17,7 @@ use serde_json::{json, Value};
 use sqlx::PgPool;
 use wiremock::matchers::{method, path, path_regex};
 use wiremock::{Mock, MockServer, ResponseTemplate};
-use worker_zkillboard::import::{import_character, Imported, ZkillboardWorker};
+use worker_zkillboard::import::{import_character, Imported, ZkillboardWorker, HARD_CEILING};
 use worker_zkillboard::message;
 use worker_zkillboard::page::save_page;
 use worker_zkillboard::{Spacer, ZkillClient};
@@ -144,6 +144,7 @@ fn spaced_worker(
         client: ZkillClient::new(&server.uri(), spacer),
         redis,
         budget,
+        ceiling: HARD_CEILING,
     }
 }
 
@@ -705,6 +706,125 @@ import_test!(stats_wait_past_budget_is_out_of_budget, |pool| {
         recorder.calls(),
         vec![("zkillboard_character_queue".to_owned(), vec![id], Some(1))]
     );
+});
+
+import_test!(first_page_wait_past_ceiling_is_out_of_budget, |pool| {
+    let id = unique_id();
+    let server = MockServer::start().await;
+    mount_stats(&server, id, &[month(2026, 11, 300, 0)]).await;
+    let base = format!("/characterID/{id}/year/2026/month/11/page");
+    mount_page(&server, format!("{base}/1/"), json!([])).await;
+    let redis = redis().await;
+    // Stats at once; page 1's slot, two seconds later, is past the
+    // one-second ceiling. The budget is long spent, so only the ceiling
+    // bounds the first page.
+    let w = ZkillboardWorker {
+        ceiling: Duration::from_secs(1),
+        ..spaced_worker(
+            pool,
+            &server,
+            redis.clone(),
+            Duration::ZERO,
+            Spacer::new(None, Duration::from_secs(2)),
+        )
+    };
+    let recorder = Recorder::default();
+    let started = Instant::now();
+
+    let imported = import_character(&w, id, &Context::new(&recorder), started)
+        .await
+        .unwrap();
+
+    assert_eq!(imported, Imported::OutOfBudget { months: 0 });
+    assert!(
+        started.elapsed() < Duration::from_secs(1),
+        "gave up at once, took {:?}",
+        started.elapsed()
+    );
+    assert!(page_requests(&server).await.is_empty());
+    assert_eq!(
+        recorder.calls(),
+        vec![("zkillboard_character_queue".to_owned(), vec![id], Some(1))]
+    );
+    if let Some(conn) = redis {
+        // Nothing walked: no cursor at `all:1`, and the lock is free.
+        assert!(get(&conn, &format!("zkillboard:resume:{id}"))
+            .await
+            .is_none());
+        assert!(get(&conn, &format!("zkillboard:import:{id}"))
+            .await
+            .is_none());
+        clean(&conn, id, &["202611"]).await;
+    }
+});
+
+async fn pttl(conn: &ConnectionManager, key: &str) -> i64 {
+    redis::cmd("PTTL")
+        .arg(key)
+        .query_async(&mut conn.clone())
+        .await
+        .unwrap()
+}
+
+import_test!(lock_renewed_after_stats, |pool| {
+    let Some(conn) = redis().await else {
+        eprintln!("REDIS_URL is not set: skipping the real Redis case");
+        return;
+    };
+    let id = unique_id();
+    let lock = format!("zkillboard:import:{id}");
+    let server = MockServer::start().await;
+    let delay = Duration::from_millis(500);
+    Mock::given(method("GET"))
+        .and(path(format!("/stats/characterID/{id}/")))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .set_body_json(json!({"months": {"202611": {"year": 2026, "month": 11, "shipsDestroyed": 3, "shipsLost": 0}}}))
+                .set_delay(delay),
+        )
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path(format!(
+            "/characterID/{id}/year/2026/month/11/page/1/"
+        )))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .set_body_json(json!([]))
+                .set_delay(delay),
+        )
+        .mount(&server)
+        .await;
+    let w = worker(pool, &server, Some(conn.clone()), BUDGET);
+    let recorder = Recorder::default();
+
+    let ctx = Context::new(&recorder);
+    let probe = async {
+        // While the stats request is in flight, cut the lock's TTL short.
+        while pttl(&conn, &lock).await <= 0 {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        let _: i64 = redis::cmd("PEXPIRE")
+            .arg(&lock)
+            .arg(5_000)
+            .query_async(&mut conn.clone())
+            .await
+            .unwrap();
+        // Page 1 is asked for after the stats returned and before any page
+        // renewal: the TTL then shows whether the stats renewed the lock.
+        while page_requests(&server).await.is_empty() {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        pttl(&conn, &lock).await
+    };
+    let (imported, left) = tokio::join!(import_character(&w, id, &ctx, Instant::now()), probe);
+
+    assert!(
+        matches!(imported, Ok(Imported::Done { months: 1, .. })),
+        "{imported:?}"
+    );
+    assert!(left > 10_000, "lock TTL {left} ms at page 1: not renewed");
+    clean(&conn, id, &["202611"]).await;
 });
 
 /// A page answering `status`: the import fails, the lock is released, no

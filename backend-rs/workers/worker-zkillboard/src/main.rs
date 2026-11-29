@@ -12,7 +12,7 @@ use std::time::Duration;
 
 use redis::aio::{ConnectionManager, ConnectionManagerConfig};
 use tracing::warn;
-use worker_zkillboard::import::ZkillboardWorker;
+use worker_zkillboard::import::{ZkillboardWorker, HARD_CEILING};
 use worker_zkillboard::{Spacer, ZkillClient, BASE_URL};
 
 /// zKillboard's spacing, shared by every process (root `CLAUDE.md`).
@@ -53,6 +53,7 @@ async fn main() -> anyhow::Result<()> {
             client: ZkillClient::new(BASE_URL, Spacer::new(redis.clone(), GAP)),
             redis,
             budget: BUDGET,
+            ceiling: HARD_CEILING,
         }
     })
     .await

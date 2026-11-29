@@ -92,6 +92,7 @@ vi.mock('./months', async (importOriginal) => ({
 
 import {
   BUDGET_MS,
+  HARD_CEILING_MS,
   describeImport,
   importCharacterHistory,
   parseCharacterId,
@@ -209,7 +210,7 @@ describe('importCharacterHistory', () => {
     expect(pageRequests()).toEqual([`${base}/1/`, `${base}/2/`]);
   });
 
-  it('renews the lock after every page', async () => {
+  it('renews the lock after the stats and after every page', async () => {
     mocks.getCharacterStats.mockResolvedValue([month(2026, 11, 300, 0)]);
     const base = `/characterID/${ID}/year/2026/month/11/page`;
     pages({ [`${base}/1/`]: fullPage() });
@@ -217,7 +218,7 @@ describe('importCharacterHistory', () => {
     await importCharacterHistory(ID, Date.now());
 
     const scripts = redis.eval.mock.calls.map((c) => c[0] as string);
-    expect(scripts.filter((s) => s.includes("'PEXPIRE'"))).toHaveLength(2);
+    expect(scripts.filter((s) => s.includes("'PEXPIRE'"))).toHaveLength(3);
     expect(scripts.filter((s) => s.includes("'DEL'"))).toHaveLength(1);
     const renew = redis.eval.mock.calls[0];
     expect(renew.slice(1)).toEqual([
@@ -434,14 +435,58 @@ describe('importCharacterHistory', () => {
     expect(pageRequests()).toEqual([`${base}/1/`, `${base}/2/`]);
     const deadline = startedAt + BUDGET_MS;
     expect(mocks.getCharacterStats).toHaveBeenCalledWith(ID, deadline);
-    // The first page waits whatever it takes; the rest only to the deadline.
-    expect(mocks.getCharacterMonthPage.mock.calls[0][5]).toBeUndefined();
+    // The first page waits up to the hard ceiling; the rest to the deadline.
+    expect(mocks.getCharacterMonthPage.mock.calls[0][5]).toBe(
+      startedAt + HARD_CEILING_MS,
+    );
     expect(mocks.getCharacterMonthPage.mock.calls[1][5]).toBe(deadline);
     expect(mocks.store.get(RESUME)).toBe('202611:all:2');
     expect(mocks.store.has(`zkillboard:import:${ID}`)).toBe(false);
     expect(mocks.sendToQueue).toHaveBeenCalledTimes(1);
   });
 
+  it('first_page_wait_past_ceiling_is_out_of_budget', async () => {
+    mocks.getCharacterStats.mockResolvedValue([month(2026, 11, 300, 0)]);
+    // Page 1's slot would come after the hard ceiling: no slot, no request.
+    mocks.getCharacterMonthPage.mockResolvedValue(null);
+    // The budget is long spent; only the ceiling bounds the first page.
+    const startedAt = Date.now() - BUDGET_MS;
+
+    const result = await importCharacterHistory(ID, startedAt);
+
+    expect(result).toEqual({ kind: 'out-of-budget', months: 0 });
+    expect(mocks.getCharacterMonthPage).toHaveBeenCalledTimes(1);
+    expect(mocks.getCharacterMonthPage.mock.calls[0][5]).toBe(
+      startedAt + HARD_CEILING_MS,
+    );
+    expect(HARD_CEILING_MS).toBe(25 * 60 * 1000);
+    expect(mocks.saveZkillPage).not.toHaveBeenCalled();
+    // Nothing walked: no cursor at `all:1`, and the lock is free.
+    expect(mocks.store.has(RESUME)).toBe(false);
+    expect(mocks.store.has(`zkillboard:import:${ID}`)).toBe(false);
+    expect(mocks.sendToQueue).toHaveBeenCalledTimes(1);
+  });
+
+  it('lock_renewed_after_stats', async () => {
+    mocks.getCharacterStats.mockResolvedValue([month(2026, 11, 3, 0)]);
+
+    await importCharacterHistory(ID, Date.now());
+
+    const renewals = redis.eval.mock.calls
+      .map((c, i) => ({
+        script: c[0] as string,
+        order: redis.eval.mock.invocationCallOrder[i],
+      }))
+      .filter((c) => c.script.includes("'PEXPIRE'"));
+    // Once after the stats, once after the one page.
+    expect(renewals).toHaveLength(2);
+    expect(renewals[0].order).toBeGreaterThan(
+      mocks.getCharacterStats.mock.invocationCallOrder[0],
+    );
+    expect(renewals[0].order).toBeLessThan(
+      mocks.getCharacterMonthPage.mock.invocationCallOrder[0],
+    );
+  });
   it('stats_wait_past_budget_is_out_of_budget', async () => {
     mocks.getCharacterStats.mockResolvedValue(null);
 

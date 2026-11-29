@@ -17,11 +17,11 @@
 - zKillboard tabanı `https://zkillboard.com/api`; URL `/` ile biter, query string yok.
 - User-Agent `Killreport - github.com/umutyerebakmaz/killreport`, `Accept-Encoding: gzip`, zaman aşımı 30 sn.
 - Ortak aralık: Redis `SET zkillboard:api:next <token> NX PX 10000`; alınamazsa `PTTL` kadar bekle; Redis yoksa süreç içi 10 sn.
-- Karakter kilidi `zkillboard:import:{characterId}`, `PX 600000`, her sayfadan sonra yenilenir, yalnızca kendi token'ıyla silinir.
+- Karakter kilidi `zkillboard:import:{characterId}`, `PX 600000`, istatistikten ve her sayfadan sonra yenilenir, yalnızca kendi token'ıyla silinir.
 - Gezildi işareti `zkillboard:walked:{characterId}:{YYYYMM}`, `EX 604800` (7 gün).
 - Bütçe: mesaj başına 20 dakika; dolunca o ayın o anki sayfası biter, karakter yeniden yayınlanır (priority 1), ack.
 - Devam imleci `zkillboard:resume:{characterId}` = `{YYYYMM}:{all|kills|losses}:{sıradaki sayfa}`, `EX 604800`; bütçe ayın ortasında dolunca yazılır, sonraki mesaj o ayı önce oradan sürdürür, ay bitince silinir; ay artık eksik değilse yok sayılıp silinir; Redis yoksa imleç yok.
-- Aralık beklemesi bütçe sonuna kadar: slot sonra gelecekse istek atılmaz, bütçe durması gibi biter (istatistik dahil); istatistiği alan mesajın ilk sayfası sınırsız bekler.
+- Aralık beklemesi bütçe sonuna kadar: slot sonra gelecekse istek atılmaz, bütçe durması gibi biter (istatistik dahil); istatistiği alan mesajın ilk sayfası en fazla sert tavana (teslimden 25 dk, `HARD_CEILING`) kadar bekler; tavanı geçecekse bütçe durması gibi biter (imleç yok, kilit bırakılır, yeniden yayın).
 - Sayfa 200 eleman, en fazla 100 sayfa; 100 tam sayfada ay `kills/` ve `losses/` ile yeniden gezilir.
 - Aylık sayım = en az bir attacker'ı `character_id IS NOT NULL` olan killmail'ler (zKillboard'un `npc`'si hariç); kapsüller sayılır, `types` join'i yok. (Önceki "kapsül hariç" kuralı 2026-11-29 canlı ölçümüyle düzeltildi; spec, "doğrulananlar" 5.)
 - `killmail_refs.source = 'zkillboard'`; duyuru yok (`NEW_KILLMAIL` yok, Discord yok).
