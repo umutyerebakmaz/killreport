@@ -11,6 +11,8 @@ runner.workspace = true
 sqlx.workspace = true
 tokio.workspace = true
 serde_json.workspace = true
+reqwest.workspace = true
 
 [dev-dependencies]
 serde.workspace = true
+wiremock.workspace = true
