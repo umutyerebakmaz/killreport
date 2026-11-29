@@ -3,7 +3,6 @@
 
 use std::collections::HashMap;
 
-use killmail_value::CAPSULE_GROUP_ID;
 use sqlx::PgPool;
 
 use crate::zkill::MonthStats;
@@ -15,11 +14,12 @@ pub struct Ours {
     pub losses: i64,
 }
 
-/// Kills and losses per `(year, month)`, capsules excluded: zKillboard's
-/// `shipsDestroyed` and `shipsLost` do not count them. The victim's ship
-/// type is an inner join on `types`, so a victim whose type we do not have
-/// is not counted either. A kill is a killmail the character attacked and
-/// did not die on, once however many attacker rows it has.
+/// Kills and losses per `(year, month)`, counted the way zKillboard's
+/// `shipsDestroyed` and `shipsLost` are: a killmail with no player among its
+/// attackers (zKillboard's `npc`) is left out, capsules are counted, and the
+/// ship type plays no part, so a type we do not have drops nothing. A loss is
+/// a killmail the character died on; a kill is one the character attacked
+/// and did not die on, once however many attacker rows it has.
 ///
 /// `killmail_time` is a `timestamp` holding UTC, so the year and month are
 /// read off it directly with no session time zone in between.
@@ -35,24 +35,24 @@ pub async fn our_counts(
          FROM (
              SELECT v.killmail_id, false AS kill
              FROM victims v
-             JOIN types t ON t.id = v.ship_type_id
-             WHERE v.character_id = $1 AND t.group_id <> $2
+             WHERE v.character_id = $1
              UNION ALL
              SELECT v.killmail_id, true AS kill
              FROM victims v
-             JOIN types t ON t.id = v.ship_type_id
              WHERE v.character_id IS DISTINCT FROM $1
-               AND t.group_id <> $2
                AND EXISTS (
                    SELECT 1 FROM attackers a
                    WHERE a.killmail_id = v.killmail_id AND a.character_id = $1
                )
          ) x
          JOIN killmails k ON k.killmail_id = x.killmail_id
+         WHERE EXISTS (
+             SELECT 1 FROM attackers p
+             WHERE p.killmail_id = k.killmail_id AND p.character_id IS NOT NULL
+         )
          GROUP BY 1, 2",
     )
     .bind(character_id)
-    .bind(CAPSULE_GROUP_ID)
     .fetch_all(pool)
     .await?;
     Ok(rows

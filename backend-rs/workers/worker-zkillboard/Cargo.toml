@@ -9,7 +9,6 @@ anyhow.workspace = true
 chrono.workspace = true
 dotenvy.workspace = true
 killmail-refs.workspace = true
-killmail-value.workspace = true
 killmail-writer.workspace = true
 mq.workspace = true
 redis.workspace = true

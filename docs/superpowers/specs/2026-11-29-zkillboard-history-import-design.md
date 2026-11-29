@@ -53,9 +53,16 @@ Kaynak: <https://zkillboard.com/api/docs/> ve
    Her dilim kendi 20.000'lik penceresidir.
 5. **İstatistik:** `/api/stats/characterID/X/` ay ay `shipsDestroyed` ve
    `shipsLost` verir (`months["YYYYMM"]`).
-   **Kapsülleri saymaz:** General XAN'ın 2026-07 ve 2026-08 kayıpları bizde 41,
-   11'i `Capsule`. Kapsül hariç 30, zKillboard 15 + 15 = 30. 2026-09, 10 ve
-   11'de kayıplar birebir tutuyor (bu aylarda kapsül yok).
+   **Oyuncu attacker'ı olmayan killmail'leri saymaz** (zKillboard'un `npc`
+   işareti), **kapsülleri sayar.** 2026-11-29'da 365974960 karakteri üzerinde
+   canlı çalıştırmayla ölçüldü: kill'ler kapsül dahil bizde 6538 (+2
+   self-kill), zKillboard 6539; kayıplar bizde toplam 615, 52'si yalnızca NPC,
+   190'ı kapsül; NPC hariç 563, zKillboard 565. NPC hariç ay ay kayıplar
+   202607 = 15, 202608 = 15, 202610 = 6, 202611 = 16, hepsi zKillboard'la
+   birebir. Bu maddenin önceki hali ("kapsülleri saymaz": General XAN'ın
+   2026-07 ve 2026-08 kayıplarında kapsül hariç 30 = 15 + 15) iki aylık bir
+   rastlantıydı: o aylardaki kapsül sayısı NPC-only kayıp sayısına denk
+   geliyordu. Kural düzeltildi.
 6. **Her eleman ESI killmail'inin tamamı + `zkb`.** Doğrudan görüldü:
    `victim.items` 200/200 elemanda, `zkb.hash` 200/200 elemanda var.
 7. **Hız ve engelleme:** sayısal limit yazılı değil ("space repeated requests
@@ -182,16 +189,19 @@ kararım). Bunun iki sonucu var, ikisi de çözülür:
    `runner` genişletilir (builder).
 2. **Eksik aylar.** `/api/stats/characterID/{id}/` çekilir. Her `YYYYMM` için:
    - zKillboard: `shipsDestroyed`, `shipsLost`.
-   - Bizde, **kapsül hariç** (`killmail-value::CAPSULE_GROUP_ID = 29`, victim
-     gemisinin grubu), o UTC ayında `killmail_time`'ı olan:
-     kill = karakterin attacker olduğu, victim'ın kendisi olmadığı killmail'ler;
-     kayıp = victim'ı karakter olan killmail'ler.
+   - Bizde, o UTC ayında `killmail_time`'ı olan ve **en az bir oyuncu
+     attacker'ı olan** (`attackers` içinde `character_id IS NOT NULL` bir
+     satır, `EXISTS` ile; zKillboard'un `npc` killmail'leri sayılmaz)
+     killmail'ler. Kapsüller sayılır, `types`'a
+     join yok (bilinmeyen gemi tipi killmail'i düşürmez):
+     kill = karakterin attacker olduğu, victim'ın kendisi olmadığı killmail'ler
+     (killmail başına bir);
+     kayıp = victim'ı karakter olan killmail'ler. Ölçüm 1. bölümün 5. maddesinde.
    - Bizdeki kill < `shipsDestroyed` **ya da** bizdeki kayıp < `shipsLost` olan
      ay **eksiktir**. Eksik aylar yeniden eskiye gezilir (son geçmiş önce
      görünsün).
    - **Hiç tutmayan aylar.** Bazı aylar gezildikten sonra da eksik kalabilir:
-     ESI'nin hiç vermediği killmail'ler (`killmail_refs`'te bekler), `types`'ta
-     olmadığı için kapsül olup olmadığı bilinemeyen victim gemisi, zKillboard
+     ESI'nin hiç vermediği killmail'ler (`killmail_refs`'te bekler), zKillboard
      istatistiğiyle listesinin farklı sayması. Her girişte bunları yeniden
      gezmemek için gezilen ay Redis'te işaretlenir:
      `zkillboard:walked:{characterId}:{YYYYMM}`, TTL 7 gün. İşaretli ay 7 gün
@@ -224,7 +234,7 @@ kararım). Bunun iki sonucu var, ikisi de çözülür:
      yayınlanır; ESI'ye bu worker gitmez. Sayfa başına tekilleştirilir.
      Eksik bulma `worker-redisq/src/enrich.rs`'teki `missing` ile aynı kural.
 5. **Sonuç ve doğrulama.** Gezilen her ay için 2. adımın sayımı tekrarlanır:
-   `ay | zKillboard kill/kayıp | bizde kill/kayıp (kapsül hariç)`. Tutmayanlar
+   `ay | zKillboard kill/kayıp | bizde kill/kayıp (NPC-only hariç)`. Tutmayanlar
    uyarı olarak loglanır (ör. `killmail_refs`'e düşenler, zKillboard'un
    önbellekli eski cevabı). Ack. Bir sonraki giriş yalnızca bunları gezer.
 
@@ -314,5 +324,5 @@ bulamaz (her biri bir istatistik isteği). Sürekli çalışan bir consumer
   taşınması.
 - Sayım SQL'inin şekli (tek sorgu, ay başına satır).
 - Testler: zKillboard istemcisi sahte sunucuyla (`[]`, kısa sayfa, 100 tam
-  sayfa, `error` gövdesi, 302 `blocked.json`, 503); eksik ay kuralı kapsülle;
+  sayfa, `error` gövdesi, 302 `blocked.json`, 503); eksik ay kuralı NPC-only killmail'le ve kapsülle;
   sayfa yazımı (var olan atlanır, bozuk olan `killmail_refs`'e).

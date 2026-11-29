@@ -7,9 +7,6 @@
 import prismaWorker from '@services/prisma-worker';
 import type { MonthStats } from './client';
 
-/** `types.group_id` of capsules (`killmail_value::CAPSULE_GROUP_ID`). */
-export const CAPSULE_GROUP_ID = 29;
-
 export interface YearMonth {
   year: number;
   month: number;
@@ -27,10 +24,11 @@ export function monthKey(year: number, month: number): string {
 }
 
 /**
- * Kills and losses per month, capsules excluded: zKillboard's
- * `shipsDestroyed` and `shipsLost` do not count them. The victim's ship type
- * is an inner join on `types`, so a victim whose type we do not have is not
- * counted either. A kill is a killmail the character attacked and did not
+ * Kills and losses per month, counted the way zKillboard's `shipsDestroyed`
+ * and `shipsLost` are: a killmail with no player among its attackers
+ * (zKillboard's `npc`) is left out, capsules are counted, and the ship type
+ * plays no part, so a type we do not have drops nothing. A loss is a killmail
+ * the character died on; a kill is one the character attacked and did not
  * die on, once however many attacker rows it has.
  *
  * `killmail_time` is a `timestamp` holding UTC, so the year and month are
@@ -49,20 +47,21 @@ export async function ourCounts(
     FROM (
         SELECT v.killmail_id, false AS kill
         FROM victims v
-        JOIN types t ON t.id = v.ship_type_id
-        WHERE v.character_id = ${characterId} AND t.group_id <> ${CAPSULE_GROUP_ID}
+        WHERE v.character_id = ${characterId}
         UNION ALL
         SELECT v.killmail_id, true AS kill
         FROM victims v
-        JOIN types t ON t.id = v.ship_type_id
         WHERE v.character_id IS DISTINCT FROM ${characterId}
-          AND t.group_id <> ${CAPSULE_GROUP_ID}
           AND EXISTS (
               SELECT 1 FROM attackers a
               WHERE a.killmail_id = v.killmail_id AND a.character_id = ${characterId}
           )
     ) x
     JOIN killmails k ON k.killmail_id = x.killmail_id
+    WHERE EXISTS (
+        SELECT 1 FROM attackers p
+        WHERE p.killmail_id = k.killmail_id AND p.character_id IS NOT NULL
+    )
     GROUP BY 1, 2
   `;
   return new Map(

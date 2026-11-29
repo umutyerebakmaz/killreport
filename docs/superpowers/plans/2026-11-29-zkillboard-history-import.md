@@ -4,7 +4,7 @@
 
 **Goal:** Giriş yapan kullanıcının karakterinin zKillboard'daki bütün geçmişini, eksik ayları bularak ve ESI'ye gitmeden kaydetmek; `worker:zkillboard`'u Rust'a taşımak.
 
-**Architecture:** Login `zkillboard_character_queue`'ya karakteri koyar. Worker (`runner` üzerinde Rust, aynı davranışla Node) `/api/stats/` ile zKillboard'un aylık sayılarını bizimkilerle (kapsül hariç) karşılaştırır, eksik ayları `year/month/page` ile gezer, sayfadaki gömülü killmail'i `killmail-writer` ile yazar, yazılamayanı `killmail_refs`'e, bilinmeyen varlıkları info kuyruklarına koyar. zKillboard'a giden her istek Redis'teki ortak 10 sn aralığından geçer; karakter kilidi, 20 dakikalık bütçe ve 7 günlük "gezildi" işareti Redis'tedir.
+**Architecture:** Login `zkillboard_character_queue`'ya karakteri koyar. Worker (`runner` üzerinde Rust, aynı davranışla Node) `/api/stats/` ile zKillboard'un aylık sayılarını bizimkilerle (oyuncu attacker'ı olmayan killmail'ler hariç, kapsüller dahil) karşılaştırır, eksik ayları `year/month/page` ile gezer, sayfadaki gömülü killmail'i `killmail-writer` ile yazar, yazılamayanı `killmail_refs`'e, bilinmeyen varlıkları info kuyruklarına koyar. zKillboard'a giden her istek Redis'teki ortak 10 sn aralığından geçer; karakter kilidi, 20 dakikalık bütçe ve 7 günlük "gezildi" işareti Redis'tedir.
 
 **Tech Stack:** Rust (tokio, sqlx, reqwest, redis 1.8, lapin, wiremock), TypeScript (vitest, Prisma, ioredis, amqplib), PostgreSQL, RabbitMQ, Redis.
 
@@ -23,7 +23,7 @@
 - Devam imleci `zkillboard:resume:{characterId}` = `{YYYYMM}:{all|kills|losses}:{sıradaki sayfa}`, `EX 604800`; bütçe ayın ortasında dolunca yazılır, sonraki mesaj o ayı önce oradan sürdürür, ay bitince silinir; ay artık eksik değilse yok sayılıp silinir; Redis yoksa imleç yok.
 - Aralık beklemesi bütçe sonuna kadar: slot sonra gelecekse istek atılmaz, bütçe durması gibi biter (istatistik dahil); istatistiği alan mesajın ilk sayfası sınırsız bekler.
 - Sayfa 200 eleman, en fazla 100 sayfa; 100 tam sayfada ay `kills/` ve `losses/` ile yeniden gezilir.
-- Kapsül = victim gemisinin `types.group_id = 29` (`killmail_value::CAPSULE_GROUP_ID`).
+- Aylık sayım = en az bir attacker'ı `character_id IS NOT NULL` olan killmail'ler (zKillboard'un `npc`'si hariç); kapsüller sayılır, `types` join'i yok. (Önceki "kapsül hariç" kuralı 2026-11-29 canlı ölçümüyle düzeltildi; spec, "doğrulananlar" 5.)
 - `killmail_refs.source = 'zkillboard'`; duyuru yok (`NEW_KILLMAIL` yok, Discord yok).
 - ISK değeri bizim hesabımız (`killmail-writer`), `zkb.*Value` kullanılmaz.
 - Hata: 403, 429 ve `Location`'ı `blocked.json` olan 302 → 429 durumlu hata; 5xx, `error` anahtarlı 200, JSON olmayan ya da dizi olmayan gövde → sıradan hata. Worker içinde tekrar deneme yok.
@@ -34,7 +34,7 @@
 
 1. Bir karakterin zKillboard'da hiç killmail'i yok (`months` yok ya da boş) → log, ack; sonsuz döngü ya da hata yok. → Task 6 testi.
 2. Ayın tam 200'ün katı killmail'i var: son dolu sayfadan sonra `[]` gelir → gezinme orada biter, 101. sayfa istenmez. → Task 6 testi.
-3. Victim gemi tipi `types`'ta yok → kapsül mü bilinmez, sayımdan düşer; ay "eksik" kalır, 7 günlük işaretle tekrar gezilmez. → Task 4 testi.
+3. Victim gemi tipi `types`'ta yok → sayım tipe bakmaz, killmail sayılır; yalnızca NPC'lerin vurduğu killmail sayılmaz. → Task 4 testi (`our_counts_counts_unknown_ship_type`, `our_counts_excludes_npc_only`).
 4. Aynı sayfada aynı killmail iki kez (ya da önceki sayfada da) → bir kez yazılır, hata yok. → Task 5 testi.
 5. Bütçe tam bir ayın ortasında dolar → ay işaretlenmez, karakter yeniden yayınlanır, sonraki mesaj aynı ayı devam imlecinden sürdürür (yazılmışlar atlanır). → Task 6 testi, final düzeltmeleri.
 
@@ -125,13 +125,13 @@
 - Consumes: `MonthStats` (Task 2).
 - Produces:
   - `pub struct Ours { pub kills: i64, pub losses: i64 }`
-  - `pub async fn our_counts(pool: &PgPool, character_id: i32) -> sqlx::Result<HashMap<(i32, u32), Ours>>` — tek sorgu; `killmail_time`'ın UTC yılı/ayı; victim gemisinin `types.group_id = 29` olanlar ve tipi `types`'ta olmayanlar hariç; kill = karakter attacker ve victim değil (killmail başına bir), kayıp = victim karakter.
+  - `pub async fn our_counts(pool: &PgPool, character_id: i32) -> sqlx::Result<HashMap<(i32, u32), Ours>>` — tek sorgu; `killmail_time`'ın UTC yılı/ayı; oyuncu attacker'ı olmayan (yalnızca NPC) killmail'ler hariç, kapsüller dahil, `types` join'i yok; kill = karakter attacker ve victim değil (killmail başına bir), kayıp = victim karakter.
   - `pub fn missing_months(stats: &[MonthStats], ours: &HashMap<(i32, u32), Ours>) -> Vec<(i32, u32)>` — bizdeki kill < `ships_destroyed` ya da kayıp < `ships_lost`; yeniden eskiye.
 
 - [ ] **Step 1: Failing tests:**
   - `missing_months_rule`: stats `[(2015,3,4,2),(2016,1,1,0),(2026,7,15,15)]`, ours `{(2015,3):(4,2),(2016,1):(0,0),(2026,7):(15,14)}` → `[(2026,7),(2016,1)]`.
-  - `our_counts_excludes_capsules` (DB): karakter 7'nin 2026-07'de 2 kaybı (biri group 29 kapsül) ve 3 kill'i (biri aynı killmail'de iki attacker satırıyla) → `(2026,7): Ours{kills:3, losses:1}`.
-  - `our_counts_unknown_ship_type_dropped` (DB): victim `ship_type_id` `types`'ta yok → sayılmaz.
+  - `our_counts_excludes_npc_only` (DB): yalnızca NPC'lerin vurduğu kayıp ve kill biçimli killmail sayılmaz; oyuncu attacker'lı kapsül kaybı sayılır; aynı killmail'de iki attacker satırı bir kill.
+  - `our_counts_counts_unknown_ship_type` (DB): victim `ship_type_id` `types`'ta yok → yine sayılır.
 - [ ] **Step 2:** `cargo test -p worker-zkillboard --test months` → FAIL.
 - [ ] **Step 3:** Uygula.
 - [ ] **Step 4:** → PASS.
@@ -244,5 +244,5 @@
 
 - [ ] **Step 1:** `yarn workspace backend` dizininden `yarn worker:zkillboard:rs` çalıştır, ayrı terminalde `yarn queue:character 365974960`.
 - [ ] **Step 2:** Log: istatistik isteği, eksik ayların listesi, sayfalar arası ≥ 10 sn, sonda doğrulama satırı. Beklenen: bütün aylar ya tutuyor ya da `short` satırında gerekçesiyle.
-- [ ] **Step 3:** psql: General XAN'ın kapsül hariç ay ay kill/kayıp sayıları zKillboard istatistiğiyle; `killmail_refs WHERE source='zkillboard'` sayısı; hiçbir killmail'in `attackers` sayısı `attacker_count`'tan farklı değil.
+- [ ] **Step 3:** psql: General XAN'ın NPC-only hariç (kapsül dahil) ay ay kill/kayıp sayıları zKillboard istatistiğiyle; `killmail_refs WHERE source='zkillboard'` sayısı; hiçbir killmail'in `attackers` sayısı `attacker_count`'tan farklı değil.
 - [ ] **Step 4:** Worker'ı aktarım sürerken durdurup yeniden başlat; kaldığı yerden devam ettiğini (bitmiş aylar istenmiyor) logda gör.

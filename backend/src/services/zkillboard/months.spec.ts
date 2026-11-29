@@ -10,7 +10,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const { prisma } = vi.hoisted(() => ({ prisma: { $queryRaw: vi.fn() } }));
 vi.mock('@services/prisma-worker', () => ({ default: prisma }));
 
-import { CAPSULE_GROUP_ID, missingMonths, monthKey, ourCounts } from './months';
+import { missingMonths, monthKey, ourCounts } from './months';
 
 function stats(
   year: number,
@@ -53,23 +53,38 @@ describe('missingMonths', () => {
 });
 
 describe('ourCounts', () => {
-  it('excludes capsules and counts a kill once per killmail', async () => {
+  /** The query's text with `?` for every bound value, and the values. */
+  async function query() {
     prisma.$queryRaw.mockResolvedValue([
-      { year: 2015, month: 3, kills: 3n, losses: 1n },
+      { year: 2026, month: 7, kills: 2n, losses: 2n },
     ]);
-
     const ours = await ourCounts(7);
-
-    expect(ours.get(monthKey(2015, 3))).toEqual({ kills: 3, losses: 1 });
+    expect(ours.get(monthKey(2026, 7))).toEqual({ kills: 2, losses: 2 });
     const [strings, ...values] = prisma.$queryRaw.mock.calls[0];
     const sql = (strings as string[]).join('?').replace(/\s+/g, ' ');
-    expect(sql).toMatch(/JOIN types t ON t\.id = v\.ship_type_id/);
-    expect(sql).toMatch(/t\.group_id <> \?/);
+    return { sql, values };
+  }
+
+  it('our_counts_excludes_npc_only', async () => {
+    const { sql, values } = await query();
+
+    // A killmail counts only with a player among its attackers; capsules
+    // are not singled out.
+    expect(sql).toMatch(
+      /EXISTS \( SELECT 1 FROM attackers p WHERE p\.killmail_id = k\.killmail_id AND p\.character_id IS NOT NULL \)/,
+    );
+    // A kill is an attacked killmail the character did not die on, once.
     expect(sql).toMatch(/IS DISTINCT FROM \?/);
     expect(sql).toMatch(/EXISTS \( SELECT 1 FROM attackers a/);
     expect(sql).toMatch(/EXTRACT\(YEAR FROM k\.killmail_time\)/);
-    expect(values).toContain(CAPSULE_GROUP_ID);
-    expect(values).toContain(7);
-    expect(CAPSULE_GROUP_ID).toBe(29);
+    expect(values).toEqual([7, 7, 7]);
+  });
+
+  it('our_counts_counts_unknown_ship_type', async () => {
+    const { sql } = await query();
+
+    // No join on `types`: a ship type we do not have drops nothing.
+    expect(sql).not.toMatch(/\btypes\b/);
+    expect(sql).not.toMatch(/group_id/);
   });
 });

@@ -3872,7 +3872,6 @@ dependencies = [
  "dotenvy",
  "futures-util",
  "killmail-refs",
- "killmail-value",
  "killmail-writer",
  "mq",
  "redis",

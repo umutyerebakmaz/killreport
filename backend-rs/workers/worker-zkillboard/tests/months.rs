@@ -53,22 +53,13 @@ fn missing_months_rule() {
     assert_eq!(missing_months(&s, &ours), vec![(2026, 7), (2016, 1)]);
 }
 
-async fn seed_types(pool: &PgPool) {
-    sqlx::query("INSERT INTO types (id, group_id) VALUES ($1, 25), ($2, 29)")
-        .bind(RIFTER)
-        .bind(CAPSULE)
-        .execute(pool)
-        .await
-        .unwrap();
-}
-
 async fn killmail(
     pool: &PgPool,
     id: i32,
     time: &str,
     victim: Option<i32>,
     ship: i32,
-    attackers: &[i32],
+    attackers: &[Option<i32>],
 ) {
     sqlx::query("INSERT INTO killmails VALUES ($1, $2::timestamp)")
         .bind(id)
@@ -93,28 +84,66 @@ async fn killmail(
     }
 }
 
+/// An NPC attacker row: no `character_id`.
+const NPC: Option<i32> = None;
+const OTHER: Option<i32> = Some(99);
+const MINE: Option<i32> = Some(ME);
+
 #[sqlx::test(migrations = false, fixtures("months"))]
-async fn our_counts_excludes_capsules(pool: PgPool) {
-    seed_types(&pool).await;
-    // Two losses, one of them a capsule.
-    killmail(&pool, 1, "2026-07-10 12:00:00", Some(ME), RIFTER, &[99]).await;
-    killmail(&pool, 2, "2026-07-10 12:01:00", Some(ME), CAPSULE, &[99]).await;
-    // Three kills, one with two attacker rows for the same character.
-    killmail(&pool, 3, "2026-07-11 00:00:00", Some(50), RIFTER, &[ME, 98]).await;
-    killmail(&pool, 4, "2026-07-12 00:00:00", Some(50), RIFTER, &[ME, ME]).await;
-    killmail(&pool, 5, "2026-07-31 23:59:59", Some(50), RIFTER, &[ME]).await;
-    // A capsule kill does not count either, and another month stays apart.
-    killmail(&pool, 6, "2026-07-13 00:00:00", Some(50), CAPSULE, &[ME]).await;
-    killmail(&pool, 7, "2026-08-01 00:00:00", Some(50), RIFTER, &[ME]).await;
-    // Own loss with the character also among the attackers is not a kill.
-    killmail(&pool, 8, "2026-08-02 00:00:00", Some(ME), RIFTER, &[ME]).await;
+async fn our_counts_excludes_npc_only(pool: PgPool) {
+    // Losses: one to a player, one capsule to a player (counted: zKillboard
+    // counts capsules), one to NPCs only (not counted).
+    killmail(
+        &pool,
+        1,
+        "2026-07-10 12:00:00",
+        Some(ME),
+        RIFTER,
+        &[OTHER, NPC],
+    )
+    .await;
+    killmail(&pool, 2, "2026-07-10 12:01:00", Some(ME), CAPSULE, &[OTHER]).await;
+    killmail(
+        &pool,
+        3,
+        "2026-07-10 12:02:00",
+        Some(ME),
+        RIFTER,
+        &[NPC, NPC],
+    )
+    .await;
+    // Kills: two attacker rows for the same character count once, a capsule
+    // kill counts, and an NPC-only mail is nobody's kill.
+    killmail(
+        &pool,
+        4,
+        "2026-07-11 00:00:00",
+        Some(50),
+        RIFTER,
+        &[MINE, MINE],
+    )
+    .await;
+    killmail(
+        &pool,
+        5,
+        "2026-07-31 23:59:59",
+        Some(50),
+        CAPSULE,
+        &[MINE, NPC],
+    )
+    .await;
+    killmail(&pool, 6, "2026-07-13 00:00:00", Some(50), RIFTER, &[NPC]).await;
+    // Another month stays apart; an own loss with the character also among
+    // the attackers is a loss, not a kill.
+    killmail(&pool, 7, "2026-08-01 00:00:00", Some(50), RIFTER, &[MINE]).await;
+    killmail(&pool, 8, "2026-08-02 00:00:00", Some(ME), RIFTER, &[MINE]).await;
 
     let counts = our_counts(&pool, ME).await.unwrap();
     assert_eq!(
         counts[&(2026, 7)],
         Ours {
-            kills: 3,
-            losses: 1
+            kills: 2,
+            losses: 2
         }
     );
     assert_eq!(
@@ -128,11 +157,17 @@ async fn our_counts_excludes_capsules(pool: PgPool) {
 }
 
 #[sqlx::test(migrations = false, fixtures("months"))]
-async fn our_counts_unknown_ship_type_dropped(pool: PgPool) {
-    seed_types(&pool).await;
-    killmail(&pool, 1, "2026-07-10 12:00:00", Some(ME), 999_999, &[99]).await;
-    killmail(&pool, 2, "2026-07-11 12:00:00", Some(50), 999_999, &[ME]).await;
+async fn our_counts_counts_unknown_ship_type(pool: PgPool) {
+    // No `types` table at all: the ship type plays no part in the count.
+    killmail(&pool, 1, "2026-07-10 12:00:00", Some(ME), 999_999, &[OTHER]).await;
+    killmail(&pool, 2, "2026-07-11 12:00:00", Some(50), 999_999, &[MINE]).await;
 
     let counts = our_counts(&pool, ME).await.unwrap();
-    assert!(counts.is_empty());
+    assert_eq!(
+        counts[&(2026, 7)],
+        Ours {
+            kills: 1,
+            losses: 1
+        }
+    );
 }
