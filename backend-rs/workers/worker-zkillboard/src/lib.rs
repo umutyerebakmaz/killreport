@@ -1,7 +1,9 @@
-//! zKillboard history import: the HTTP client and the spacing every
-//! request waits on.
+//! zKillboard history import: the worker, the HTTP client and the spacing
+//! every request waits on.
 
 pub mod element;
+pub mod import;
+pub mod message;
 pub mod months;
 pub mod page;
 pub mod spacer;

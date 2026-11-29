@@ -124,6 +124,7 @@
     "worker:discord-webhook": "tsx src/workers/worker-discord-webhook.ts",
     "repair:killmail-derived": "tsx src/workers/repair-killmail-derived.ts",
     "worker:zkillboard": "tsx src/workers/worker-zkillboard-sync.ts",
+    "worker:zkillboard:rs": "cargo run --release --manifest-path ../backend-rs/Cargo.toml -p worker-zkillboard",
     "worker:redisq": "tsx src/workers/worker-redisq-stream.ts",
     "worker:redisq:rs": "cargo run --release --manifest-path ../backend-rs/Cargo.toml -p worker-redisq",
     "worker:races": "tsx src/workers/worker-races.ts",
