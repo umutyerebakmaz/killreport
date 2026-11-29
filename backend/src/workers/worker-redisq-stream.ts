@@ -37,6 +37,10 @@ import { CharacterService } from '@services/character/character.service';
 import { CorporationService } from '@services/corporation/corporation.service';
 import { setEsiMaxWait, setEsiPriority } from '@services/esi-client';
 import { KillmailDetail, KillmailService } from '@services/killmail';
+import {
+  findMissingEntities,
+  isUsableKillmailDetail,
+} from '@services/killmail/killmail-entities';
 import { recordRefs } from '@services/killmail-refs';
 import { saveKillmail } from '@services/killmail-writer';
 import logger from '@services/logger';
@@ -237,32 +241,6 @@ async function initSequence(): Promise<void> {
   throw new Error('Failed to initialize R2Z2 sequence after retries');
 }
 
-/**
- * R2Z2 ships the complete ESI killmail alongside the zkb block, so the worker does
- * not have to fetch it again. Guard the shape anyway: if the feed ever changes,
- * processKillmail falls back to ESI rather than saving a half-formed killmail.
- */
-function isUsableEsiKillmail(esi: unknown): esi is KillmailDetail {
-  if (!esi || typeof esi !== 'object') return false;
-  const k = esi as Partial<KillmailDetail>;
-  return (
-    typeof k.killmail_id === 'number' &&
-    typeof k.killmail_time === 'string' &&
-    typeof k.solar_system_id === 'number' &&
-    !!k.victim &&
-    typeof k.victim.ship_type_id === 'number' &&
-    typeof k.victim.corporation_id === 'number' &&
-    typeof k.victim.damage_taken === 'number' &&
-    Array.isArray(k.attackers) &&
-    k.attackers.length > 0 &&
-    k.attackers.every(
-      (a) =>
-        typeof a?.damage_done === 'number' &&
-        typeof a?.final_blow === 'boolean',
-    )
-  );
-}
-
 /** Move the cursor and save it. */
 async function moveTo(sequence: number): Promise<void> {
   await saveCursor(sequence, new Date());
@@ -339,7 +317,10 @@ function parsePackage(body: string): RedisQPackage | string {
   return {
     killID: data.killmail_id,
     zkb: { ...data.zkb, hash },
-    esi: isUsableEsiKillmail(data.esi) ? data.esi : undefined,
+    // R2Z2 ships the complete ESI killmail alongside the zkb block. Guard the
+    // shape anyway: if the feed ever changes, processKillmail falls back to
+    // ESI rather than saving a half-formed killmail.
+    esi: isUsableKillmailDetail(data.esi) ? data.esi : undefined,
   } as RedisQPackage;
 }
 
@@ -422,89 +403,13 @@ async function enrichMissingEntities(killmail: KillmailDetail): Promise<void> {
   let enrichedCount = 0;
   let failedCount = 0;
 
-  // 1. Collect every unique ID
-  const characterIds = new Set<number>();
-  const corporationIds = new Set<number>();
-  const allianceIds = new Set<number>();
-  const typeIds = new Set<number>();
-
-  // Collect IDs from the victim
-  if (killmail.victim.character_id)
-    characterIds.add(killmail.victim.character_id);
-  if (killmail.victim.corporation_id)
-    corporationIds.add(killmail.victim.corporation_id);
-  if (killmail.victim.alliance_id) allianceIds.add(killmail.victim.alliance_id);
-  if (killmail.victim.ship_type_id) typeIds.add(killmail.victim.ship_type_id);
-
-  // Collect IDs from the attackers
-  killmail.attackers.forEach((attacker) => {
-    if (attacker.character_id) characterIds.add(attacker.character_id);
-    if (attacker.corporation_id) corporationIds.add(attacker.corporation_id);
-    if (attacker.alliance_id) allianceIds.add(attacker.alliance_id);
-    if (attacker.ship_type_id) typeIds.add(attacker.ship_type_id);
-    if (attacker.weapon_type_id) typeIds.add(attacker.weapon_type_id);
-  });
-
-  // Collect type IDs from the items
-  if (killmail.victim.items) {
-    killmail.victim.items.forEach((item) => {
-      if (item.item_type_id) typeIds.add(item.item_type_id);
-    });
-  }
-
-  const allCharacterIds = Array.from(characterIds);
-
-  logger.debug(
-    `🔍 checking entities: ${allCharacterIds.length} chars, ${corporationIds.size} corps, ` +
-      `${allianceIds.size} alliances, ${typeIds.size} types`,
-  );
-
-  // 2. Find the ones missing from the database
-  const [existingChars, existingCorps, existingAlliances, existingTypes] =
-    await Promise.all([
-      allCharacterIds.length > 0
-        ? prismaWorker.character.findMany({
-            where: { id: { in: allCharacterIds } },
-            select: { id: true },
-          })
-        : [],
-      corporationIds.size > 0
-        ? prismaWorker.corporation.findMany({
-            where: { id: { in: Array.from(corporationIds) } },
-            select: { id: true },
-          })
-        : [],
-      allianceIds.size > 0
-        ? prismaWorker.alliance.findMany({
-            where: { id: { in: Array.from(allianceIds) } },
-            select: { id: true },
-          })
-        : [],
-      typeIds.size > 0
-        ? prismaWorker.type.findMany({
-            where: { id: { in: Array.from(typeIds) } },
-            select: { id: true },
-          })
-        : [],
-    ]);
-
-  const existingCharIds = new Set(existingChars.map((c) => c.id));
-  const existingCorpIds = new Set(existingCorps.map((c) => c.id));
-  const existingAllianceIds = new Set(existingAlliances.map((a) => a.id));
-  const existingTypeIds = new Set(existingTypes.map((t) => t.id));
-
-  const missingCharIds = allCharacterIds.filter(
-    (id) => !existingCharIds.has(id),
-  );
-  const missingCorpIds = Array.from(corporationIds).filter(
-    (id) => !existingCorpIds.has(id),
-  );
-  const missingAllianceIds = Array.from(allianceIds).filter(
-    (id) => !existingAllianceIds.has(id),
-  );
-  const missingTypeIds = Array.from(typeIds).filter(
-    (id) => !existingTypeIds.has(id),
-  );
+  // 1. Find the ones missing from the database
+  const {
+    characters: missingCharIds,
+    corporations: missingCorpIds,
+    alliances: missingAllianceIds,
+    types: missingTypeIds,
+  } = await findMissingEntities(killmail);
 
   const totalMissing =
     missingCharIds.length +
@@ -523,7 +428,7 @@ async function enrichMissingEntities(killmail: KillmailDetail): Promise<void> {
       `${missingAllianceIds.length} alliances, ${missingTypeIds.length} types`,
   );
 
-  // 3. Fetch the missing entities from ESI and save them (batch processing)
+  // 2. Fetch the missing entities from ESI and save them (batch processing)
   // Process 10 items at a time for better performance
   const BATCH_SIZE = 10;
 
