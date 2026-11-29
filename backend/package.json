@@ -122,6 +122,7 @@
     "worker:corporation-killmails:rs": "cargo run --release --manifest-path ../backend-rs/Cargo.toml -p worker-corporation-killmails",
     "worker:killmail-detail": "tsx src/workers/worker-killmail-detail.ts",
     "worker:discord-webhook": "tsx src/workers/worker-discord-webhook.ts",
+    "worker:discord-webhook:rs": "cargo run --release --manifest-path ../backend-rs/Cargo.toml -p worker-discord-webhook",
     "repair:killmail-derived": "tsx src/workers/repair-killmail-derived.ts",
     "worker:zkillboard": "tsx src/workers/worker-zkillboard-sync.ts",
     "worker:zkillboard:rs": "cargo run --release --manifest-path ../backend-rs/Cargo.toml -p worker-zkillboard",
