@@ -42,7 +42,12 @@ const REPUBLISH_PRIORITY: u8 = 1;
 /// zKillboard's page size, and the most pages it serves for one listing.
 const PAGE_SIZE: usize = 200;
 const MAX_PAGES: u32 = 100;
-const LOCK_TTL_MS: u64 = 600_000;
+/// The character lock outlives a whole delivery: RabbitMQ's 30-minute
+/// `consumer_timeout`, past the worst case (the 25-minute ceiling, then one
+/// page and its save). A renewal cannot bring back a key that has already
+/// expired, so the TTL itself must cover the stats wait and the first
+/// page's wait; renewing only keeps it full.
+const LOCK_TTL_MS: u64 = 1_800_000;
 const WALKED_TTL_S: u64 = 604_800;
 const RESUME_TTL_S: u64 = 604_800;
 
@@ -525,8 +530,8 @@ async fn walk(
         // to resume; `import_character` republishes.
         return Ok(Imported::OutOfBudget { months: 0 });
     };
-    // The stats wait can take most of the budget, longer than the lock's
-    // TTL: renew it before the walk, as after every page.
+    // Back to the full TTL before the walk, as after every page. The TTL
+    // already outlives a delivery, so this only keeps the margin.
     lock.renew().await;
     if stats.is_empty() {
         return Ok(Imported::NoHistory);

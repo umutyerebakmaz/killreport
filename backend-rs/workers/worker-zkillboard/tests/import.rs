@@ -823,7 +823,11 @@ import_test!(lock_renewed_after_stats, |pool| {
         matches!(imported, Ok(Imported::Done { months: 1, .. })),
         "{imported:?}"
     );
-    assert!(left > 10_000, "lock TTL {left} ms at page 1: not renewed");
+    // Renewed to the full TTL, which outlives a whole delivery (30 min).
+    assert!(
+        left > 1_700_000,
+        "lock TTL {left} ms at page 1: not renewed to 30 minutes"
+    );
     clean(&conn, id, &["202611"]).await;
 });
 

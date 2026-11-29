@@ -152,8 +152,9 @@ kararım). Bunun iki sonucu var, ikisi de çözülür:
 
 - **Aynı karakter için iki mesaj** (iki giriş) aynı anda işlenebilir.
   Karakter başına bir Redis kilidi alınır:
-  `SET zkillboard:import:{characterId} <token> NX PX 600000`, istatistikten
-  ve her sayfadan sonra süresi yenilenir, bitince yalnızca kendi token'ıyla silinir. Kilit
+  `SET zkillboard:import:{characterId} <token> NX PX 1800000` (30 dk, bir
+  teslimin tamamından uzun), istatistikten ve her sayfadan sonra süresi
+  yenilenir, bitince yalnızca kendi token'ıyla silinir. Kilit
   alınamazsa: log, ack (çalışan aktarım işi bitirecek).
 - **Uzun aktarım.** RabbitMQ'nun varsayılan `consumer_timeout`'u 30 dakika ve
   25 mesaj aynı aralığı paylaşırken her birinin süresi teslimden itibaren
@@ -187,9 +188,13 @@ kararım). Bunun iki sonucu var, ikisi de çözülür:
   yayın). Yani mesaj başına en az bir sayfa, tavana çarpılmadıkça geçerlidir.
   Önceki hali (ilk sayfa sınırsız bekler) 25 mesajlık rekabette mesajların
   ~%0,8'inde 30 dakikalık `consumer_timeout`'u aşabiliyordu.
-- **İstatistikten sonra kilit yenilenir.** İstatistik beklemesi bütçenin
-  çoğunu alabilir, 600 sn'lik kilit o arada düşebilir: kilit istatistik
-  dönünce de yenilenir (her sayfadan sonraki yenilemeye ek olarak).
+- **Kilit bir teslimden uzun yaşar.** İstatistik beklemesi 20 dakikaya,
+  ilk sayfanın beklemesi 25 dakikalık tavana kadar sürebilir; 600 sn'lik bir
+  kilit o arada düşerdi ve yenileme (`GET == token` ise `PEXPIRE`) düşmüş
+  anahtarı geri getiremez, worker kilitsiz devam ederdi. Bu yüzden kilidin
+  süresi 30 dakikadır (`consumer_timeout`; en kötü teslim ~25,5 dk: tavan
+  artı bir sayfa ve yazımı). Kilit istatistik dönünce ve her sayfadan sonra
+  yine yenilenir; bu yalnızca payı korur.
 
 1. **Karakter** = mesajdaki `characterId`. `users`'a bakılmaz, token
    okunmaz. `characterId` yoksa ya da pozitif değilse: log, ack.
@@ -205,7 +210,9 @@ kararım). Bunun iki sonucu var, ikisi de çözülür:
      join yok (bilinmeyen gemi tipi killmail'i düşürmez):
      kill = karakterin attacker olduğu, victim'ın kendisi olmadığı killmail'ler
      (killmail başına bir);
-     kayıp = victim'ı karakter olan killmail'ler. Ölçüm 1. bölümün 5. maddesinde.
+     kayıp = victim'ı karakter olan killmail'ler. Oyuncu attacker kuralı
+     yalnızca kayıpları etkiler: bir kill'de karakterin kendisi zaten oyuncu
+     attacker'dır. Ölçüm 1. bölümün 5. maddesinde.
    - Bizdeki kill < `shipsDestroyed` **ya da** bizdeki kayıp < `shipsLost` olan
      ay **eksiktir**. Eksik aylar yeniden eskiye gezilir (son geçmiş önce
      görünsün).

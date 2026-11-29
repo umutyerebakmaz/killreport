@@ -29,7 +29,8 @@ export function monthKey(year: number, month: number): string {
  * (zKillboard's `npc`) is left out, capsules are counted, and the ship type
  * plays no part, so a type we do not have drops nothing. A loss is a killmail
  * the character died on; a kill is one the character attacked and did not
- * die on, once however many attacker rows it has.
+ * die on, once however many attacker rows it has. The player rule only ever
+ * drops losses: a kill has the character as a player attacker.
  *
  * `killmail_time` is a `timestamp` holding UTC, so the year and month are
  * read off it directly with no session time zone in between.

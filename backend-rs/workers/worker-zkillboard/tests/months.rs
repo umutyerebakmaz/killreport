@@ -112,8 +112,9 @@ async fn our_counts_excludes_npc_only(pool: PgPool) {
         &[NPC, NPC],
     )
     .await;
-    // Kills: two attacker rows for the same character count once, a capsule
-    // kill counts, and an NPC-only mail is nobody's kill.
+    // Kills: two attacker rows for the same character count once, and a
+    // capsule kill counts. The NPC-only rule only ever drops losses: a kill
+    // always has the character itself as a player attacker.
     killmail(
         &pool,
         4,
@@ -132,7 +133,6 @@ async fn our_counts_excludes_npc_only(pool: PgPool) {
         &[MINE, NPC],
     )
     .await;
-    killmail(&pool, 6, "2026-07-13 00:00:00", Some(50), RIFTER, &[NPC]).await;
     // Another month stays apart; an own loss with the character also among
     // the attackers is a loss, not a kill.
     killmail(&pool, 7, "2026-08-01 00:00:00", Some(50), RIFTER, &[MINE]).await;

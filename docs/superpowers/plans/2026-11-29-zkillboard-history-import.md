@@ -17,7 +17,7 @@
 - zKillboard tabanı `https://zkillboard.com/api`; URL `/` ile biter, query string yok.
 - User-Agent `Killreport - github.com/umutyerebakmaz/killreport`, `Accept-Encoding: gzip`, zaman aşımı 30 sn.
 - Ortak aralık: Redis `SET zkillboard:api:next <token> NX PX 10000`; alınamazsa `PTTL` kadar bekle; Redis yoksa süreç içi 10 sn.
-- Karakter kilidi `zkillboard:import:{characterId}`, `PX 600000`, istatistikten ve her sayfadan sonra yenilenir, yalnızca kendi token'ıyla silinir.
+- Karakter kilidi `zkillboard:import:{characterId}`, `PX 1800000` (30 dk, bir teslimin tamamından uzun; düşmüş kilit yenilemeyle geri gelmez), istatistikten ve her sayfadan sonra yenilenir, yalnızca kendi token'ıyla silinir.
 - Gezildi işareti `zkillboard:walked:{characterId}:{YYYYMM}`, `EX 604800` (7 gün).
 - Bütçe: mesaj başına 20 dakika; dolunca o ayın o anki sayfası biter, karakter yeniden yayınlanır (priority 1), ack.
 - Devam imleci `zkillboard:resume:{characterId}` = `{YYYYMM}:{all|kills|losses}:{sıradaki sayfa}`, `EX 604800`; bütçe ayın ortasında dolunca yazılır, sonraki mesaj o ayı önce oradan sürdürür, ay bitince silinir; ay artık eksik değilse yok sayılıp silinir; Redis yoksa imleç yok.
@@ -34,7 +34,7 @@
 
 1. Bir karakterin zKillboard'da hiç killmail'i yok (`months` yok ya da boş) → log, ack; sonsuz döngü ya da hata yok. → Task 6 testi.
 2. Ayın tam 200'ün katı killmail'i var: son dolu sayfadan sonra `[]` gelir → gezinme orada biter, 101. sayfa istenmez. → Task 6 testi.
-3. Victim gemi tipi `types`'ta yok → sayım tipe bakmaz, killmail sayılır; yalnızca NPC'lerin vurduğu killmail sayılmaz. → Task 4 testi (`our_counts_counts_unknown_ship_type`, `our_counts_excludes_npc_only`).
+3. Victim gemi tipi `types`'ta yok → sayım tipe bakmaz, killmail sayılır; yalnızca NPC'lerin vurduğu kayıp sayılmaz. → Task 4 testi (`our_counts_counts_unknown_ship_type`, `our_counts_excludes_npc_only`).
 4. Aynı sayfada aynı killmail iki kez (ya da önceki sayfada da) → bir kez yazılır, hata yok. → Task 5 testi.
 5. Bütçe tam bir ayın ortasında dolar → ay işaretlenmez, karakter yeniden yayınlanır, sonraki mesaj aynı ayı devam imlecinden sürdürür (yazılmışlar atlanır). → Task 6 testi, final düzeltmeleri.
 
@@ -130,7 +130,7 @@
 
 - [ ] **Step 1: Failing tests:**
   - `missing_months_rule`: stats `[(2015,3,4,2),(2016,1,1,0),(2026,7,15,15)]`, ours `{(2015,3):(4,2),(2016,1):(0,0),(2026,7):(15,14)}` → `[(2026,7),(2016,1)]`.
-  - `our_counts_excludes_npc_only` (DB): yalnızca NPC'lerin vurduğu kayıp ve kill biçimli killmail sayılmaz; oyuncu attacker'lı kapsül kaybı sayılır; aynı killmail'de iki attacker satırı bir kill.
+  - `our_counts_excludes_npc_only` (DB): yalnızca NPC'lerin vurduğu kayıp sayılmaz (kural yalnızca kayıpları etkiler: bir kill'de karakter zaten oyuncu attacker'dır); oyuncu attacker'lı kapsül kaybı sayılır; aynı killmail'de iki attacker satırı bir kill.
   - `our_counts_counts_unknown_ship_type` (DB): victim `ship_type_id` `types`'ta yok → yine sayılır.
 - [ ] **Step 2:** `cargo test -p worker-zkillboard --test months` → FAIL.
 - [ ] **Step 3:** Uygula.

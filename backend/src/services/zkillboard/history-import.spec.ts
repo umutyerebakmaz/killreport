@@ -192,7 +192,7 @@ describe('importCharacterHistory', () => {
     ]);
     expect(redis.ttls.get(`zkillboard:import:${ID}`)).toEqual([
       'PX',
-      600000,
+      1800000,
       'NX',
     ]);
     expect(mocks.store.has(`zkillboard:import:${ID}`)).toBe(false);
@@ -225,7 +225,7 @@ describe('importCharacterHistory', () => {
       1,
       `zkillboard:import:${ID}`,
       expect.any(String),
-      600000,
+      1800000,
     ]);
   });
 
