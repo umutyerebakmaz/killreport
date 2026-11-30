@@ -7,7 +7,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { prisma, tx } = vi.hoisted(() => {
   const tx = { killmail: { update: vi.fn() }, $executeRaw: vi.fn() };
-  return { tx, prisma: { $transaction: vi.fn(), $disconnect: vi.fn() } };
+  return {
+    tx,
+    prisma: {
+      killmail: { update: vi.fn() },
+      $transaction: vi.fn(),
+      $disconnect: vi.fn(),
+    },
+  };
 });
 
 vi.mock('@services/prisma-worker', () => ({ default: prisma }));
@@ -19,12 +26,13 @@ vi.mock('@services/rabbitmq', () => ({}));
 // the process when the environment has no .env (CI).
 vi.mock('./worker-error', () => ({ handleWorkerError: vi.fn() }));
 
-import { saveValues } from './worker-backfill-values';
+import { markSettled, saveValues } from './worker-backfill-values';
 
 const VALUES = {
   totalValue: 501500,
   destroyedValue: 501000,
   droppedValue: 500,
+  settled: true,
 };
 
 beforeEach(() => {
@@ -43,6 +51,7 @@ describe('saveValues', () => {
         total_value: 501500,
         destroyed_value: 501000,
         dropped_value: 500,
+        values_settled: true,
       },
     });
     expect(tx.$executeRaw).toHaveBeenCalledTimes(1);
@@ -51,9 +60,26 @@ describe('saveValues', () => {
     expect(params).toEqual([501500, 133900250]);
   });
 
+  it('writes values_settled false for unsettled values', async () => {
+    await saveValues(1, { ...VALUES, settled: false });
+
+    expect(tx.killmail.update.mock.calls[0][0].data.values_settled).toBe(false);
+  });
+
   it('fails when the filters update fails', async () => {
     tx.$executeRaw.mockRejectedValueOnce(new Error('boom'));
 
     await expect(saveValues(133900250, VALUES)).rejects.toThrow('boom');
+  });
+});
+
+describe('markSettled', () => {
+  it('flips only values_settled, leaving the values alone', async () => {
+    await markSettled(133900250);
+
+    expect(prisma.killmail.update).toHaveBeenCalledWith({
+      where: { killmail_id: 133900250 },
+      data: { values_settled: true },
+    });
   });
 });

@@ -36,6 +36,7 @@ interface KillmailValues {
   totalValue: number;
   destroyedValue: number;
   droppedValue: number;
+  settled: boolean;
 }
 
 /**
@@ -54,6 +55,7 @@ export async function saveValues(
         total_value: values.totalValue,
         destroyed_value: values.destroyedValue,
         dropped_value: values.droppedValue,
+        values_settled: values.settled,
       },
     });
     await tx.$executeRaw`
@@ -61,6 +63,14 @@ export async function saveValues(
       SET total_value = ${values.totalValue}
       WHERE killmail_id = ${killmailId}
     `;
+  });
+}
+
+/** Zero and settled: the value stays as it is, `values_settled` flips. */
+export async function markSettled(killmailId: number): Promise<void> {
+  await prismaWorker.killmail.update({
+    where: { killmail_id: killmailId },
+    data: { values_settled: true },
   });
 }
 
@@ -130,7 +140,8 @@ async function backfillValuesWorker() {
         // Fetch killmail with items
         const killmail = await prismaWorker.killmail.findUnique({
           where: { killmail_id: killmailId },
-          include: {
+          select: {
+            killmail_time: true,
             victim: { select: { ship_type_id: true } },
             items: {
               select: {
@@ -165,6 +176,7 @@ async function backfillValuesWorker() {
 
         // Calculate values using the shared helper function (includes BPO/BPC handling)
         const values = await calculateKillmailValues({
+          killmailTime: killmail.killmail_time,
           victim: killmail.victim,
           items: killmail.items.map((item) => ({
             item_type_id: item.item_type_id,
@@ -177,20 +189,27 @@ async function backfillValuesWorker() {
         // Log calculated values for debugging
         if (totalProcessed % 10 === 0) {
           logger.info(
-            `💰 [${totalProcessed + 1}] KM ${killmailId}: total=${values.totalValue.toFixed(2)}, destroyed=${values.destroyedValue.toFixed(2)}, dropped=${values.droppedValue.toFixed(2)}`,
+            `💰 [${totalProcessed + 1}] KM ${killmailId}: total=${values.totalValue.toFixed(2)}, destroyed=${values.destroyedValue.toFixed(2)}, dropped=${values.droppedValue.toFixed(2)}, settled=${values.settled}`,
           );
         }
 
-        // Skip update if all values are zero (no market data)
+        // All values zero: no market data. Unsettled, the row keeps its
+        // value and a later run tries again; settled, every price is final
+        // and nothing has one, so only mark it.
         if (
           values.totalValue === 0 &&
           values.destroyedValue === 0 &&
           values.droppedValue === 0
         ) {
-          logger.warn(
-            `⚠️  [${totalProcessed + 1}] killmail ${killmailId} has zero values - skipping update`,
-          );
-          totalSkipped++;
+          if (values.settled) {
+            await markSettled(killmailId);
+            totalUpdated++;
+          } else {
+            logger.warn(
+              `⚠️  [${totalProcessed + 1}] killmail ${killmailId} has zero values - skipping update`,
+            );
+            totalSkipped++;
+          }
           totalProcessed++;
           channel.ack(msg);
           return;

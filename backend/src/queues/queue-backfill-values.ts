@@ -1,16 +1,19 @@
 /**
  * Backfill Killmail Values Queue Script
  *
- * Queues killmails for value recalculation. Always recalculates everything.
+ * Queues killmails for value recalculation. Recalculates everything unless
+ * --unsettled is given.
  * The Rust counterpart is `queue:backfill-values:rs`
  * (`backend-rs/queues/queue-backfill-values`), with the same flags, queue
  * and messages.
  *
- * Usage: yarn queue:backfill-values [--limit=10000] [--capsules-only] [--id=133900250]
+ * Usage: yarn queue:backfill-values [--limit=10000] [--capsules-only] [--unsettled] [--id=133900250]
  *
  * Filters:
  * - --capsules-only: Only Capsule (pod) killmails: victim ship in group 29,
  *   the Genolution variant included
+ * - --unsettled: Only killmails whose `values_settled` is still false: the
+ *   daily run
  * - --id: Process only a specific killmail by ID
  * - --limit: Limit the number of killmails to queue
  *
@@ -36,6 +39,8 @@ export interface BackfillArgs {
   limit?: number;
   id?: number;
   capsulesOnly: boolean;
+  /** Only killmails whose `values_settled` is still false. */
+  unsettled: boolean;
 }
 
 function positive(value: string, flag: string): number {
@@ -47,34 +52,43 @@ function positive(value: string, flag: string): number {
 
 /** The flags; a bad value or an unknown flag throws instead of becoming NaN. */
 export function parseArgs(argv: string[]): BackfillArgs {
-  const args: BackfillArgs = { capsulesOnly: false };
+  const args: BackfillArgs = { capsulesOnly: false, unsettled: false };
   for (const arg of argv) {
     if (arg === '--capsules-only') {
       args.capsulesOnly = true;
+    } else if (arg === '--unsettled') {
+      args.unsettled = true;
     } else if (arg.startsWith('--limit=')) {
       args.limit = positive(arg.slice('--limit='.length), '--limit');
     } else if (arg.startsWith('--id=')) {
       args.id = positive(arg.slice('--id='.length), '--id');
     } else {
       throw new Error(
-        `unknown argument "${arg}"; use --limit=N, --id=K, --capsules-only`,
+        `unknown argument "${arg}"; use --limit=N, --id=K, --capsules-only, --unsettled`,
       );
     }
   }
   return args;
 }
 
-/** Which killmails a run covers. Capsules by group, as the formula does. */
+/**
+ * Which killmails a run covers. Capsules by group, as the formula does;
+ * the filters combine, as in the Rust script.
+ */
 export async function backfillWhere(
   args: BackfillArgs,
 ): Promise<Prisma.KillmailWhereInput> {
-  if (args.id !== undefined) return { killmail_id: args.id };
-  if (!args.capsulesOnly) return {};
-  const capsules = await prismaWorker.type.findMany({
-    where: { group_id: { in: CAPSULE_GROUP_IDS } },
-    select: { id: true },
-  });
-  return { victim: { ship_type_id: { in: capsules.map((t) => t.id) } } };
+  const where: Prisma.KillmailWhereInput = {};
+  if (args.id !== undefined) where.killmail_id = args.id;
+  if (args.unsettled) where.values_settled = false;
+  if (args.capsulesOnly) {
+    const capsules = await prismaWorker.type.findMany({
+      where: { group_id: { in: CAPSULE_GROUP_IDS } },
+      select: { id: true },
+    });
+    where.victim = { ship_type_id: { in: capsules.map((t) => t.id) } };
+  }
+  return where;
 }
 
 /** Queue the matching killmails; resolves to how many were confirmed. */
