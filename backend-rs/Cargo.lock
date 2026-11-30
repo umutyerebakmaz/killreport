@@ -1952,6 +1952,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "queue-market-history"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "chrono",
+ "db",
+ "mq",
+ "runner",
+ "sqlx",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "queue-prices"
 version = "0.1.0"
 dependencies = [
