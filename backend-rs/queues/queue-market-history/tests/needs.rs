@@ -1,6 +1,7 @@
 //! The `market_history_needs` SQL function and `needed_days` against a real
-//! PostgreSQL. The function is loaded from its migration file, so these
-//! tests exercise the exact SQL `prisma migrate deploy` installs.
+//! PostgreSQL. The function is loaded from its migration files, in the
+//! order `prisma migrate deploy` applies them, so these tests exercise the
+//! definition it leaves installed.
 //! `sqlx::test` creates a throwaway database per test from `DATABASE_URL`'s
 //! server; the database `DATABASE_URL` names is never touched.
 //!
@@ -13,9 +14,15 @@ use sqlx::PgPool;
 
 const D: &str = "2025-03-10";
 
-const FUNCTION: &str = include_str!(
-    "../../../../backend/prisma/migrations/20261130222802_market_history_needs/migration.sql"
-);
+/// Every migration that defines the function, oldest first.
+const FUNCTION: [&str; 2] = [
+    include_str!(
+        "../../../../backend/prisma/migrations/20261130222802_market_history_needs/migration.sql"
+    ),
+    include_str!(
+        "../../../../backend/prisma/migrations/20261130223243_market_history_needs_day_filter/migration.sql"
+    ),
+];
 
 fn d() -> NaiveDate {
     NaiveDate::from_ymd_opt(2025, 3, 10).unwrap()
@@ -37,7 +44,9 @@ fn days(base: NaiveDate, from: i64, to: i64) -> Vec<NaiveDate> {
 }
 
 async fn load_function(pool: &PgPool) {
-    sqlx::raw_sql(FUNCTION).execute(pool).await.unwrap();
+    for sql in FUNCTION {
+        sqlx::raw_sql(sql).execute(pool).await.unwrap();
+    }
 }
 
 /// A kill at `time` (an SQL expression for a UTC `timestamp`).
@@ -222,6 +231,44 @@ async fn day_filter_returns_only_that_day(pool: PgPool) {
     .unwrap();
     let first = NaiveDate::from_ymd_opt(2025, 3, 1).unwrap();
     assert_eq!(rows, [(first, 34), (first, 587)]);
+}
+
+/// `p_day` narrows the kills read to D in `[p_day, p_day+365]`. The kills on
+/// the first and last moment of that range still need p_day; the ones just
+/// outside it never could, and do not show up.
+#[sqlx::test(
+    migrations = false,
+    fixtures("killmails", "victims", "killmail_items", "market_history")
+)]
+async fn day_filter_reads_kills_up_to_365_days_later(pool: PgPool) {
+    let p = day(d(), -365);
+    // Last moment of p+365 = D: window and lookback all NULL except p itself,
+    // the oldest lookback day.
+    killmail_at(&pool, 1, &format!("'{D} 23:59:59'::timestamp"), false).await;
+    victim(&pool, 1, 587).await;
+    fill(&pool, 587, -364, 0, None).await;
+    // First moment of p: its window needs p.
+    killmail_at(&pool, 2, &format!("'{p} 00:00:00'::timestamp"), false).await;
+    victim(&pool, 2, 35).await;
+    // Just outside the range on both sides.
+    killmail_at(&pool, 3, &format!("'{D}'::date + 1"), false).await;
+    victim(&pool, 3, 34).await;
+    killmail_at(
+        &pool,
+        4,
+        &format!("'{p} 00:00:00'::timestamp - interval '1 second'"),
+        false,
+    )
+    .await;
+    victim(&pool, 4, 36).await;
+    load_function(&pool).await;
+    let rows: Vec<(NaiveDate, i32)> =
+        sqlx::query_as("SELECT day, type_id FROM market_history_needs($1) ORDER BY type_id")
+            .bind(p)
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+    assert_eq!(rows, [(p, 35), (p, 587)]);
 }
 
 #[test]
