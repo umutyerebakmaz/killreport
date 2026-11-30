@@ -262,23 +262,29 @@ async fn zero_values_leave_the_row(pool: PgPool) {
         "market_history"
     )
 )]
-async fn zero_but_settled_marks_settled_without_touching_values(pool: PgPool) {
+async fn zero_but_settled_saves_zeros(pool: PgPool) {
     killmail(&pool, Some(42.0)).await;
     victim(&pool, 99999).await;
     filters_row(&pool).await;
+    exec(&pool, "UPDATE killmail_filters SET total_value = 42").await;
     // Every day of the year before the kill loaded, none with a price: the
-    // hull is worth 0, and that is final.
+    // hull is worth 0, and that is final, so the old 42 is overwritten.
     history(&pool, 99999, "2025-01-01", "2026-01-01", None).await;
 
     assert_eq!(
         backfill(&pool, ID, now()).await.unwrap(),
-        Backfilled::ZeroSettled
+        Backfilled::Saved(Values {
+            total: 0.0,
+            destroyed: 0.0,
+            dropped: 0.0,
+            settled: true,
+        })
     );
     assert_eq!(
         killmail_row(&pool).await,
-        (Some(42.0), None, None, earlier())
+        (Some(0.0), Some(0.0), Some(0.0), now())
     );
-    assert_eq!(filters_value(&pool).await, None);
+    assert_eq!(filters_value(&pool).await, Some(0.0));
     assert!(values_settled(&pool).await);
 }
 

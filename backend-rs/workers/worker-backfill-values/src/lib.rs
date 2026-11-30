@@ -17,11 +17,9 @@ pub enum Backfilled {
     NoKillmail,
     NoVictim,
     /// No market data at all, not settled: the row keeps whatever value it
-    /// had, and a later run tries again.
+    /// had, and a later run tries again. A settled zero is final and is
+    /// [`Backfilled::Saved`] like any other result.
     Zero,
-    /// Zero, and settled: every price is final and nothing has one. The
-    /// row keeps its value and is only marked `values_settled`.
-    ZeroSettled,
     Saved(Values),
 }
 
@@ -37,7 +35,6 @@ impl Worker for BackfillWorker {
             Backfilled::NoKillmail => (Outcome::Unchanged, format!(" {id} (not found)")),
             Backfilled::NoVictim => (Outcome::Unchanged, format!(" {id} (no victim)")),
             Backfilled::Zero => (Outcome::Unchanged, format!(" {id} (zero values)")),
-            Backfilled::ZeroSettled => (Outcome::Updated, format!(" {id} (zero values, settled)")),
             Backfilled::Saved(v) => (
                 Outcome::Updated,
                 format!(
@@ -108,17 +105,11 @@ pub async fn backfill(
     let types = type_info(pool, &type_ids, kill_date).await?;
 
     let values = compute(ship_type_id, &items, &types);
-    if values.is_zero() {
-        if !values.settled {
-            return Ok(Backfilled::Zero);
-        }
-        // Final, and nothing has a price: the value stays as it is, but the
-        // daily run need not pick the killmail up again.
-        sqlx::query("UPDATE killmails SET values_settled = true WHERE killmail_id = $1")
-            .bind(killmail_id)
-            .execute(pool)
-            .await?;
-        return Ok(Backfilled::ZeroSettled);
+    // An unsettled zero means no market data yet: keep the row and let a
+    // later run try again. A settled zero is final and is saved below like
+    // any other result, so the stored total matches the page's lines.
+    if values.is_zero() && !values.settled {
+        return Ok(Backfilled::Zero);
     }
 
     let mut tx = pool.begin().await?;
