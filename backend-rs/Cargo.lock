@@ -1348,6 +1348,7 @@ dependencies = [
 name = "killmail-value"
 version = "0.1.0"
 dependencies = [
+ "chrono",
  "sqlx",
  "tokio",
 ]

@@ -84,8 +84,38 @@ async fn exec(pool: &PgPool, sql: &str) {
     sqlx::query(sql).execute(pool).await.unwrap();
 }
 
-/// The universe and the prices: Rifter 500,000 ISK, ammo 10 ISK.
+const KILL_DATE_PRICES: &str = include_str!(
+    "../../../../backend/prisma/migrations/20261130222219_kill_date_prices/migration.sql"
+);
+
+/// One `market_history` row per day in `[from, to]`, all with `average`.
+async fn history(pool: &PgPool, type_id: i32, from: &str, to: &str, average: f64) {
+    sqlx::query(
+        "INSERT INTO market_history (type_id, date, average)
+         SELECT $1, d::date, $4
+         FROM generate_series($2::date, $3::date, interval '1 day') AS d",
+    )
+    .bind(type_id)
+    .bind(from.parse::<NaiveDate>().unwrap())
+    .bind(to.parse::<NaiveDate>().unwrap())
+    .bind(average)
+    .execute(pool)
+    .await
+    .unwrap();
+}
+
+async fn values_of(pool: &PgPool, id: i32) -> (Option<f64>, bool) {
+    sqlx::query_as("SELECT total_value, values_settled FROM killmails WHERE killmail_id = $1")
+        .bind(id)
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
+/// The universe and today's prices: Rifter 500,000 ISK, ammo 10 ISK. No
+/// `market_history`, so both are unsettled until a test adds some.
 async fn seed(pool: &PgPool) {
+    sqlx::raw_sql(KILL_DATE_PRICES).execute(pool).await.unwrap();
     exec(
         pool,
         "INSERT INTO regions (region_id, name) VALUES (10000002, 'The Forge')",
@@ -153,7 +183,8 @@ async fn corp_kills(pool: &PgPool) -> i32 {
         "types",
         "item_groups",
         "categories",
-        "market_prices"
+        "market_prices",
+        "market_history"
     )
 )]
 async fn writes_every_table(pool: PgPool) {
@@ -243,7 +274,8 @@ async fn writes_every_table(pool: PgPool) {
         "types",
         "item_groups",
         "categories",
-        "market_prices"
+        "market_prices",
+        "market_history"
     )
 )]
 async fn second_save_is_already_stored(pool: PgPool) {
@@ -278,7 +310,8 @@ async fn second_save_is_already_stored(pool: PgPool) {
         "types",
         "item_groups",
         "categories",
-        "market_prices"
+        "market_prices",
+        "market_history"
     )
 )]
 async fn skips_items_without_a_type(pool: PgPool) {
@@ -317,7 +350,8 @@ async fn skips_items_without_a_type(pool: PgPool) {
         "types",
         "item_groups",
         "categories",
-        "market_prices"
+        "market_prices",
+        "market_history"
     )
 )]
 async fn npc_attacker_counts_but_adds_no_ids(pool: PgPool) {
@@ -383,7 +417,8 @@ async fn npc_attacker_counts_but_adds_no_ids(pool: PgPool) {
         "types",
         "item_groups",
         "categories",
-        "market_prices"
+        "market_prices",
+        "market_history"
     )
 )]
 async fn zero_ids_are_stored_as_null(pool: PgPool) {
@@ -426,7 +461,88 @@ async fn zero_ids_are_stored_as_null(pool: PgPool) {
         "types",
         "item_groups",
         "categories",
-        "market_prices"
+        "market_prices",
+        "market_history"
+    )
+)]
+async fn written_killmail_carries_values_settled(pool: PgPool) {
+    seed(&pool).await;
+    // 2026-11-27: the Rifter's window is loaded, the ammo's is not yet.
+    history(&pool, RIFTER, "2026-10-28", "2026-11-27", 400_000.0).await;
+    assert_eq!(
+        save(&pool, &detail(), HASH, now()).await.unwrap(),
+        Saved::Written
+    );
+    // The Rifter at its kill-date price, the ammo at today's sell.
+    assert_eq!(values_of(&pool, ID).await, (Some(401_500.0), false));
+
+    history(&pool, AMMO, "2026-10-28", "2026-11-27", 8.0).await;
+    let mut d = detail();
+    d.killmail_id = ID + 1;
+    assert_eq!(save(&pool, &d, HASH, now()).await.unwrap(), Saved::Written);
+    assert_eq!(values_of(&pool, ID + 1).await, (Some(401_200.0), true));
+}
+
+#[sqlx::test(
+    migrations = false,
+    fixtures(
+        "killmails",
+        "victims",
+        "attackers",
+        "killmail_items",
+        "killmail_filters",
+        "character_kill_stats",
+        "corporation_kill_stats",
+        "alliance_kill_stats",
+        "regions",
+        "constellations",
+        "solar_systems",
+        "types",
+        "item_groups",
+        "categories",
+        "market_prices",
+        "market_history"
+    )
+)]
+async fn killmail_at_23_59_59_uses_that_day(pool: PgPool) {
+    seed(&pool).await;
+    // The Rifter costs 500,000 up to 10 March and 400,000 on 11 March; the
+    // ammo 10 throughout. Every window either day needs is loaded.
+    history(&pool, RIFTER, "2025-02-08", "2025-03-10", 500_000.0).await;
+    history(&pool, RIFTER, "2025-03-11", "2025-03-11", 400_000.0).await;
+    history(&pool, AMMO, "2025-02-08", "2025-03-11", 10.0).await;
+
+    let mut last_second = detail();
+    last_second.killmail_time = at("2025-03-10T23:59:59Z");
+    save(&pool, &last_second, HASH, now()).await.unwrap();
+    assert_eq!(values_of(&pool, ID).await, (Some(501_500.0), true));
+
+    let mut midnight = detail();
+    midnight.killmail_id = ID + 1;
+    midnight.killmail_time = at("2025-03-11T00:00:00Z");
+    save(&pool, &midnight, HASH, now()).await.unwrap();
+    assert_eq!(values_of(&pool, ID + 1).await, (Some(401_500.0), true));
+}
+
+#[sqlx::test(
+    migrations = false,
+    fixtures(
+        "killmails",
+        "victims",
+        "attackers",
+        "killmail_items",
+        "killmail_filters",
+        "character_kill_stats",
+        "corporation_kill_stats",
+        "alliance_kill_stats",
+        "regions",
+        "constellations",
+        "solar_systems",
+        "types",
+        "item_groups",
+        "categories",
+        "market_prices",
+        "market_history"
     )
 )]
 async fn kill_date_is_the_utc_day(pool: PgPool) {
@@ -469,7 +585,8 @@ async fn kill_date_is_the_utc_day(pool: PgPool) {
         "types",
         "item_groups",
         "categories",
-        "market_prices"
+        "market_prices",
+        "market_history"
     )
 )]
 async fn unknown_system_still_writes_the_filter_row(pool: PgPool) {
@@ -501,7 +618,8 @@ async fn unknown_system_still_writes_the_filter_row(pool: PgPool) {
         "types",
         "item_groups",
         "categories",
-        "market_prices"
+        "market_prices",
+        "market_history"
     )
 )]
 async fn refuses_no_attackers(pool: PgPool) {

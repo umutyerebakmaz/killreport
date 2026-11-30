@@ -79,10 +79,12 @@ macro_rules! stream_test {
                 "item_groups",
                 "categories",
                 "market_prices",
+                "market_history",
                 "killmail_refs"
             )
         )]
         async fn $name(pool: PgPool) {
+            load_kill_date_prices(&pool).await;
             ($body)(pool).await
         }
     };

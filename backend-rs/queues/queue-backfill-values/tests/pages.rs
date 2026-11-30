@@ -118,3 +118,25 @@ async fn single_id(pool: PgPool) {
     let t = target(&pool, &missing).await.unwrap();
     assert_eq!((t.count, t.max_id), (0, None));
 }
+
+#[sqlx::test(migrations = false, fixtures("killmails", "victims", "types"))]
+async fn unsettled_flag_queues_only_unsettled_kills(pool: PgPool) {
+    killmails(&pool, 1..=5).await;
+    sqlx::query("UPDATE killmails SET values_settled = true WHERE killmail_id IN (2, 4)")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let unsettled = Args {
+        unsettled: true,
+        ..Args::default()
+    };
+
+    let t = target(&pool, &unsettled).await.unwrap();
+    assert_eq!((t.count, t.max_id), (3, Some(5)));
+    assert_eq!(
+        page(&pool, &unsettled, 6, 500).await.unwrap(),
+        vec![5, 3, 1]
+    );
+    // Without the flag, settled kills are queued too.
+    assert_eq!(target(&pool, &Args::default()).await.unwrap().count, 5);
+}
