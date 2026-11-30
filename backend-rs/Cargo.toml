@@ -13,6 +13,7 @@ publish = false
 # (docs/superpowers/specs/2026-11-12-rust-worker-spike-design.md, "Derleme").
 [workspace.dependencies]
 anyhow = "1"
+bzip2 = "0.6"
 chrono = { version = "0.4", default-features = false, features = ["clock", "serde", "std"] }
 dotenvy = "0.15"
 futures-util = "0.3"
