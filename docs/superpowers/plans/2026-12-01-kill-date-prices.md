@@ -47,7 +47,7 @@ Next.js.
 
 ## Dikkat edilecekler (review focus)
 
-1. **Gün sınırı:** `2025-03-10T23:59:59` kill'i 10 Mart'ın fiyatını, `2025-03-11T00:00:00` 11 Mart'ınkini alır → Task 1 testi.
+1. **Gün sınırı:** `2025-03-10T23:59:59` kill'i 10 Mart'ın fiyatını, `2025-03-11T00:00:00` 11 Mart'ınkini alır → Task 4 (writer) ve Task 5 (Node, UTC gün) testleri.
 2. **Belirlenimcilik:** kesinleşmiş bir kill, `market_prices.sell` değişse de aynı değeri alır → Task 1 ve Task 4 testleri.
 3. **`types`'ta olmayan eşya** yine fiyatlanır (`market_history`'de FK yok) → Task 4 testi.
 4. **Son günlerin 404'ü** satır yazmaz, eski günün 404'ü NULL yazar ve gün bir daha kuyruğa girmez → Task 3 testi.
@@ -72,7 +72,7 @@ Next.js.
   - Tablo `market_history(type_id int, date date, average double precision NULL, PRIMARY KEY (type_id, date))`, FK yok.
   - `killmails.values_settled boolean NOT NULL DEFAULT false`, `@@index([values_settled])`.
   - `kill_date_prices(p_type_ids int[], p_kill_date date) RETURNS TABLE (type_id int, price double precision, settled boolean)` — girdi dizisindeki her benzersiz ID için tam bir satır, `STABLE`.
-  - Fonksiyon migration dosyası Rust testlerinde `include_str!` ile yüklenir (tek kaynak); Task 2 aynı dosyaya `market_history_needs`'i ekler.
+  - Fonksiyon migration dosyası Rust testlerinde `include_str!` ile yüklenir (tek kaynak).
 
 - [ ] **Step 1: Prisma modelleri**
 
@@ -135,7 +135,7 @@ Expected: 10 passed.
 
 **Files:**
 
-- Modify: `backend/prisma/migrations/<ts+1>_kill_date_prices/migration.sql` (henüz uygulanmadıysa; uygulandıysa yeni `<ts+2>_market_history_needs`)
+- Create: `backend/prisma/migrations/<ts+2>_market_history_needs/migration.sql` (el yazımı; testler Task 1'inkiyle birlikte `include_str!` ile yükler)
 - Create: `backend-rs/queues/queue-market-history/{Cargo.toml,src/lib.rs,src/main.rs,tests/needs.rs,tests/fixtures/*.sql}`
 - Modify: `backend/package.json` — `"queue:market-history:rs": "cargo run --release --manifest-path ../backend-rs/Cargo.toml -p queue-market-history"`
 
@@ -178,7 +178,7 @@ day_id_round_trips                             // 2025-03-10 ↔ 20250310; 20251
 
 **Interfaces:**
 
-- Consumes: `market_history_needs(day)`, `parse_day_id` (Task 2; worker `queue-market-history`'ye bağımlı olmasın diye ikisini kendi `lib.rs`'ine almak yerine Task 2'nin crate'ini dev-dependency değil normal dependency olarak kullanır).
+- Consumes: `market_history_needs(day)` (Task 2); `queue_market_history::{QUEUE_NAME, parse_day_id}` — worker, `queue-market-history` lib crate'ine normal bağımlılık olarak dayanır (tek tanım).
 - Produces:
   - `everef::url(day: NaiveDate) -> String`.
   - `everef::jita_averages(bz2: &[u8]) -> anyhow::Result<HashMap<i32, f64>>` — başlıktan `average`, `region_id`, `type_id` sütun indeksleri; `region_id == 10000002` satırları.
@@ -251,6 +251,7 @@ settled_kill_is_stable_when_market_prices_change   // review focus 2
 zero_but_settled_marks_settled_without_touching_values
 // writer save.rs
 written_killmail_carries_values_settled
+killmail_at_23_59_59_uses_that_day   // 2025-03-10T23:59:59 → 10 Mart, 2025-03-11T00:00:00 → 11 Mart
 // queue-backfill-values
 unsettled_flag_queues_only_unsettled_kills
 parse_args_accepts_unsettled
@@ -280,7 +281,7 @@ parse_args_accepts_unsettled
   - `calculateKillmailValues(data: { killmailTime: Date | string; victim; items? }): Promise<{ totalValue; destroyedValue; droppedValue; settled: boolean }>` — fiyatlar `prismaWorker.$queryRaw` ile `kill_date_prices(${ids}::int[], ${day}::date)`, gün `new Date(killmailTime).toISOString().slice(0, 10)` (UTC).
   - `queue-backfill-values` bayrağı `--unsettled`.
 
-- [ ] **Step 1: Başarısız testler** — `unit-price.spec.ts` (kapsül grup 29 → 10000, Genolution grubu da 29; BPC singleton 2 → 0.01; BPO singleton 1 → fiyat); `calculate-killmail-values.spec.ts` mock `$queryRaw`'ın `kill_date_prices` ve UTC günle çağrıldığını, `settled`'ın birleşimini doğrular; writer ve backfill spec'leri `values_settled`'ın yazıldığını; queue spec `--unsettled` filtresini.
+- [ ] **Step 1: Başarısız testler** — `unit-price.spec.ts` (kapsül grup 29 → 10000, Genolution grubu da 29; BPC singleton 2 → 0.01; BPO singleton 1 → fiyat); `calculate-killmail-values.spec.ts` mock `$queryRaw`'ın `kill_date_prices` ve UTC günle çağrıldığını (`2025-03-10T23:59:59Z` → `2025-03-10`), `settled`'ın birleşimini doğrular; writer ve backfill spec'leri `values_settled`'ın yazıldığını; queue spec `--unsettled` filtresini.
 - [ ] **Step 2: FAIL gör** — `yarn workspace backend test src/utils/unit-price.spec.ts src/helpers/calculate-killmail-values.spec.ts src/services/killmail-writer.spec.ts src/workers/worker-backfill-values.spec.ts src/queues/queue-backfill-values.spec.ts`.
 - [ ] **Step 3: Uygula.**
 - [ ] **Step 4: PASS gör** — aynı komut; `yarn workspace backend build` temiz.
@@ -296,7 +297,7 @@ parse_args_accepts_unsettled
 - Create: `backend/src/services/killmail/unit-prices.service.ts` (+ spec)
 - Modify: `backend/src/services/dataloaders.ts` (`killmailPrices` loader)
 - Modify: `backend/src/resolvers/killmail/fields.ts` (yeni alanlar; `fitting` modüllere `killmailId` ekler; `totalValue`/`destroyedValue`/`droppedValue` yedekleri loader'ı ve `unit-price.ts`'yi kullanır; `CAPSULE_TYPE_ID`/`CAPSULE_VALUE` yerelleri silinir)
-- Modify: `backend/src/resolvers/victim/*` (alan resolver'ı — mevcut dosya)
+- (`victimFields` de `backend/src/resolvers/killmail/fields.ts:809`'da)
 - Modify: `frontend/src/graphql/Killmail.graphql`, `frontend/src/components/KillmailSummaryCard/KillmailSummaryCard.tsx:79-103,235`, `FittingItem.tsx:30-38,87-90,195` (+ spec'ler)
 
 **Interfaces:**
