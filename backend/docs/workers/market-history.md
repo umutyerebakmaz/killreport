@@ -47,10 +47,13 @@ See also [backfill-values-guide.md](backfill-values-guide.md).
 ## First load
 
 1. Start both workers, `worker:market-history:rs` and `worker:backfill-values:rs`.
-2. Run `yarn queue:market-history:rs` repeatedly until it reports no days.
+2. Run `yarn queue:market-history:rs` repeatedly until only the last ~3 days
+   remain: EVE Ref publishes a day's file a few days late, so on a live system
+   the most recent 1–3 days are always pending.
    Each run advances types with no market by one 30-day lookback slice, so
    pods and blueprint copies take about 12 runs to settle at 0. The first
-   scan on live data found 2,951 days (2007-11-06 to 2026-11-29).
+   scan on live data found 2,951 days (2007-11-06 to 2026-11-29), as of
+   2026-12-01.
 3. Run `yarn queue:backfill-values:rs` over all killmails, which applies the
    new rule and the capsule value.
 
@@ -63,3 +66,22 @@ yarn prices:kill-date:rs
 This is `queue:market-history:rs && queue:backfill-values:rs --unsettled`,
 with both workers running. It is not scheduled yet: no systemd unit exists
 for it, because every unit still runs the Node scripts.
+
+## Notes
+
+- **The daily `&&` only orders the publishers.** `prices:kill-date:rs` waits
+  for `queue:market-history:rs` to publish, not for the worker to load the
+  days, so the backfill queue fills before the new day is in
+  `market_history`. A kill whose last needed day was just published stays
+  unsettled that night and settles the next one. Harmless: unsettled kills
+  are recomputed every night and the loop converges. When systemd timers
+  are added for these, leave a gap between the two.
+- **Run the first load once, not in parallel.** The market-history worker
+  runs at the shared prefetch (25 with the defaults), so a first load issues
+  up to ~25 parallel ~620 KB downloads from data.everef.net, a community
+  service, and as many concurrent `market_history_needs(day)` queries
+  queued on its 10-connection pool. That is acceptable for one run; do not
+  start several first loads side by side.
+- **A killmail without a victim row is never settled.** Its value cannot be
+  computed, so `queue:backfill-values:rs --unsettled` re-queues it every
+  night. None exist as of 2026-12-01.
