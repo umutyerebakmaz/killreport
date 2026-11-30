@@ -65,6 +65,13 @@ export const QUEUE_WORKER_MAP: Record<string, string[]> = {
 
   zkillboard_character_queue: ['worker:zkillboard', 'worker-zkillboard'],
 
+  // Rust only: the second name is the binary, which checkWorkerProcess finds
+  // under backend-rs/target.
+  everef_market_history_queue: [
+    'worker:market-history:rs',
+    'worker-market-history',
+  ],
+
   backfill_killmail_values_queue: [
     'worker:backfill-values',
     'worker-backfill-values',

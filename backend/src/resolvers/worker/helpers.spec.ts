@@ -9,6 +9,9 @@ const scripts = Object.keys(
     .scripts,
 );
 const workerFiles = readdirSync(join(__dirname, '../../workers'));
+const rustWorkers = readdirSync(
+  join(__dirname, '../../../../backend-rs/workers'),
+);
 
 describe('QUEUE_WORKER_MAP', () => {
   it('names a worker for every queue', () => {
@@ -28,10 +31,15 @@ describe('QUEUE_WORKER_MAP', () => {
     // checkWorkerProcess greps `ps` for `workers/<name>` with the colons turned
     // into dashes, so at least one name has to be a prefix of the file name.
     // worker:user-killmails alone would never match worker-esi-user-killmails.ts.
+    // A Rust-only worker is found as its binary, `target/<profile>/<name>`,
+    // which is named after its crate under backend-rs/workers.
     for (const [queue, names] of Object.entries(QUEUE_WORKER_MAP)) {
       const found = names.some((name) => {
         const prefix = name.replace('worker:', 'worker-').replace(/:/g, '-');
-        return workerFiles.some((file) => file.startsWith(prefix));
+        return (
+          workerFiles.some((file) => file.startsWith(prefix)) ||
+          rustWorkers.includes(prefix)
+        );
       });
       expect(found, queue).toBe(true);
     }

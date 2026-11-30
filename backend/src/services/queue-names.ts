@@ -52,6 +52,9 @@ export const ALL_QUEUES: readonly string[] = [
   // Notification workers
   'discord_webhook_queue',
 
+  // EVE Ref workers
+  'everef_market_history_queue',
+
   // Maintenance and backfill workers
   'backfill_killmail_values_queue',
 ];
