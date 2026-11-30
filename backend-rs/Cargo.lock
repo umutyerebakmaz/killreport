@@ -3639,6 +3639,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "worker-discord-webhook"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "chrono",
+ "dotenvy",
+ "esi",
+ "redis",
+ "reqwest",
+ "runner",
+ "serde",
+ "serde_json",
+ "sha2",
+ "sqlx",
+ "tokio",
+ "tracing",
+ "wiremock",
+]
+
+[[package]]
 name = "worker-info-alliances"
 version = "0.1.0"
 dependencies = [

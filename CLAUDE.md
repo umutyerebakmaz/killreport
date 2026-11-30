@@ -513,6 +513,11 @@ grep -rn --include='*.md' -oE '\]\([^)#][^)]*\)' . | grep -v node_modules
 
 ## Working with the user
 
+**Always reply to the user in Turkish.** Every chat message — answers,
+questions, progress lines, summaries — is written in Turkish, the user's native
+language, even though this file, the code and the memory are in English. Only
+what is pushed to GitHub is in English (below).
+
 **Specs and plans are written in Turkish.** `docs/superpowers/specs/` and
 `docs/superpowers/plans/` are read and reviewed by the user directly. Code, file
 paths and GraphQL/SQL snippets stay as they are.

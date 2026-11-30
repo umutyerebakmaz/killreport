@@ -257,4 +257,26 @@ describe('deliverKillmail', () => {
     expect(logged).not.toContain('SECRETTOKEN');
     expect(logged).not.toContain('discord.com');
   });
+
+  it('does not throw when marking sent fails after a successful post', async () => {
+    redisMock.set.mockRejectedValue(new Error('redis down'));
+    await expect(deliverKillmail(123, NOW)).resolves.toBeUndefined();
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(logger.error).toHaveBeenCalled();
+    expect(JSON.stringify(vi.mocked(logger.error).mock.calls)).not.toContain(
+      'SECRETTOKEN',
+    );
+  });
+
+  it('does not throw when marking a dropped delivery fails', async () => {
+    post.mockResolvedValue({ outcome: 'drop', status: 400, body: 'x' });
+    redisMock.set.mockRejectedValue(new Error('redis down'));
+    await expect(deliverKillmail(123, NOW)).resolves.toBeUndefined();
+  });
+
+  it('throws when reading sent state fails, before posting', async () => {
+    redisMock.get.mockRejectedValue(new Error('redis down'));
+    await expect(deliverKillmail(123, NOW)).rejects.toThrow('redis down');
+    expect(post).not.toHaveBeenCalled();
+  });
 });

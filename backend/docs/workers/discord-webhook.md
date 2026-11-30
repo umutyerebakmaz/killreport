@@ -24,6 +24,40 @@ character, corporation or alliance took part in it.
 Run it with `yarn worker:discord-webhook`. It is a continuously running worker
 and has no `cron_restart`.
 
+## The Rust worker
+
+`yarn worker:discord-webhook:rs` runs
+[`backend-rs/workers/worker-discord-webhook`](../../../backend-rs/workers/worker-discord-webhook/),
+the Rust counterpart. It reads the same queue and message, matches webhooks by
+the same rules and posts the same card: the fixtures in its `tests/fixtures/embed/`
+are the Node `buildKillmailEmbed` output and the tests require an exact match.
+It uses the same `discord:sent:*` keys, so the Node and Rust workers can run
+side by side without either posting a card the other already sent.
+
+Two differences:
+
+- **Prefetch** follows the runner's shared rule,
+  `max(ESI_PREFETCH, ceil(ESI_MAX_RPS / 2))` (25 with the defaults), not the
+  Node worker's fixed 5.
+- **Long names cut in the middle of an emoji** end in U+FFFD where Node keeps
+  half a surrogate pair, which a Rust `String` cannot hold.
+
+Discord is not ESI, so the Rust worker has its own HTTP client and does not
+go through `esiClient` or the shared limiter. With no limiter to pace it, the
+client serializes posts per webhook URL, 429 waits included: during a big
+fight, 25 messages for one tracked alliance post to its webhook one after
+another instead of racing each other into Discord's per-webhook rate limit.
+Different webhooks still post in parallel. It sends a
+`DiscordBot (<repo url>, <version>)` User-Agent, as Discord asks.
+
+## A failed sent marker
+
+When the post succeeds but writing the Redis marker fails, both workers log
+the failure and treat the delivery as done. Throwing would retry the message
+and post the card to the channel a second time. When reading the marker fails
+_before_ a post, the message does go down the retry path: nothing has been
+sent yet, so a retry is safe.
+
 ## The two age rules
 
 A killmail is delivered to a webhook only if both hold:
