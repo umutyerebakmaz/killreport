@@ -94,9 +94,11 @@ kill_date_prices(type_ids int[], kill_date date)
   RETURNS TABLE (type_id int, price double precision, settled boolean)
 ```
 
-`settled`: o eşyanın fiyatı kesin mi — kill günü satırı var (NULL dahil) ve
-ya pencerede/geri aramada bir değer bulundu ya da 365 günün tamamı yüklendi ve
-boş. `settled = false` iken `price` geçici yedektir.
+`settled`: o eşyanın fiyatı kesin mi — `[K-30, K]` penceresinin 31 günü de
+yüklü (NULL satır yüklü sayılır) ve ya pencerede bir değer var, ya pencere
+tamamen NULL iken geri aramada bulunan en yeni değerden `K-31`'e kadar her gün
+yüklü, ya da geri aramada hiç değer yokken `K-365 … K-31` aralığının tamamı
+yüklü (fiyat 0). `settled = false` iken `price` geçici yedektir.
 
 Üç çağıran da bunu kullanır. Kapsül/BPC özel durumları fonksiyonun dışında,
 mevcut `compute` içinde kalır (eşyaya ve `singleton`'a bağlılar, tarihe değil).
