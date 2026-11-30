@@ -289,3 +289,34 @@ async fn sends_user_agent(pool: PgPool) {
         }
     );
 }
+
+#[sqlx::test(
+    migrations = false,
+    fixtures("killmails", "victims", "killmail_items", "market_history")
+)]
+async fn boundary_404_three_days_ago_is_not_yet_published(pool: PgPool) {
+    let day = days_ago(3);
+    kill_on(&pool, day).await;
+    let server = MockServer::start().await;
+    serve(&server, day, ResponseTemplate::new(404)).await;
+
+    assert_eq!(load(&pool, &server, day).await, Loaded::NotYetPublished);
+    assert!(rows(&pool).await.is_empty());
+}
+
+#[sqlx::test(
+    migrations = false,
+    fixtures("killmails", "victims", "killmail_items", "market_history")
+)]
+async fn boundary_404_four_days_ago_is_missing(pool: PgPool) {
+    let day = days_ago(4);
+    kill_on(&pool, day).await;
+    let server = MockServer::start().await;
+    serve(&server, day, ResponseTemplate::new(404)).await;
+
+    assert_eq!(
+        load(&pool, &server, day).await,
+        Loaded::Missing { empty: 2 }
+    );
+    assert_eq!(rows(&pool).await, [(34, day, None), (35, day, None)]);
+}
