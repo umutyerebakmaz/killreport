@@ -3,8 +3,10 @@ import {
   getKillmailLocations,
   type KillmailLocation,
 } from './killmail/killmail-location.service';
+import { getKillmailPriceInfo } from './killmail/unit-prices.service';
 import logger from './logger';
 import prisma from './prisma';
+import type { PriceInfo } from '@utils/unit-price';
 
 /** A region's or a constellation's dominant sovereignty holder. */
 export interface SovereigntyHolderRow {
@@ -471,6 +473,7 @@ export interface DataLoaderContext {
     asteroidBeltsByPlanet: DataLoader<number, any[]>;
     planet: DataLoader<number, any>;
     killmailLocation: DataLoader<number, KillmailLocation | null>;
+    killmailPrices: DataLoader<number, Map<number, PriceInfo>>;
   };
 }
 
@@ -517,6 +520,7 @@ export const createDataLoaders = (): DataLoaderContext => ({
     asteroidBeltsByPlanet: createAsteroidBeltsByPlanetLoader(),
     planet: createPlanetLoader(),
     killmailLocation: createKillmailLocationLoader(),
+    killmailPrices: createKillmailPricesLoader(),
   },
 });
 
@@ -1296,6 +1300,13 @@ export const createKillmailLocationLoader = () =>
   new DataLoader<number, KillmailLocation | null>((killmailIds) =>
     getKillmailLocations(killmailIds),
   );
+
+/** Each killmail's types priced on its kill day; a killmail with none gets an empty map. */
+export const createKillmailPricesLoader = () =>
+  new DataLoader<number, Map<number, PriceInfo>>(async (killmailIds) => {
+    const byKillmail = await getKillmailPriceInfo([...killmailIds]);
+    return killmailIds.map((id) => byKillmail.get(id) ?? new Map());
+  });
 
 export const createPlanetLoader = () => {
   return new DataLoader<number, any>(async (planetIds) => {

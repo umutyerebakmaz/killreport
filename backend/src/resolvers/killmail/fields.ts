@@ -7,31 +7,78 @@ import {
 import { DataLoaderContext } from '@app-types/context';
 import { organizeFitting } from '@helpers/fitting-helper';
 import { hasFittingSlots } from '@helpers/fitting-slots';
+import type { FittingModule, FittingSlot } from '@helpers/type';
 import { CELESTIAL_KIND } from '@resolvers/universe-map/queries';
 import type { KillmailLocation } from '@services/killmail/killmail-location.service';
+import {
+  hullUnitPrice,
+  itemUnitPrice,
+  type PriceInfo,
+} from '@utils/unit-price';
 
-// Capsule (pod) type_id - special handling for value calculations
-const CAPSULE_TYPE_ID = 670;
-const CAPSULE_VALUE = 10;
-const BPC_VALUE = 0.01; // Blueprint Copy fixed value
+/** A type the kill-date lookup did not return is worth nothing. */
+const NO_PRICE: PriceInfo = { price: 0, groupId: null, isBlueprint: false };
+
+const killmailIdOf = (parent: any): number =>
+  typeof parent.id === 'string' ? parseInt(parent.id, 10) : parent.id;
+
+/** A type's price info on its killmail's kill day, via the killmailPrices loader. */
+async function priceInfoOf(
+  context: any,
+  killmailId: number,
+  typeId: number,
+): Promise<PriceInfo> {
+  const byType: Map<number, PriceInfo> =
+    await context.loaders.killmailPrices.load(killmailId);
+  return byType.get(typeId) ?? NO_PRICE;
+}
 
 /**
- * Check if item is a Blueprint Copy (BPC)
- * BPC: singleton = 2 AND category = "Blueprint"
+ * A killmail's values at kill-date prices, for one whose stored values are
+ * missing. Same rules and rounding as helpers/calculate-killmail-values: the
+ * hull is always destroyed and never drops.
  */
-async function isBlueprintCopy(item: any, context: any): Promise<boolean> {
-  if (item.singleton !== 2) return false;
+async function killmailValuesOf(
+  killmailId: number,
+  context: any,
+): Promise<{
+  totalValue: number;
+  destroyedValue: number;
+  droppedValue: number;
+}> {
+  const [victim, items, byType] = await Promise.all([
+    context.loaders.victim.load(killmailId),
+    context.loaders.items.load(killmailId),
+    context.loaders.killmailPrices.load(killmailId) as Promise<
+      Map<number, PriceInfo>
+    >,
+  ]);
+  const info = (typeId: number) => byType.get(typeId) ?? NO_PRICE;
 
-  const typeData = await context.loaders.type.load(item.item_type_id);
-  if (!typeData?.group_id) return false;
+  const shipPrice = victim?.ship_type_id
+    ? hullUnitPrice(info(victim.ship_type_id))
+    : 0;
+  let totalValue = shipPrice;
+  let destroyedValue = shipPrice;
+  let droppedValue = 0;
+  for (const item of items) {
+    const price = itemUnitPrice(
+      info(item.item_type_id),
+      item.singleton ?? null,
+    );
+    const quantityDestroyed = item.quantity_destroyed || 0;
+    const quantityDropped = item.quantity_dropped || 0;
+    destroyedValue += price * quantityDestroyed;
+    droppedValue += price * quantityDropped;
+    totalValue += price * (quantityDestroyed + quantityDropped);
+  }
 
-  const groupData = await context.loaders.itemGroup.load(typeData.group_id);
-  if (!groupData?.category_id) return false;
-
-  const categoryData = await context.loaders.category.load(
-    groupData.category_id,
-  );
-  return categoryData?.name === 'Blueprint';
+  const round = (value: number) => Math.round(value * 100) / 100;
+  return {
+    totalValue: round(totalValue),
+    destroyedValue: round(destroyedValue),
+    droppedValue: round(droppedValue),
+  };
 }
 
 /**
@@ -152,163 +199,28 @@ export const killmailFields: KillmailResolvers = {
     return allNpc;
   },
 
+  // The stored values are the norm; these fallbacks cover a killmail whose
+  // values were never written, priced the same way the workers price them.
   totalValue: async (parent: any, _, context) => {
-    // ⚡ Return cached value if available (performance optimization)
     if (parent.totalValue !== null && parent.totalValue !== undefined) {
       return parent.totalValue;
     }
-
-    const killmailId =
-      typeof parent.id === 'string' ? parseInt(parent.id) : parent.id;
-
-    // Get the ship type from the victim
-    const victim = await context.loaders.victim.load(killmailId);
-
-    // Get all of the killmail's items
-    const items = await context.loaders.items.load(killmailId);
-
-    // Include the ship type_id too
-    const allTypeIds = victim?.ship_type_id
-      ? ([
-          ...new Set([
-            ...items.map((item: any) => item.item_type_id),
-            victim.ship_type_id,
-          ]),
-        ] as number[])
-      : ([...new Set(items.map((item: any) => item.item_type_id))] as number[]);
-
-    // ✅ Batch-fetch market prices through the DataLoader (avoids N+1)
-    const marketPrices = await Promise.all(
-      allTypeIds.map((typeId) => context.loaders.marketPrice.load(typeId)),
-    );
-
-    // Build the type_id -> price map
-    const priceMap = new Map(
-      allTypeIds.map((typeId, index) => [
-        typeId,
-        marketPrices[index]?.sell || 0,
-      ]),
-    );
-
-    // Sum quantity * price over every item
-    let totalValue = 0;
-
-    // Add the ship (always destroyed)
-    // Special case: Capsule (pod) has fixed value of 10 ISK
-    if (victim?.ship_type_id) {
-      const shipPrice =
-        victim.ship_type_id === CAPSULE_TYPE_ID
-          ? CAPSULE_VALUE
-          : priceMap.get(victim.ship_type_id) || 0;
-      totalValue += shipPrice;
-    }
-
-    // Add the items
-    for (const item of items) {
-      // BPC (Blueprint Copy) check - use fixed 0.01 ISK value
-      const isBPC = await isBlueprintCopy(item, context);
-      const price = isBPC ? BPC_VALUE : priceMap.get(item.item_type_id) || 0;
-      const quantity =
-        (item.quantity_dropped || 0) + (item.quantity_destroyed || 0);
-      totalValue += price * quantity;
-    }
-
-    return totalValue;
+    return (await killmailValuesOf(killmailIdOf(parent), context)).totalValue;
   },
 
   destroyedValue: async (parent: any, _, context) => {
-    // ⚡ Return cached value if available (performance optimization)
     if (parent.destroyedValue !== null && parent.destroyedValue !== undefined) {
       return parent.destroyedValue;
     }
-
-    const killmailId =
-      typeof parent.id === 'string' ? parseInt(parent.id) : parent.id;
-
-    // Get the ship type from the victim
-    const victim = await context.loaders.victim.load(killmailId);
-
-    const items = await context.loaders.items.load(killmailId);
-
-    // Include the ship type_id too
-    const allTypeIds = victim?.ship_type_id
-      ? ([
-          ...new Set([
-            ...items.map((item: any) => item.item_type_id),
-            victim.ship_type_id,
-          ]),
-        ] as number[])
-      : ([...new Set(items.map((item: any) => item.item_type_id))] as number[]);
-
-    // ✅ Batch fetch through the DataLoader
-    const marketPrices = await Promise.all(
-      allTypeIds.map((typeId) => context.loaders.marketPrice.load(typeId)),
-    );
-
-    const priceMap = new Map(
-      allTypeIds.map((typeId, index) => [
-        typeId,
-        marketPrices[index]?.sell || 0,
-      ]),
-    );
-
-    let destroyedValue = 0;
-
-    // Add the ship (always destroyed)
-    // Special case: Capsule (pod) has fixed value of 10 ISK
-    if (victim?.ship_type_id) {
-      const shipPrice =
-        victim.ship_type_id === CAPSULE_TYPE_ID
-          ? CAPSULE_VALUE
-          : priceMap.get(victim.ship_type_id) || 0;
-      destroyedValue += shipPrice;
-    }
-
-    // Add the items
-    for (const item of items) {
-      // BPC (Blueprint Copy) check - use fixed 0.01 ISK value
-      const isBPC = await isBlueprintCopy(item, context);
-      const price = isBPC ? BPC_VALUE : priceMap.get(item.item_type_id) || 0;
-      const quantity = item.quantity_destroyed || 0;
-      destroyedValue += price * quantity;
-    }
-
-    return destroyedValue;
+    return (await killmailValuesOf(killmailIdOf(parent), context))
+      .destroyedValue;
   },
 
   droppedValue: async (parent: any, _, context) => {
-    // ⚡ Return cached value if available (performance optimization)
     if (parent.droppedValue !== null && parent.droppedValue !== undefined) {
       return parent.droppedValue;
     }
-
-    const killmailId =
-      typeof parent.id === 'string' ? parseInt(parent.id) : parent.id;
-
-    const items = await context.loaders.items.load(killmailId);
-    const typeIds = [
-      ...new Set(items.map((item: any) => item.item_type_id)),
-    ] as number[];
-
-    // ✅ Batch fetch through the DataLoader
-    const marketPrices = await Promise.all(
-      typeIds.map((typeId) => context.loaders.marketPrice.load(typeId)),
-    );
-
-    const priceMap = new Map(
-      typeIds.map((typeId, index) => [typeId, marketPrices[index]?.sell || 0]),
-    );
-
-    let droppedValue = 0;
-    for (const item of items) {
-      // BPC (Blueprint Copy) check - use fixed 0.01 ISK value
-      const isBPC = await isBlueprintCopy(item, context);
-      const price = isBPC ? BPC_VALUE : priceMap.get(item.item_type_id) || 0;
-      const quantity = item.quantity_dropped || 0;
-      droppedValue += price * quantity;
-    }
-
-    return droppedValue;
+    return (await killmailValuesOf(killmailIdOf(parent), context)).droppedValue;
   },
 
   items: async (parent: any, _, context) => {
@@ -481,130 +393,59 @@ export const killmailFields: KillmailResolvers = {
       await chargeTypeIdsOf(rawItems, context),
     );
 
-    // Convert to GraphQL-friendly format with nested Type resolution
+    // GraphQL shape. Every module and charge carries its killmail's id so
+    // FittingModule.unitPrice can price it on the kill date. Only the
+    // high, mid and low slots keep a module's charge.
+    const toModule = (
+      module: FittingModule | null,
+      withCharge: boolean,
+    ): any =>
+      module
+        ? {
+            killmailId,
+            itemTypeId: module.itemTypeId,
+            flag: module.flag,
+            quantityDropped: module.quantityDropped,
+            quantityDestroyed: module.quantityDestroyed,
+            singleton: module.singleton,
+            charge:
+              withCharge && module.charge
+                ? toModule(module.charge, false)
+                : null,
+          }
+        : null;
+    const toSlots = (slots: FittingSlot[], withCharge: boolean) =>
+      slots.map((slot) => ({
+        slotIndex: slot.slotIndex,
+        module: toModule(slot.module, withCharge),
+      }));
+    const toModules = (modules: FittingModule[]) =>
+      modules.map((module) => toModule(module, false));
+
     return {
       highSlots: {
         totalSlots: slotCounts?.hiSlots ?? 8,
-        slots: fitting.highSlots.map((slot) => ({
-          slotIndex: slot.slotIndex,
-          module: slot.module
-            ? {
-                itemTypeId: slot.module.itemTypeId,
-                flag: slot.module.flag,
-                quantityDropped: slot.module.quantityDropped,
-                quantityDestroyed: slot.module.quantityDestroyed,
-                singleton: slot.module.singleton,
-                charge: slot.module.charge
-                  ? {
-                      itemTypeId: slot.module.charge.itemTypeId,
-                      flag: slot.module.charge.flag,
-                      quantityDropped: slot.module.charge.quantityDropped,
-                      quantityDestroyed: slot.module.charge.quantityDestroyed,
-                      singleton: slot.module.charge.singleton,
-                      charge: null,
-                    }
-                  : null,
-              }
-            : null,
-        })),
+        slots: toSlots(fitting.highSlots, true),
       },
       midSlots: {
         totalSlots: slotCounts?.medSlots ?? 8,
-        slots: fitting.midSlots.map((slot) => ({
-          slotIndex: slot.slotIndex,
-          module: slot.module
-            ? {
-                itemTypeId: slot.module.itemTypeId,
-                flag: slot.module.flag,
-                quantityDropped: slot.module.quantityDropped,
-                quantityDestroyed: slot.module.quantityDestroyed,
-                singleton: slot.module.singleton,
-                charge: slot.module.charge
-                  ? {
-                      itemTypeId: slot.module.charge.itemTypeId,
-                      flag: slot.module.charge.flag,
-                      quantityDropped: slot.module.charge.quantityDropped,
-                      quantityDestroyed: slot.module.charge.quantityDestroyed,
-                      singleton: slot.module.charge.singleton,
-                      charge: null,
-                    }
-                  : null,
-              }
-            : null,
-        })),
+        slots: toSlots(fitting.midSlots, true),
       },
       lowSlots: {
         totalSlots: slotCounts?.lowSlots ?? 8,
-        slots: fitting.lowSlots.map((slot) => ({
-          slotIndex: slot.slotIndex,
-          module: slot.module
-            ? {
-                itemTypeId: slot.module.itemTypeId,
-                flag: slot.module.flag,
-                quantityDropped: slot.module.quantityDropped,
-                quantityDestroyed: slot.module.quantityDestroyed,
-                singleton: slot.module.singleton,
-                charge: slot.module.charge
-                  ? {
-                      itemTypeId: slot.module.charge.itemTypeId,
-                      flag: slot.module.charge.flag,
-                      quantityDropped: slot.module.charge.quantityDropped,
-                      quantityDestroyed: slot.module.charge.quantityDestroyed,
-                      singleton: slot.module.charge.singleton,
-                      charge: null,
-                    }
-                  : null,
-              }
-            : null,
-        })),
+        slots: toSlots(fitting.lowSlots, true),
       },
       rigs: {
         totalSlots: slotCounts?.rigSlots ?? 3,
-        slots: fitting.rigSlots.map((slot) => ({
-          slotIndex: slot.slotIndex,
-          module: slot.module
-            ? {
-                itemTypeId: slot.module.itemTypeId,
-                flag: slot.module.flag,
-                quantityDropped: slot.module.quantityDropped,
-                quantityDestroyed: slot.module.quantityDestroyed,
-                singleton: slot.module.singleton,
-                charge: null, // Rigs never have charges
-              }
-            : null,
-        })),
+        slots: toSlots(fitting.rigSlots, false),
       },
       subsystems: {
         totalSlots: fitting.subsystemSlots.length,
-        slots: fitting.subsystemSlots.map((slot) => ({
-          slotIndex: slot.slotIndex,
-          module: slot.module
-            ? {
-                itemTypeId: slot.module.itemTypeId,
-                flag: slot.module.flag,
-                quantityDropped: slot.module.quantityDropped,
-                quantityDestroyed: slot.module.quantityDestroyed,
-                singleton: slot.module.singleton,
-                charge: null, // Subsystems never have charges
-              }
-            : null,
-        })),
+        slots: toSlots(fitting.subsystemSlots, false),
       },
       serviceSlots: {
         totalSlots: fitting.serviceSlots.length,
-        slots: fitting.serviceSlots.map((slot) => ({
-          slotIndex: slot.slotIndex,
-          module: slot.module
-            ? {
-                itemTypeId: slot.module.itemTypeId,
-                flag: slot.module.flag,
-                quantityDropped: slot.module.quantityDropped,
-                quantityDestroyed: slot.module.quantityDestroyed,
-                singleton: slot.module.singleton,
-                charge: null, // Service modules never have charges
-              }
-            : null,
-        })),
+        slots: toSlots(fitting.serviceSlots, false),
       },
       implants: isCapsule
         ? await (async () => {
@@ -641,6 +482,7 @@ export const killmailFields: KillmailResolvers = {
 
                   if (slotIndex >= 0 && slotIndex < 10) {
                     implantSlots[slotIndex].module = {
+                      killmailId,
                       itemTypeId: item.item_type_id,
                       flag: item.flag,
                       quantityDropped: item.quantity_dropped,
@@ -675,128 +517,21 @@ export const killmailFields: KillmailResolvers = {
             totalSlots: 0,
             slots: [],
           },
-      cargo: fitting.cargo.map((module) => ({
-        itemTypeId: module.itemTypeId,
-        flag: module.flag,
-        quantityDropped: module.quantityDropped,
-        quantityDestroyed: module.quantityDestroyed,
-        singleton: module.singleton,
-        charge: null,
-      })),
-      droneBay: fitting.droneBay.map((module) => ({
-        itemTypeId: module.itemTypeId,
-        flag: module.flag,
-        quantityDropped: module.quantityDropped,
-        quantityDestroyed: module.quantityDestroyed,
-        singleton: module.singleton,
-        charge: null,
-      })),
-      fleetHangar: fitting.fleetHangar.map((module) => ({
-        itemTypeId: module.itemTypeId,
-        flag: module.flag,
-        quantityDropped: module.quantityDropped,
-        quantityDestroyed: module.quantityDestroyed,
-        singleton: module.singleton,
-        charge: null,
-      })),
-      infrastructureHangar: fitting.infrastructureHangar.map((module) => ({
-        itemTypeId: module.itemTypeId,
-        flag: module.flag,
-        quantityDropped: module.quantityDropped,
-        quantityDestroyed: module.quantityDestroyed,
-        singleton: module.singleton,
-        charge: null,
-      })),
-      fuelBay: fitting.fuelBay.map((module) => ({
-        itemTypeId: module.itemTypeId,
-        flag: module.flag,
-        quantityDropped: module.quantityDropped,
-        quantityDestroyed: module.quantityDestroyed,
-        singleton: module.singleton,
-        charge: null,
-      })),
-      oreHold: fitting.oreHold.map((module) => ({
-        itemTypeId: module.itemTypeId,
-        flag: module.flag,
-        quantityDropped: module.quantityDropped,
-        quantityDestroyed: module.quantityDestroyed,
-        singleton: module.singleton,
-        charge: null,
-      })),
-      gasHold: fitting.gasHold.map((module) => ({
-        itemTypeId: module.itemTypeId,
-        flag: module.flag,
-        quantityDropped: module.quantityDropped,
-        quantityDestroyed: module.quantityDestroyed,
-        singleton: module.singleton,
-        charge: null,
-      })),
-      mineralHold: fitting.mineralHold.map((module) => ({
-        itemTypeId: module.itemTypeId,
-        flag: module.flag,
-        quantityDropped: module.quantityDropped,
-        quantityDestroyed: module.quantityDestroyed,
-        singleton: module.singleton,
-        charge: null,
-      })),
-      salvageHold: fitting.salvageHold.map((module) => ({
-        itemTypeId: module.itemTypeId,
-        flag: module.flag,
-        quantityDropped: module.quantityDropped,
-        quantityDestroyed: module.quantityDestroyed,
-        singleton: module.singleton,
-        charge: null,
-      })),
-      planetaryCommoditiesHold: fitting.planetaryCommoditiesHold.map(
-        (module) => ({
-          itemTypeId: module.itemTypeId,
-          flag: module.flag,
-          quantityDropped: module.quantityDropped,
-          quantityDestroyed: module.quantityDestroyed,
-          singleton: module.singleton,
-          charge: null,
-        }),
-      ),
-      iceHold: fitting.iceHold.map((module) => ({
-        itemTypeId: module.itemTypeId,
-        flag: module.flag,
-        quantityDropped: module.quantityDropped,
-        quantityDestroyed: module.quantityDestroyed,
-        singleton: module.singleton,
-        charge: null,
-      })),
-      infrastructureHold: fitting.infrastructureHold.map((module) => ({
-        itemTypeId: module.itemTypeId,
-        flag: module.flag,
-        quantityDropped: module.quantityDropped,
-        quantityDestroyed: module.quantityDestroyed,
-        singleton: module.singleton,
-        charge: null,
-      })),
-      fighterBay: fitting.fighterBay.map((module) => ({
-        itemTypeId: module.itemTypeId,
-        flag: module.flag,
-        quantityDropped: module.quantityDropped,
-        quantityDestroyed: module.quantityDestroyed,
-        singleton: module.singleton,
-        charge: null,
-      })),
-      structureFuel: fitting.structureFuel.map((module) => ({
-        itemTypeId: module.itemTypeId,
-        flag: module.flag,
-        quantityDropped: module.quantityDropped,
-        quantityDestroyed: module.quantityDestroyed,
-        singleton: module.singleton,
-        charge: null,
-      })),
-      coreRoom: fitting.coreRoom.map((module) => ({
-        itemTypeId: module.itemTypeId,
-        flag: module.flag,
-        quantityDropped: module.quantityDropped,
-        quantityDestroyed: module.quantityDestroyed,
-        singleton: module.singleton,
-        charge: null,
-      })),
+      cargo: toModules(fitting.cargo),
+      droneBay: toModules(fitting.droneBay),
+      fleetHangar: toModules(fitting.fleetHangar),
+      infrastructureHangar: toModules(fitting.infrastructureHangar),
+      fuelBay: toModules(fitting.fuelBay),
+      oreHold: toModules(fitting.oreHold),
+      gasHold: toModules(fitting.gasHold),
+      mineralHold: toModules(fitting.mineralHold),
+      salvageHold: toModules(fitting.salvageHold),
+      planetaryCommoditiesHold: toModules(fitting.planetaryCommoditiesHold),
+      iceHold: toModules(fitting.iceHold),
+      infrastructureHold: toModules(fitting.infrastructureHold),
+      fighterBay: toModules(fitting.fighterBay),
+      structureFuel: toModules(fitting.structureFuel),
+      coreRoom: toModules(fitting.coreRoom),
     } as any; // itemType will be resolved by FittingModule field resolver
   },
 };
@@ -810,6 +545,11 @@ export const victimFields: VictimResolvers = {
   // Map snake_case database fields to camelCase GraphQL fields
   factionId: (parent: any) => parent.faction_id ?? null,
   damageTaken: (parent: any) => parent.damage_taken ?? 0,
+
+  shipUnitPrice: async (parent: any, _, context) =>
+    hullUnitPrice(
+      await priceInfoOf(context, parent.killmail_id, parent.ship_type_id),
+    ),
 
   position: (parent: any) => {
     if (!parent.position_x || !parent.position_y || !parent.position_z)
@@ -872,6 +612,12 @@ export const killmailItemFields: KillmailItemResolvers = {
   singleton: (parent: any) => parent.singleton,
   quantityDropped: (parent: any) => parent.quantity_dropped ?? null,
   quantityDestroyed: (parent: any) => parent.quantity_destroyed ?? null,
+
+  unitPrice: async (parent: any, _, context) =>
+    itemUnitPrice(
+      await priceInfoOf(context, parent.killmail_id, parent.item_type_id),
+      parent.singleton ?? null,
+    ),
 
   // Nested entities - use DataLoaders
   itemType: async (parent: any, _, context) => {
@@ -958,6 +704,13 @@ export const fittingModuleFields: FittingModuleResolvers = {
   singleton: (parent: any) => parent.singleton,
   quantityDropped: (parent: any) => parent.quantityDropped ?? null,
   quantityDestroyed: (parent: any) => parent.quantityDestroyed ?? null,
+
+  // The fitting resolver puts killmailId on every module and charge.
+  unitPrice: async (parent: any, _, context) =>
+    itemUnitPrice(
+      await priceInfoOf(context, parent.killmailId, parent.itemTypeId),
+      parent.singleton ?? null,
+    ),
 
   // Nested entities
   itemType: async (parent: any, _, context) => {

@@ -724,6 +724,7 @@ describe('createDataLoaders', () => {
         'moonsByPlanet',
         'planet',
         'killmailLocation',
+        'killmailPrices',
         'planetsBySystem',
         'race',
         'region',

@@ -12,7 +12,8 @@ const slot = (
   dropped: number,
 ) => ({
   module: {
-    itemType: { id, name, jitaPrice: { sell: 1_000_000 } },
+    itemType: { id, name },
+    unitPrice: 3_000_000,
     singleton: 0,
     quantityDestroyed: destroyed,
     quantityDropped: dropped,
@@ -21,6 +22,7 @@ const slot = (
 
 const props = {
   victim: {
+    shipUnitPrice: 12_000_000,
     shipType: {
       id: 587,
       name: 'Rifter',
@@ -136,5 +138,15 @@ describe('KillmailSummaryCard', () => {
 
     expect(screen.getByRole('radio', { name: 'Table' })).toBeChecked();
     expect(screen.queryByText('Salvager')).toBeNull();
+  });
+
+  it('shows the kill-date unit prices the server gives', async () => {
+    render(<KillmailSummaryCard {...props} />);
+
+    await userEvent.click(screen.getByRole('radio', { name: 'Table' }));
+
+    // The hull, then one Gatling and one Salvager at 3M each.
+    expect(screen.getByText('12.00M')).toBeInTheDocument();
+    expect(screen.getAllByText('3.00M')).toHaveLength(2);
   });
 });

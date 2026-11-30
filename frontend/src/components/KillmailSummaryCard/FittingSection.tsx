@@ -15,6 +15,7 @@ const groupItems = (items: any[]) => {
     string,
     {
       itemType: any;
+      unitPrice: number;
       singleton: number;
       quantityDestroyed: number;
       quantityDropped: number;
@@ -36,6 +37,7 @@ const groupItems = (items: any[]) => {
       } else {
         grouped.set(key, {
           itemType: item.itemType,
+          unitPrice: item.unitPrice,
           singleton: item.singleton,
           quantityDestroyed: item.quantityDestroyed || 0,
           quantityDropped: 0,
@@ -52,6 +54,7 @@ const groupItems = (items: any[]) => {
       } else {
         grouped.set(key, {
           itemType: item.itemType,
+          unitPrice: item.unitPrice,
           singleton: item.singleton,
           quantityDestroyed: 0,
           quantityDropped: item.quantityDropped || 0,
