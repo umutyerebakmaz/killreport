@@ -55,6 +55,7 @@
     "queue:missing-groups": "tsx src/queues/queue-missing-groups.ts",
     "queue:prices": "tsx src/queues/queue-prices.ts",
     "queue:prices:rs": "cargo run --release --manifest-path ../backend-rs/Cargo.toml -p queue-prices",
+    "prices:kill-date:rs": "yarn queue:market-history:rs && yarn queue:backfill-values:rs --unsettled",
     "queue:market-history:rs": "cargo run --release --manifest-path ../backend-rs/Cargo.toml -p queue-market-history",
     "queue:regions": "tsx src/queues/queue-regions.ts",
     "queue:solar-systems": "tsx src/queues/queue-solar-systems.ts",

@@ -306,7 +306,7 @@ must appear, or one query poisons another's cache.
 
 Each queue has one dedicated worker, and every worker hardcodes its queue name as
 a `QUEUE_NAME` constant. Queue names carry a source prefix — `esi_*` for EVE ESI,
-`zkillboard_*` for zKillboard.
+`zkillboard_*` for zKillboard, `everef_*` for EVE Ref.
 
 ### The ingest pattern
 
@@ -353,6 +353,17 @@ from ESI. It is a chain of four `queue-killmail-*` binaries; the Node
 It does **not** filter NPCs: ESI resolves them and killmail pages show their
 names. The one NPC filter, in `queues/queue-alliance-corporation-characters.ts`,
 is `id < 1_000_000 || (id >= 3_000_000 && id < 4_000_000)`.
+
+### Kill-date prices
+
+A killmail is valued at the prices of its UTC kill day, not today's. The
+daily Jita averages come from EVE Ref (`everef_market_history_queue`) into
+`market_history`, holding only the (day, type) pairs killmails need. Until
+those days are loaded a kill is valued at today's `market_prices.sell` and
+carries `values_settled = false`; the daily backfill recomputes it. The rule
+lives in the SQL functions `kill_date_prices` and `market_history_needs`, and
+Rust, Node and the killmail page all call them. Load order and the daily
+chain: [market-history runbook](backend/docs/workers/market-history.md).
 
 ### zKillboard sync
 
