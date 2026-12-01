@@ -46,6 +46,10 @@ Fixed prices that override the market:
 
 A killmail becomes settled only when every one of its types is settled.
 
+Items inside a container (or a ship in a hangar) count like any other
+item, with their own destroyed and dropped quantities. See
+[killmail-items.md](../../workers/killmail-items.md).
+
 ## When a day becomes available
 
 EVE Ref publishes a day's file shortly after it ends and keeps rewriting it

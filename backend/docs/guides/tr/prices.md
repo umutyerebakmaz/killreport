@@ -46,6 +46,10 @@ Piyasa fiyatının yerine geçen sabit fiyatlar:
 
 Bir killmail, ancak içindeki her tip kesinleşince kesinleşir.
 
+Bir konteynerin (ya da hangardaki bir geminin) içindeki eşyalar diğer
+eşyalar gibi, kendi düştü ve yok oldu miktarlarıyla sayılır. Bkz.
+[killmail-items.md](../../workers/killmail-items.md).
+
 ## Bir gün ne zaman yüklenebilir
 
 EVE Ref bir günün dosyasını gün bittikten kısa süre sonra yayınlar, ama
