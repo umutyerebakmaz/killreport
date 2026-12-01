@@ -48,7 +48,8 @@ day would never be asked for again.
 | `yarn queue:backfill-values:rs -- --unsettled` | Queues killmails with `values_settled = false` (Node: `queue:backfill-values`) |
 | `yarn worker:backfill-values:rs`               | Recomputes the values                                                          |
 
-See also [backfill-values-guide.md](backfill-values-guide.md).
+See also [backfill-values-guide.md](backfill-values-guide.md) and the
+[prices guide](../guides/en/prices.md) for daily use, checks and troubleshooting.
 
 ## First load
 

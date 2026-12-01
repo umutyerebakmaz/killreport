@@ -32,7 +32,7 @@ and [killmail-value](../../../backend-rs/crates/killmail-value/).
 yarn queue:prices:rs && yarn worker:prices:rs
 
 # Test with the newest 1000 killmails
-yarn queue:backfill-values:rs --limit=1000
+yarn queue:backfill-values:rs -- --limit=1000
 yarn worker:backfill-values:rs
 ```
 
@@ -40,12 +40,17 @@ yarn worker:backfill-values:rs
 
 Every run recalculates every killmail it queues; there is no mode.
 
-| Flag              | Meaning                                                                        |
-| ----------------- | ------------------------------------------------------------------------------ |
-| (none)            | every killmail                                                                 |
-| `--limit=N`       | at most N killmails, newest first                                              |
-| `--capsules-only` | only killmails whose victim flew a ship in group 29 (Capsule, Genolution pods) |
-| `--id=K`          | only killmail K                                                                |
+| Flag              | Meaning                                                                                       |
+| ----------------- | --------------------------------------------------------------------------------------------- |
+| (none)            | every killmail                                                                                |
+| `--limit=N`       | at most N killmails, newest first                                                             |
+| `--capsules-only` | only killmails whose victim flew a ship in group 29 (Capsule, Genolution pods)                |
+| `--id=K`          | only killmail K                                                                               |
+| `--unsettled`     | only killmails with `values_settled = false` (see the [prices guide](../guides/en/prices.md)) |
+
+A Rust script needs `--` before its flags (`yarn queue:backfill-values:rs -- --unsettled`),
+because it is `cargo run`; without it the flag goes to cargo. The Node
+script takes them directly.
 
 A value that is not a positive integer, or an unknown flag, stops the script
 before it queues anything.

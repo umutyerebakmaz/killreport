@@ -325,8 +325,9 @@ what it is given. The Node `queue:types` reads only the first page of
 ### `worker-prices.ts`
 
 **Purpose**: Fetches a type's market orders from ESI and saves its Jita 4-4
-price to `market_prices`. `sell` is what killmail values are computed from
-([`calculate-killmail-values.ts`](../../src/helpers/calculate-killmail-values.ts)).
+price to `market_prices`. A killmail is valued at its kill day's prices from
+`market_history`; `sell` is only the interim price until those days are
+loaded. See the [prices guide](../guides/en/prices.md).
 
 **Usage**:
 
