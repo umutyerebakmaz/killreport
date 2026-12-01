@@ -48,7 +48,7 @@ Yoga, Vitest), Next.js.
 
 ---
 
-### Görev 1: Şema ve migration
+### Task 1: Şema ve migration
 
 **Files:**
 
@@ -79,7 +79,7 @@ Yoga, Vitest), Next.js.
       `yarn workspace backend build` geçer.
 - [ ] **Adım 6: Commit** — `feat(db): killmail_items.parent_item_id for container contents`
 
-### Görev 2: Rust yazıcısı iç içe eşyaları yazar ve değere katar; `replace_items`
+### Task 2: Rust yazıcısı iç içe eşyaları yazar ve değere katar; `replace_items`
 
 **Files:**
 
@@ -135,7 +135,7 @@ Yoga, Vitest), Next.js.
       zkillboard yazıcıyı kullanır).
 - [ ] **Adım 6: Commit** — `feat(rust): write and value items nested in containers`
 
-### Görev 3: Rust onarım kuyruğu ve worker'ı
+### Task 3: Rust onarım kuyruğu ve worker'ı
 
 **Files:**
 
@@ -183,7 +183,7 @@ Yoga, Vitest), Next.js.
       `yarn workspace backend test` geçer (kuyruk listesi testleri).
 - [ ] **Adım 7: Commit** — `feat(rust): queue and worker to refetch killmails with container items`
 
-### Görev 4: Node yazıcısı
+### Task 4: Node yazıcısı
 
 **Files:**
 
@@ -211,7 +211,7 @@ Yoga, Vitest), Next.js.
 - [ ] **Adım 4:** Test geçer; `yarn workspace backend build` geçer.
 - [ ] **Adım 5: Commit** — `feat(backend): Node writer stores and values container contents`
 
-### Görev 5: GraphQL ve fit
+### Task 5: GraphQL ve fit
 
 **Files:**
 
@@ -255,7 +255,7 @@ Yoga, Vitest), Next.js.
 - [ ] **Adım 5:** `yarn workspace backend test` ve `yarn workspace backend build` geçer.
 - [ ] **Adım 6: Commit** — `feat(graphql): container contents and the ship hangar on the fitting`
 
-### Görev 6: Killmail sayfası
+### Task 6: Killmail sayfası
 
 **Files:**
 
@@ -284,7 +284,7 @@ Yoga, Vitest), Next.js.
       karşılaştırılır, dokunulan dosya yok), `build` geçer.
 - [ ] **Adım 5: Commit** — `feat(killmail): show container contents under their container`
 
-### Görev 7: Belgeler
+### Task 7: Belgeler
 
 **Files:**
 

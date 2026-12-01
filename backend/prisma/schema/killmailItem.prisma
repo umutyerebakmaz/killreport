@@ -7,9 +7,15 @@ model KillmailItem {
   quantity_destroyed Int?
   singleton          Int
   created_at         DateTime @default(now())
-  killmail           Killmail @relation(fields: [killmail_id], references: [killmail_id], onDelete: Cascade)
+  /// The container (or hangar ship) this item sits in; NULL for a top-level
+  /// item. ESI nests exactly one level.
+  parent_item_id     BigInt?
+  killmail           Killmail      @relation(fields: [killmail_id], references: [killmail_id], onDelete: Cascade)
+  parent             KillmailItem? @relation("KillmailItemContents", fields: [parent_item_id], references: [id], onDelete: Cascade)
+  contents           KillmailItem[] @relation("KillmailItemContents")
 
   @@index([item_type_id])
+  @@index([parent_item_id])
   @@index([killmail_id])
   @@index([killmail_id, flag])
   @@map("killmail_items")
