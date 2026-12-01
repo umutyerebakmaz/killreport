@@ -76,6 +76,12 @@ export const QUEUE_WORKER_MAP: Record<string, string[]> = {
     'worker:backfill-values',
     'worker-backfill-values',
   ],
+
+  // Rust only, like everef_market_history_queue.
+  esi_killmail_items_queue: [
+    'worker:killmail-items:rs',
+    'worker-killmail-items',
+  ],
 };
 
 /**

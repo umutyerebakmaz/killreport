@@ -57,6 +57,7 @@ export const ALL_QUEUES: readonly string[] = [
 
   // Maintenance and backfill workers
   'backfill_killmail_values_queue',
+  'esi_killmail_items_queue',
 ];
 
 /**

@@ -1937,6 +1937,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "queue-killmail-items"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "db",
+ "lapin",
+ "mq",
+ "runner",
+ "sqlx",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "queue-killmail-refs"
 version = "0.1.0"
 dependencies = [
@@ -3748,6 +3762,25 @@ dependencies = [
  "killmail-writer",
  "mq",
  "pubsub",
+ "runner",
+ "serde_json",
+ "sqlx",
+ "tokio",
+ "tracing",
+ "wiremock",
+]
+
+[[package]]
+name = "worker-killmail-items"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "chrono",
+ "esi",
+ "futures-util",
+ "killmail-writer",
+ "mq",
+ "queue-killmail-items",
  "runner",
  "serde_json",
  "sqlx",
