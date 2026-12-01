@@ -21,7 +21,7 @@ use std::collections::HashSet;
 
 use anyhow::bail;
 use chrono::NaiveDateTime;
-use killmail_value::{compute, type_info, Item as ValueItem};
+use killmail_value::{compute, type_info, Item as ValueItem, Values};
 use sqlx::{PgPool, Postgres, Transaction};
 use tracing::warn;
 
@@ -51,36 +51,7 @@ pub async fn save(
         bail!("killmail {id} has no attackers; refusing to write it");
     }
 
-    let items: Vec<(i32, &DetailItem)> = detail
-        .victim
-        .items
-        .iter()
-        .filter_map(|item| item.item_type_id.map(|type_id| (type_id, item)))
-        .collect();
-    let skipped = detail.victim.items.len() - items.len();
-    if skipped > 0 {
-        warn!("   ⚠️  skipping {skipped} invalid items (null item_type_id) for killmail {id}");
-    }
-
-    let value_items: Vec<ValueItem> = items
-        .iter()
-        .map(|&(type_id, item)| ValueItem {
-            type_id,
-            quantity_destroyed: item.quantity_destroyed,
-            quantity_dropped: item.quantity_dropped,
-            singleton: item.singleton,
-        })
-        .collect();
-    let mut type_ids: Vec<i32> = std::iter::once(detail.victim.ship_type_id)
-        .chain(value_items.iter().map(|item| item.type_id))
-        .collect();
-    type_ids.sort_unstable();
-    type_ids.dedup();
-    // Priced on the killmail's UTC day, taken from the time itself rather
-    // than from the database session's time zone.
-    let kill_date = detail.killmail_time.date_naive();
-    let types = type_info(pool, &type_ids, kill_date).await?;
-    let values = compute(detail.victim.ship_type_id, &value_items, &types);
+    let values = values_of(pool, detail).await?;
 
     let killmail_time = detail.killmail_time.naive_utc();
     let mut tx = pool.begin().await?;
@@ -112,7 +83,8 @@ pub async fn save(
 
     write_victim(&mut tx, detail).await?;
     write_attackers(&mut tx, detail, now).await?;
-    write_items(&mut tx, id, &items).await?;
+    let skipped = write_items(&mut tx, id, &detail.victim.items).await?;
+    warn_skipped(id, skipped);
     write_stats(&mut tx, detail).await?;
     write_filter(&mut tx, detail).await?;
 
@@ -202,21 +174,135 @@ async fn write_attackers(
     Ok(())
 }
 
-async fn write_items(
+/// A top-level item with a type, and its contents that have one.
+type Typed<'a> = (i32, &'a DetailItem, Vec<(i32, &'a DetailItem)>);
+
+/// The items that can be written, and how many could not: an item without
+/// a type (ESI sends some), and the contents of such an item, which have
+/// nothing to hang from. ESI nests one level; anything deeper is dropped
+/// with a warning.
+fn typed(items: &[DetailItem]) -> (Vec<Typed<'_>>, usize) {
+    let mut skipped = 0;
+    let mut out = Vec::with_capacity(items.len());
+    for item in items {
+        let Some(type_id) = item.item_type_id else {
+            skipped += 1 + item.items.len();
+            continue;
+        };
+        let mut contents = Vec::with_capacity(item.items.len());
+        for child in &item.items {
+            if !child.items.is_empty() {
+                warn!(
+                    "   ⚠️  ignoring {} items nested below a content of type {type_id}",
+                    child.items.len()
+                );
+            }
+            match child.item_type_id {
+                Some(child_type) => contents.push((child_type, child)),
+                None => skipped += 1,
+            }
+        }
+        out.push((type_id, item, contents));
+    }
+    (out, skipped)
+}
+
+/// Every item the formula counts: the top-level items and their contents,
+/// each with its own quantities.
+pub fn value_items(items: &[DetailItem]) -> Vec<ValueItem> {
+    let value = |type_id: i32, item: &DetailItem| ValueItem {
+        type_id,
+        quantity_destroyed: item.quantity_destroyed,
+        quantity_dropped: item.quantity_dropped,
+        singleton: item.singleton,
+    };
+    typed(items)
+        .0
+        .into_iter()
+        .flat_map(|(type_id, item, contents)| {
+            std::iter::once(value(type_id, item))
+                .chain(contents.into_iter().map(move |(t, c)| value(t, c)))
+        })
+        .collect()
+}
+
+/// The killmail's values at its kill-date prices.
+async fn values_of(pool: &PgPool, detail: &KillmailDetail) -> anyhow::Result<Values> {
+    let items = value_items(&detail.victim.items);
+    let mut type_ids: Vec<i32> = std::iter::once(detail.victim.ship_type_id)
+        .chain(items.iter().map(|item| item.type_id))
+        .collect();
+    type_ids.sort_unstable();
+    type_ids.dedup();
+    // Priced on the killmail's UTC day, taken from the time itself rather
+    // than from the database session's time zone.
+    let kill_date = detail.killmail_time.date_naive();
+    let types = type_info(pool, &type_ids, kill_date).await?;
+    Ok(compute(detail.victim.ship_type_id, &items, &types))
+}
+
+fn warn_skipped(killmail_id: i32, skipped: usize) {
+    if skipped > 0 {
+        warn!("   ⚠️  skipping {skipped} invalid items (null item_type_id) for killmail {killmail_id}");
+    }
+}
+
+/// Write the killmail's items: top-level ones with `parent_item_id` NULL,
+/// contents pointing at their container's row. Returns how many items were
+/// skipped for having no type.
+///
+/// An item without contents goes in one `UNNEST` insert as before. An item
+/// with contents is inserted alone to learn its id, since PostgreSQL does
+/// not promise `RETURNING` rows in input order; containers are rare.
+pub async fn write_items(
     tx: &mut Transaction<'_, Postgres>,
     killmail_id: i32,
+    items: &[DetailItem],
+) -> sqlx::Result<usize> {
+    let (typed, skipped) = typed(items);
+    let plain: Vec<(i32, &DetailItem)> = typed
+        .iter()
+        .filter(|(_, _, contents)| contents.is_empty())
+        .map(|&(type_id, item, _)| (type_id, item))
+        .collect();
+    insert_items(tx, killmail_id, None, &plain).await?;
+
+    for (type_id, item, contents) in typed.iter().filter(|(_, _, c)| !c.is_empty()) {
+        let parent: i64 = sqlx::query_scalar(
+            "INSERT INTO killmail_items (killmail_id, item_type_id, flag, quantity_dropped, quantity_destroyed, singleton)
+             VALUES ($1, $2, $3, $4, $5, $6)
+             RETURNING id",
+        )
+        .bind(killmail_id)
+        .bind(type_id)
+        .bind(item.flag)
+        .bind(nonzero(item.quantity_dropped))
+        .bind(nonzero(item.quantity_destroyed))
+        .bind(item.singleton)
+        .fetch_one(&mut **tx)
+        .await?;
+        insert_items(tx, killmail_id, Some(parent), contents).await?;
+    }
+    Ok(skipped)
+}
+
+async fn insert_items(
+    tx: &mut Transaction<'_, Postgres>,
+    killmail_id: i32,
+    parent: Option<i64>,
     items: &[(i32, &DetailItem)],
 ) -> sqlx::Result<()> {
     if items.is_empty() {
         return Ok(());
     }
     sqlx::query(
-        "INSERT INTO killmail_items (killmail_id, item_type_id, flag, quantity_dropped, quantity_destroyed, singleton)
-         SELECT $1, t.*
-         FROM UNNEST($2::int[], $3::int[], $4::int[], $5::int[], $6::int[])
+        "INSERT INTO killmail_items (killmail_id, parent_item_id, item_type_id, flag, quantity_dropped, quantity_destroyed, singleton)
+         SELECT $1, $2, t.*
+         FROM UNNEST($3::int[], $4::int[], $5::int[], $6::int[], $7::int[])
               AS t(item_type_id, flag, quantity_dropped, quantity_destroyed, singleton)",
     )
     .bind(killmail_id)
+    .bind(parent)
     .bind(items.iter().map(|&(type_id, _)| type_id).collect::<Vec<_>>())
     .bind(items.iter().map(|(_, i)| i.flag).collect::<Vec<_>>())
     .bind(items.iter().map(|(_, i)| nonzero(i.quantity_dropped)).collect::<Vec<_>>())
@@ -225,6 +311,70 @@ async fn write_items(
     .execute(&mut **tx)
     .await?;
     Ok(())
+}
+
+/// What [`replace_items`] did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Replaced {
+    /// The items were rewritten; `items` rows now stand.
+    Written { items: usize },
+    /// No such killmail; nothing was written.
+    NoKillmail,
+}
+
+/// Rewrite a stored killmail's items from a fresh ESI `detail`, with the
+/// values that follow from them, in one transaction: for killmails saved
+/// before contents were stored. Victim, attackers and the leaderboard
+/// tables do not depend on items and are left alone.
+pub async fn replace_items(
+    pool: &PgPool,
+    detail: &KillmailDetail,
+    now: NaiveDateTime,
+) -> anyhow::Result<Replaced> {
+    let id = detail.killmail_id;
+    let values = values_of(pool, detail).await?;
+
+    let mut tx = pool.begin().await?;
+    let found: Option<i32> =
+        sqlx::query_scalar("SELECT killmail_id FROM killmails WHERE killmail_id = $1 FOR UPDATE")
+            .bind(id)
+            .fetch_optional(&mut *tx)
+            .await?;
+    if found.is_none() {
+        tx.rollback().await?;
+        return Ok(Replaced::NoKillmail);
+    }
+
+    sqlx::query("DELETE FROM killmail_items WHERE killmail_id = $1")
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
+    let skipped = write_items(&mut tx, id, &detail.victim.items).await?;
+    warn_skipped(id, skipped);
+    sqlx::query(
+        "UPDATE killmails
+         SET total_value = $2, destroyed_value = $3, dropped_value = $4,
+             values_settled = $5, updated_at = $6
+         WHERE killmail_id = $1",
+    )
+    .bind(id)
+    .bind(values.total)
+    .bind(values.destroyed)
+    .bind(values.dropped)
+    .bind(values.settled)
+    .bind(now)
+    .execute(&mut *tx)
+    .await?;
+    sqlx::query("UPDATE killmail_filters SET total_value = $2 WHERE killmail_id = $1")
+        .bind(id)
+        .bind(values.total)
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await?;
+
+    Ok(Replaced::Written {
+        items: value_items(&detail.victim.items).len(),
+    })
 }
 
 /// One kill per distinct pilot, corporation and alliance on the killmail's
