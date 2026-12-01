@@ -9,7 +9,7 @@
 //! Run from `backend/` so it reads the same `.env` as the Node script:
 //!
 //! ```text
-//! yarn queue:backfill-values:rs [--limit=10000] [--capsules-only] [--id=133900250] [--unsettled]
+//! yarn queue:backfill-values:rs -- [--limit=10000] [--capsules-only] [--id=133900250] [--unsettled]
 //! ```
 
 use anyhow::Context as _;

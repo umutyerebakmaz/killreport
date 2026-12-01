@@ -35,12 +35,12 @@ file returns 404 and is older than today - 3 gets NULL rows.
 
 ## Pieces
 
-| Script                                      | Role                                                                           |
-| ------------------------------------------- | ------------------------------------------------------------------------------ |
-| `yarn queue:market-history:rs`              | Publishes the days still needed to `everef_market_history_queue` (`YYYYMMDD`)  |
-| `yarn worker:market-history:rs`             | Downloads a day's file and stores the needed rows                              |
-| `yarn queue:backfill-values:rs --unsettled` | Queues killmails with `values_settled = false` (Node: `queue:backfill-values`) |
-| `yarn worker:backfill-values:rs`            | Recomputes the values                                                          |
+| Script                                         | Role                                                                           |
+| ---------------------------------------------- | ------------------------------------------------------------------------------ |
+| `yarn queue:market-history:rs`                 | Publishes the days still needed to `everef_market_history_queue` (`YYYYMMDD`)  |
+| `yarn worker:market-history:rs`                | Downloads a day's file and stores the needed rows                              |
+| `yarn queue:backfill-values:rs -- --unsettled` | Queues killmails with `values_settled = false` (Node: `queue:backfill-values`) |
+| `yarn worker:backfill-values:rs`               | Recomputes the values                                                          |
 
 See also [backfill-values-guide.md](backfill-values-guide.md).
 
@@ -63,7 +63,7 @@ See also [backfill-values-guide.md](backfill-values-guide.md).
 yarn prices:kill-date:rs
 ```
 
-This is `queue:market-history:rs && queue:backfill-values:rs --unsettled`,
+This is `queue:market-history:rs && queue:backfill-values:rs -- --unsettled`,
 with both workers running. It is not scheduled yet: no systemd unit exists
 for it, because every unit still runs the Node scripts.
 
@@ -83,5 +83,5 @@ for it, because every unit still runs the Node scripts.
   queued on its 10-connection pool. That is acceptable for one run; do not
   start several first loads side by side.
 - **A killmail without a victim row is never settled.** Its value cannot be
-  computed, so `queue:backfill-values:rs --unsettled` re-queues it every
+  computed, so `queue:backfill-values:rs -- --unsettled` re-queues it every
   night. None exist as of 2026-12-01.
