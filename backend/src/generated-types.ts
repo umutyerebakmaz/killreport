@@ -593,6 +593,8 @@ export type Fitting = {
   rigs: SlotGroup;
   salvageHold: Array<FittingModule>;
   serviceSlots: SlotGroup;
+  /** Assembled ships in the Ship Hangar (flag 90), each with its fit as contents. */
+  shipHangar: Array<FittingModule>;
   structureFuel: Array<FittingModule>;
   subsystems: SlotGroup;
 };
@@ -601,6 +603,8 @@ export type Fitting = {
 export type FittingModule = {
   __typename?: 'FittingModule';
   charge?: Maybe<FittingModule>;
+  /** What this item holds: a container's contents, a hangar ship's fit. Empty for most items. */
+  contents: Array<FittingModule>;
   flag: Scalars['Int']['output'];
   itemType: Type;
   quantityDestroyed?: Maybe<Scalars['Int']['output']>;
@@ -736,6 +740,8 @@ export type KillmailFilter = {
 export type KillmailItem = {
   __typename?: 'KillmailItem';
   charge?: Maybe<KillmailItem>;
+  /** What this item holds: a container's contents, a hangar ship's fit. Empty for most items. */
+  contents: Array<KillmailItem>;
   flag: Scalars['Int']['output'];
   itemType: Type;
   quantityDestroyed?: Maybe<Scalars['Int']['output']>;
@@ -3443,12 +3449,14 @@ export type FittingResolvers<ContextType = any, ParentType extends ResolversPare
   rigs?: Resolver<ResolversTypes['SlotGroup'], ParentType, ContextType>;
   salvageHold?: Resolver<Array<ResolversTypes['FittingModule']>, ParentType, ContextType>;
   serviceSlots?: Resolver<ResolversTypes['SlotGroup'], ParentType, ContextType>;
+  shipHangar?: Resolver<Array<ResolversTypes['FittingModule']>, ParentType, ContextType>;
   structureFuel?: Resolver<Array<ResolversTypes['FittingModule']>, ParentType, ContextType>;
   subsystems?: Resolver<ResolversTypes['SlotGroup'], ParentType, ContextType>;
 };
 
 export type FittingModuleResolvers<ContextType = any, ParentType extends ResolversParentTypes['FittingModule'] = ResolversParentTypes['FittingModule']> = {
   charge?: Resolver<Maybe<ResolversTypes['FittingModule']>, ParentType, ContextType>;
+  contents?: Resolver<Array<ResolversTypes['FittingModule']>, ParentType, ContextType>;
   flag?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   itemType?: Resolver<ResolversTypes['Type'], ParentType, ContextType>;
   quantityDestroyed?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
@@ -3518,6 +3526,7 @@ export type KillmailDateCountResolvers<ContextType = any, ParentType extends Res
 
 export type KillmailItemResolvers<ContextType = any, ParentType extends ResolversParentTypes['KillmailItem'] = ResolversParentTypes['KillmailItem']> = {
   charge?: Resolver<Maybe<ResolversTypes['KillmailItem']>, ParentType, ContextType>;
+  contents?: Resolver<Array<ResolversTypes['KillmailItem']>, ParentType, ContextType>;
   flag?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   itemType?: Resolver<ResolversTypes['Type'], ParentType, ContextType>;
   quantityDestroyed?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;

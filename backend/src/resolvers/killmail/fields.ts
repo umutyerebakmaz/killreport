@@ -228,7 +228,10 @@ export const killmailFields: KillmailResolvers = {
     const killmailId =
       parent.killmail_id ||
       (typeof parent.id === 'string' ? parseInt(parent.id, 10) : parent.id);
-    return context.loaders.items.load(killmailId);
+    // Top-level rows only; a container's contents come through
+    // KillmailItem.contents.
+    const rows = await context.loaders.items.load(killmailId);
+    return rows.filter((row: any) => row.parent_item_id == null);
   },
 
   fitting: async (parent: any, _, context) => {
@@ -412,6 +415,9 @@ export const killmailFields: KillmailResolvers = {
               withCharge && module.charge
                 ? toModule(module.charge, false)
                 : null,
+            contents: module.contents.map((content) =>
+              toModule(content, false),
+            ),
           }
         : null;
     const toSlots = (slots: FittingSlot[], withCharge: boolean) =>
@@ -520,6 +526,7 @@ export const killmailFields: KillmailResolvers = {
       cargo: toModules(fitting.cargo),
       droneBay: toModules(fitting.droneBay),
       fleetHangar: toModules(fitting.fleetHangar),
+      shipHangar: toModules(fitting.shipHangar),
       infrastructureHangar: toModules(fitting.infrastructureHangar),
       fuelBay: toModules(fitting.fuelBay),
       oreHold: toModules(fitting.oreHold),
@@ -630,6 +637,16 @@ export const killmailItemFields: KillmailItemResolvers = {
       updated_at: type.updated_at.toISOString(),
     } as any;
   },
+  // The rows that sit in this one, from the killmail's batched items load.
+  contents: async (parent: any, _, context) => {
+    if (parent.id == null || parent.parent_item_id != null) return [];
+    const rows = await context.loaders.items.load(parent.killmail_id);
+    return rows.filter(
+      (row: any) =>
+        row.parent_item_id != null &&
+        String(row.parent_item_id) === String(parent.id),
+    );
+  },
   charge: async (parent: any, _, context): Promise<any> => {
     // Get the parent item (raw Prisma data)
     const killmailId = parent.killmail_id;
@@ -639,11 +656,16 @@ export const killmailItemFields: KillmailItemResolvers = {
     if (!killmailId || flag === null || flag === undefined) {
       return null;
     }
+    // A content has no charge, and a content is never a top-level module's
+    // charge: a hangar ship's ammo carries the same slot flags.
+    if (parent.parent_item_id != null) {
+      return null;
+    }
 
-    // Fetch every item with the same killmail_id and flag
+    // Fetch every top-level item with the same killmail_id and flag
     const allItemsInSlot = await context.loaders.items.load(killmailId);
     const itemsWithSameFlag = allItemsInSlot.filter(
-      (item: any) => item.flag === flag,
+      (item: any) => item.flag === flag && item.parent_item_id == null,
     );
 
     // A single item in this slot means there is no charge

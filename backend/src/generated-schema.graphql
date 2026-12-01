@@ -516,6 +516,11 @@ type Fitting {
   rigs: SlotGroup!
   salvageHold: [FittingModule!]!
   serviceSlots: SlotGroup!
+
+  """
+  Assembled ships in the Ship Hangar (flag 90), each with its fit as contents.
+  """
+  shipHangar: [FittingModule!]!
   structureFuel: [FittingModule!]!
   subsystems: SlotGroup!
 }
@@ -523,6 +528,11 @@ type Fitting {
 """Represents a fitted module or item"""
 type FittingModule {
   charge: FittingModule
+
+  """
+  What this item holds: a container's contents, a hangar ship's fit. Empty for most items.
+  """
+  contents: [FittingModule!]!
   flag: Int!
   itemType: Type!
   quantityDestroyed: Int
@@ -663,6 +673,11 @@ input KillmailFilter {
 
 type KillmailItem {
   charge: KillmailItem
+
+  """
+  What this item holds: a container's contents, a hangar ship's fit. Empty for most items.
+  """
+  contents: [KillmailItem!]!
   flag: Int!
   itemType: Type!
   quantityDestroyed: Int

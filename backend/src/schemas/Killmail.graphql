@@ -54,6 +54,8 @@ type KillmailItem {
   """
   unitPrice: Float!
   charge: KillmailItem
+  "What this item holds: a container's contents, a hangar ship's fit. Empty for most items."
+  contents: [KillmailItem!]!
 }
 
 """
@@ -88,6 +90,8 @@ type FittingModule {
   """
   unitPrice: Float!
   charge: FittingModule
+  "What this item holds: a container's contents, a hangar ship's fit. Empty for most items."
+  contents: [FittingModule!]!
 }
 
 enum KillmailOrderBy {

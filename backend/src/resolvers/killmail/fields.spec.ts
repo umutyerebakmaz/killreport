@@ -232,3 +232,90 @@ describe('Killmail.fitting', () => {
     expect(fitting.cargo[0].killmailId).toBe(KILLMAIL_ID);
   });
 });
+
+describe('container contents', () => {
+  const CONTAINER = 3293;
+  const rows = [
+    {
+      id: 1n,
+      parent_item_id: null,
+      killmail_id: KILLMAIL_ID,
+      item_type_id: GUN,
+      flag: 27,
+      singleton: 1,
+      quantity_destroyed: 1,
+      quantity_dropped: 0,
+    },
+    {
+      id: 2n,
+      parent_item_id: null,
+      killmail_id: KILLMAIL_ID,
+      item_type_id: CONTAINER,
+      flag: 5,
+      singleton: 0,
+      quantity_destroyed: 1,
+      quantity_dropped: 0,
+    },
+    {
+      id: 3n,
+      parent_item_id: 2n,
+      killmail_id: KILLMAIL_ID,
+      item_type_id: GUN,
+      flag: 27,
+      singleton: 0,
+      quantity_destroyed: 2,
+      quantity_dropped: 0,
+    },
+  ];
+  const contentsCtx = () =>
+    ctx({
+      items: { load: vi.fn(async () => rows) },
+      victim: {
+        load: vi.fn(async () => ({
+          killmail_id: KILLMAIL_ID,
+          ship_type_id: RIFTER,
+        })),
+      },
+      type: { load: vi.fn(async () => ({ group_id: 55 })) },
+    });
+
+  it('items returns top-level rows with contents', async () => {
+    const items = await call(
+      killmailFields.items,
+      { id: KILLMAIL_ID },
+      contentsCtx(),
+    );
+
+    expect(items.map((i: any) => i.item_type_id)).toEqual([GUN, CONTAINER]);
+    expect(
+      await call(killmailItemFields.contents, items[1], contentsCtx()),
+    ).toEqual([expect.objectContaining({ id: 3n, item_type_id: GUN })]);
+  });
+
+  it('values include contents', async () => {
+    // Hull 500,000 + gun 20,000 + two guns in the container (the container
+    // itself has no price here).
+    expect(
+      await call(
+        killmailFields.totalValue,
+        { id: KILLMAIL_ID, totalValue: null },
+        contentsCtx(),
+      ),
+    ).toBe(500_000 + 20_000 + 2 * 20_000);
+  });
+
+  it('a content is never a top-level module’s charge', async () => {
+    // A hangar ship's ammo (group 83) in flag 27, like the victim's gun.
+    const AMMO = 222;
+    const withAmmo = [rows[0], { ...rows[2], item_type_id: AMMO }];
+    const c = ctx({
+      items: { load: vi.fn(async () => withAmmo) },
+      type: {
+        load: vi.fn(async (id: number) => ({
+          group_id: id === AMMO ? 83 : 55,
+        })),
+      },
+    });
+    expect(await call(killmailItemFields.charge, rows[0], c)).toBeNull();
+  });
+});
