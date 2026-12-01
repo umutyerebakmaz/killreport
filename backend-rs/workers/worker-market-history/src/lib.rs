@@ -10,8 +10,13 @@ use reqwest::StatusCode;
 use runner::{Context, Outcome, Processed, Totals, Worker};
 use sqlx::PgPool;
 
-/// EVE Ref publishes a day's file a little after it ends. A 404 for a day
-/// this recent means "not yet"; for an older day, "never".
+/// EVE Ref publishes a day's file a little after it ends and keeps rewriting
+/// it while the day's history comes in: on 2026-12-01 the file for the day
+/// before held 970 Jita rows, a finished day about 10,500. A day this recent
+/// is not downloaded at all, whatever the server would answer, because a
+/// partial file would store NULL for every type it does not list yet and
+/// `market_history_needs` would never name that day again. Past the delay a
+/// 404 means the file will never exist.
 const PUBLISH_DELAY_DAYS: u64 = 3;
 
 pub struct MarketHistoryWorker {
@@ -28,17 +33,18 @@ pub enum Loaded {
     /// The file was read: `priced` types got their Jita average, `empty`
     /// got NULL because the file had no Jita row for them.
     Written { priced: u64, empty: u64 },
-    /// A 404 within the publish delay: nothing written, a later scan asks
-    /// again.
+    /// A day within the publish delay: not downloaded, nothing written, a
+    /// later scan asks again.
     NotYetPublished,
-    /// A 404 for an older day: the file will never exist, so every needed
-    /// type gets NULL and the day is not asked for again.
+    /// A 404 for a day past the delay: the file will never exist, so every
+    /// needed type gets NULL and the day is not asked for again.
     Missing { empty: u64 },
 }
 
 /// Writes `market_history` for every type `market_history_needs(day)` names:
 /// its Jita average from the day's EVE Ref file, or NULL. Nothing needed
-/// means nothing downloaded. A status other than 200 and 404 is an error.
+/// means nothing downloaded, and so does a day within the publish delay. A
+/// status other than 200 and 404 is an error.
 pub async fn load_day(
     pool: &PgPool,
     http: &reqwest::Client,
@@ -57,17 +63,18 @@ pub async fn load_day(
         });
     }
 
+    let recent = today
+        .checked_sub_days(Days::new(PUBLISH_DELAY_DAYS))
+        .is_none_or(|limit| day >= limit);
+    if recent {
+        return Ok(Loaded::NotYetPublished);
+    }
+
     let url = format!("{}{}", base_url.trim_end_matches('/'), everef::path(day));
     let response = http.get(&url).send().await?;
     match response.status() {
         StatusCode::OK => {}
         StatusCode::NOT_FOUND => {
-            let recent = today
-                .checked_sub_days(Days::new(PUBLISH_DELAY_DAYS))
-                .is_none_or(|limit| day >= limit);
-            if recent {
-                return Ok(Loaded::NotYetPublished);
-            }
             let empty = write(pool, day, &types, &vec![None; types.len()]).await?;
             return Ok(Loaded::Missing { empty });
         }

@@ -194,14 +194,16 @@ async fn ignores_types_nobody_needs(pool: PgPool) {
     migrations = false,
     fixtures("killmails", "victims", "killmail_items", "market_history")
 )]
-async fn recent_404_writes_nothing(pool: PgPool) {
+async fn recent_day_is_not_downloaded(pool: PgPool) {
+    // A recent file can be a partial one: a 200 within the delay must not
+    // turn into NULL rows for the types it does not list yet.
     let day = days_ago(2);
     kill_on(&pool, day).await;
     let server = MockServer::start().await;
     Mock::given(method("GET"))
         .and(path(everef::path(day)))
-        .respond_with(ResponseTemplate::new(404))
-        .expect(2)
+        .respond_with(ResponseTemplate::new(200).set_body_bytes(file()))
+        .expect(0)
         .mount(&server)
         .await;
 
@@ -294,14 +296,43 @@ async fn sends_user_agent(pool: PgPool) {
     migrations = false,
     fixtures("killmails", "victims", "killmail_items", "market_history")
 )]
-async fn boundary_404_three_days_ago_is_not_yet_published(pool: PgPool) {
+async fn boundary_three_days_ago_is_not_yet_published(pool: PgPool) {
     let day = days_ago(3);
     kill_on(&pool, day).await;
     let server = MockServer::start().await;
-    serve(&server, day, ResponseTemplate::new(404)).await;
+    Mock::given(method("GET"))
+        .and(path(everef::path(day)))
+        .respond_with(ResponseTemplate::new(200).set_body_bytes(file()))
+        .expect(0)
+        .mount(&server)
+        .await;
 
     assert_eq!(load(&pool, &server, day).await, Loaded::NotYetPublished);
     assert!(rows(&pool).await.is_empty());
+}
+
+#[sqlx::test(
+    migrations = false,
+    fixtures("killmails", "victims", "killmail_items", "market_history")
+)]
+async fn boundary_four_days_ago_is_downloaded(pool: PgPool) {
+    let day = days_ago(4);
+    kill_on(&pool, day).await;
+    let server = MockServer::start().await;
+    serve(
+        &server,
+        day,
+        ResponseTemplate::new(200).set_body_bytes(file()),
+    )
+    .await;
+
+    assert_eq!(
+        load(&pool, &server, day).await,
+        Loaded::Written {
+            priced: 1,
+            empty: 1
+        }
+    );
 }
 
 #[sqlx::test(

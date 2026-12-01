@@ -33,6 +33,12 @@ They are called by the Rust `killmail-value` crate, the Node
 killmails need. A NULL `average` means "no Jita row that day". A day whose
 file returns 404 and is older than today - 3 gets NULL rows.
 
+A day newer than that is never downloaded, even when the file exists. EVE
+Ref keeps rewriting the last days' files while their history comes in: on
+2026-12-01 the file for 2026-11-30 held 970 Jita rows, a finished day about
+10,500. Loading it would store NULL for every type not listed yet, and the
+day would never be asked for again.
+
 ## Pieces
 
 | Script                                         | Role                                                                           |
