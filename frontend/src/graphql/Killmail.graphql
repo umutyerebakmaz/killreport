@@ -31,6 +31,7 @@ query Killmail($id: ID!) {
     }
     victim {
       damageTaken
+      shipUnitPrice
       character {
         id
         name
@@ -53,11 +54,6 @@ query Killmail($id: ID!) {
         dogmaAttributes(ids: [422, 1692]) {
           attribute_id
           value
-        }
-        jitaPrice {
-          buy
-          sell
-          average
         }
         group {
           name
@@ -109,15 +105,11 @@ query Killmail($id: ID!) {
           module {
             flag
             singleton
+            unitPrice
             itemType {
               id
               name
               volume
-              jitaPrice {
-                buy
-                sell
-                average
-              }
               group {
                 name
               }
@@ -126,15 +118,11 @@ query Killmail($id: ID!) {
             quantityDestroyed
             charge {
               singleton
+              unitPrice
               itemType {
                 id
                 name
                 volume
-                jitaPrice {
-                  buy
-                  sell
-                  average
-                }
                 group {
                   name
                   category {
@@ -155,15 +143,11 @@ query Killmail($id: ID!) {
           module {
             flag
             singleton
+            unitPrice
             itemType {
               id
               name
               volume
-              jitaPrice {
-                buy
-                sell
-                average
-              }
               group {
                 name
               }
@@ -172,15 +156,11 @@ query Killmail($id: ID!) {
             quantityDestroyed
             charge {
               singleton
+              unitPrice
               itemType {
                 id
                 name
                 volume
-                jitaPrice {
-                  buy
-                  sell
-                  average
-                }
                 group {
                   name
                 }
@@ -198,15 +178,11 @@ query Killmail($id: ID!) {
           module {
             flag
             singleton
+            unitPrice
             itemType {
               id
               name
               volume
-              jitaPrice {
-                buy
-                sell
-                average
-              }
               group {
                 name
               }
@@ -215,15 +191,11 @@ query Killmail($id: ID!) {
             quantityDestroyed
             charge {
               singleton
+              unitPrice
               itemType {
                 id
                 name
                 volume
-                jitaPrice {
-                  buy
-                  sell
-                  average
-                }
                 group {
                   name
                 }
@@ -241,15 +213,11 @@ query Killmail($id: ID!) {
           module {
             flag
             singleton
+            unitPrice
             itemType {
               id
               name
               volume
-              jitaPrice {
-                buy
-                sell
-                average
-              }
               group {
                 name
                 category {
@@ -269,15 +237,11 @@ query Killmail($id: ID!) {
           module {
             flag
             singleton
+            unitPrice
             itemType {
               id
               name
               volume
-              jitaPrice {
-                buy
-                sell
-                average
-              }
               group {
                 name
                 category {
@@ -297,15 +261,11 @@ query Killmail($id: ID!) {
           module {
             flag
             singleton
+            unitPrice
             itemType {
               id
               name
               volume
-              jitaPrice {
-                buy
-                sell
-                average
-              }
               group {
                 name
                 category {
@@ -324,15 +284,11 @@ query Killmail($id: ID!) {
           slotIndex
           module {
             singleton
+            unitPrice
             itemType {
               id
               name
               volume
-              jitaPrice {
-                buy
-                sell
-                average
-              }
               group {
                 name
                 category {
@@ -348,15 +304,11 @@ query Killmail($id: ID!) {
       cargo {
         flag
         singleton
+        unitPrice
         itemType {
           id
           name
           volume
-          jitaPrice {
-            buy
-            sell
-            average
-          }
           group {
             name
             category {
@@ -370,15 +322,11 @@ query Killmail($id: ID!) {
       droneBay {
         flag
         singleton
+        unitPrice
         itemType {
           id
           name
           volume
-          jitaPrice {
-            buy
-            sell
-            average
-          }
           group {
             name
             category {
@@ -392,15 +340,11 @@ query Killmail($id: ID!) {
       fleetHangar {
         flag
         singleton
+        unitPrice
         itemType {
           id
           name
           volume
-          jitaPrice {
-            buy
-            sell
-            average
-          }
           group {
             name
             category {
@@ -414,15 +358,11 @@ query Killmail($id: ID!) {
       infrastructureHangar {
         flag
         singleton
+        unitPrice
         itemType {
           id
           name
           volume
-          jitaPrice {
-            buy
-            sell
-            average
-          }
           group {
             name
             category {
@@ -436,15 +376,11 @@ query Killmail($id: ID!) {
       fuelBay {
         flag
         singleton
+        unitPrice
         itemType {
           id
           name
           volume
-          jitaPrice {
-            buy
-            sell
-            average
-          }
           group {
             name
             category {
@@ -458,15 +394,11 @@ query Killmail($id: ID!) {
       oreHold {
         flag
         singleton
+        unitPrice
         itemType {
           id
           name
           volume
-          jitaPrice {
-            buy
-            sell
-            average
-          }
           group {
             name
             category {
@@ -480,15 +412,11 @@ query Killmail($id: ID!) {
       gasHold {
         flag
         singleton
+        unitPrice
         itemType {
           id
           name
           volume
-          jitaPrice {
-            buy
-            sell
-            average
-          }
           group {
             name
             category {
@@ -502,15 +430,11 @@ query Killmail($id: ID!) {
       mineralHold {
         flag
         singleton
+        unitPrice
         itemType {
           id
           name
           volume
-          jitaPrice {
-            buy
-            sell
-            average
-          }
           group {
             name
             category {
@@ -524,15 +448,11 @@ query Killmail($id: ID!) {
       salvageHold {
         flag
         singleton
+        unitPrice
         itemType {
           id
           name
           volume
-          jitaPrice {
-            buy
-            sell
-            average
-          }
           group {
             name
             category {
@@ -546,15 +466,11 @@ query Killmail($id: ID!) {
       planetaryCommoditiesHold {
         flag
         singleton
+        unitPrice
         itemType {
           id
           name
           volume
-          jitaPrice {
-            buy
-            sell
-            average
-          }
           group {
             name
             category {
@@ -568,15 +484,11 @@ query Killmail($id: ID!) {
       iceHold {
         flag
         singleton
+        unitPrice
         itemType {
           id
           name
           volume
-          jitaPrice {
-            buy
-            sell
-            average
-          }
           group {
             name
             category {
@@ -590,15 +502,11 @@ query Killmail($id: ID!) {
       infrastructureHold {
         flag
         singleton
+        unitPrice
         itemType {
           id
           name
           volume
-          jitaPrice {
-            buy
-            sell
-            average
-          }
           group {
             name
             category {
@@ -612,15 +520,11 @@ query Killmail($id: ID!) {
       fighterBay {
         flag
         singleton
+        unitPrice
         itemType {
           id
           name
           volume
-          jitaPrice {
-            buy
-            sell
-            average
-          }
           group {
             name
             category {
@@ -634,15 +538,11 @@ query Killmail($id: ID!) {
       structureFuel {
         flag
         singleton
+        unitPrice
         itemType {
           id
           name
           volume
-          jitaPrice {
-            buy
-            sell
-            average
-          }
           group {
             name
             category {
@@ -656,15 +556,11 @@ query Killmail($id: ID!) {
       coreRoom {
         flag
         singleton
+        unitPrice
         itemType {
           id
           name
           volume
-          jitaPrice {
-            buy
-            sell
-            average
-          }
           group {
             name
             category {

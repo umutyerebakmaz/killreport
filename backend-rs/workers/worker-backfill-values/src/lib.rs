@@ -16,7 +16,9 @@ pub struct BackfillWorker {
 pub enum Backfilled {
     NoKillmail,
     NoVictim,
-    /// No market data at all: the row keeps whatever value it had.
+    /// No market data at all, not settled: the row keeps whatever value it
+    /// had, and a later run tries again. A settled zero is final and is
+    /// [`Backfilled::Saved`] like any other result.
     Zero,
     Saved(Values),
 }
@@ -36,8 +38,8 @@ impl Worker for BackfillWorker {
             Backfilled::Saved(v) => (
                 Outcome::Updated,
                 format!(
-                    " KM {id}: total={:.2}, destroyed={:.2}, dropped={:.2}",
-                    v.total, v.destroyed, v.dropped
+                    " KM {id}: total={:.2}, destroyed={:.2}, dropped={:.2}, settled={}",
+                    v.total, v.destroyed, v.dropped, v.settled
                 ),
             ),
         };
@@ -45,8 +47,9 @@ impl Worker for BackfillWorker {
     }
 }
 
-/// Recalculate one killmail's value and save it to `killmails` and its
-/// denormalized copy in `killmail_filters`, in one transaction. `now` is
+/// Recalculate one killmail's value at its kill-date prices and save it,
+/// with `values_settled`, to `killmails` and its denormalized copy in
+/// `killmail_filters`, in one transaction. `now` is
 /// `updated_at`, bound from the application in UTC: Prisma's `@updatedAt`
 /// is not written by raw SQL, and the database's own clock would be the
 /// session's local time.
@@ -55,8 +58,10 @@ pub async fn backfill(
     killmail_id: i32,
     now: NaiveDateTime,
 ) -> anyhow::Result<Backfilled> {
-    let found: Option<(Option<i32>,)> = sqlx::query_as(
-        "SELECT v.ship_type_id
+    // `killmail_time` is a UTC `timestamp without time zone`; its date is
+    // the kill day, independent of the session's time zone.
+    let found: Option<(NaiveDateTime, Option<i32>)> = sqlx::query_as(
+        "SELECT k.killmail_time, v.ship_type_id
          FROM killmails k
          LEFT JOIN victims v ON v.killmail_id = k.killmail_id
          WHERE k.killmail_id = $1",
@@ -64,10 +69,10 @@ pub async fn backfill(
     .bind(killmail_id)
     .fetch_optional(pool)
     .await?;
-    let ship_type_id = match found {
+    let (kill_date, ship_type_id) = match found {
         None => return Ok(Backfilled::NoKillmail),
-        Some((None,)) => return Ok(Backfilled::NoVictim),
-        Some((Some(ship_type_id),)) => ship_type_id,
+        Some((_, None)) => return Ok(Backfilled::NoVictim),
+        Some((killmail_time, Some(ship_type_id))) => (killmail_time.date(), ship_type_id),
     };
 
     // In `id` order, so the sum adds the items in a fixed order.
@@ -97,23 +102,28 @@ pub async fn backfill(
         .collect();
     type_ids.sort_unstable();
     type_ids.dedup();
-    let types = type_info(pool, &type_ids).await?;
+    let types = type_info(pool, &type_ids, kill_date).await?;
 
     let values = compute(ship_type_id, &items, &types);
-    if values.is_zero() {
+    // An unsettled zero means no market data yet: keep the row and let a
+    // later run try again. A settled zero is final and is saved below like
+    // any other result, so the stored total matches the page's lines.
+    if values.is_zero() && !values.settled {
         return Ok(Backfilled::Zero);
     }
 
     let mut tx = pool.begin().await?;
     let updated = sqlx::query(
         "UPDATE killmails
-         SET total_value = $2, destroyed_value = $3, dropped_value = $4, updated_at = $5
+         SET total_value = $2, destroyed_value = $3, dropped_value = $4,
+             values_settled = $5, updated_at = $6
          WHERE killmail_id = $1",
     )
     .bind(killmail_id)
     .bind(values.total)
     .bind(values.destroyed)
     .bind(values.dropped)
+    .bind(values.settled)
     .bind(now)
     .execute(&mut *tx)
     .await?

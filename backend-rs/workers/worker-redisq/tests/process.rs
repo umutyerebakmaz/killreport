@@ -64,6 +64,7 @@ macro_rules! killmail_test {
                 "item_groups",
                 "categories",
                 "market_prices",
+                "market_history",
                 "characters",
                 "corporations",
                 "alliances",
@@ -71,6 +72,7 @@ macro_rules! killmail_test {
             )
         )]
         async fn $name(pool: PgPool) {
+            load_kill_date_prices(&pool).await;
             ($body)(pool).await
         }
     };

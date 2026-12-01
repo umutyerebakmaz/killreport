@@ -11,9 +11,10 @@ const RIFTER: i32 = 587;
 const AMMO: i32 = 178;
 const BLUEPRINT: i32 = 999;
 
-fn info(sell: f64, group_id: i32, is_blueprint: bool) -> TypeInfo {
+fn info(price: f64, group_id: i32, is_blueprint: bool) -> TypeInfo {
     TypeInfo {
-        sell,
+        price,
+        settled: true,
         group_id: Some(group_id),
         is_blueprint,
     }
@@ -38,11 +39,13 @@ fn item(type_id: i32, destroyed: Option<i32>, dropped: Option<i32>, singleton: i
     }
 }
 
+/// Values of a killmail whose every type is in [`types`], all settled.
 fn values(total: f64, destroyed: f64, dropped: f64) -> Values {
     Values {
         total,
         destroyed,
         dropped,
+        settled: true,
     }
 }
 
@@ -67,25 +70,54 @@ fn destroyed_and_dropped() {
 }
 
 #[test]
-fn capsule_by_group() {
-    assert_eq!(compute(CAPSULE, &[], &types()), values(10.0, 10.0, 0.0));
+fn capsule_hull_is_ten_thousand() {
+    assert_eq!(
+        compute(CAPSULE, &[], &types()),
+        values(10_000.0, 10_000.0, 0.0)
+    );
     // Group 29, not type 670: the Genolution pod is a capsule too, whatever
     // its market price.
-    assert_eq!(compute(GENOLUTION, &[], &types()), values(10.0, 10.0, 0.0));
+    assert_eq!(
+        compute(GENOLUTION, &[], &types()),
+        values(10_000.0, 10_000.0, 0.0)
+    );
 }
 
 #[test]
 fn bpc_and_bpo() {
     let copy = compute(CAPSULE, &[item(BLUEPRINT, Some(1), None, 2)], &types());
-    assert_eq!(copy, values(10.01, 10.01, 0.0));
+    assert_eq!(copy, values(10_000.01, 10_000.01, 0.0));
     let original = compute(CAPSULE, &[item(BLUEPRINT, Some(1), None, 1)], &types());
-    assert_eq!(original, values(1_000_010.0, 1_000_010.0, 0.0));
+    assert_eq!(original, values(1_010_000.0, 1_010_000.0, 0.0));
+}
+
+#[test]
+fn settled_only_when_every_type_is_settled() {
+    let items = [item(AMMO, Some(1), None, 0)];
+    assert!(compute(RIFTER, &items, &types()).settled);
+
+    let mut map = types();
+    map.get_mut(&AMMO).unwrap().settled = false;
+    let result = compute(RIFTER, &items, &map);
+    assert!(!result.settled);
+    assert_eq!(result.total, 500_010.0);
+
+    let mut map = types();
+    map.get_mut(&RIFTER).unwrap().settled = false;
+    assert!(!compute(RIFTER, &items, &map).settled);
+
+    // A type missing from the map has no price at all, so nothing settled it.
+    assert!(!compute(RIFTER, &[item(2, Some(1), None, 0)], &types()).settled);
+    assert!(!compute(1, &[], &types()).settled);
 }
 
 #[test]
 fn unknown_type_is_zero() {
     let result = compute(1, &[item(2, Some(5), Some(5), 0)], &types());
-    assert_eq!(result, values(0.0, 0.0, 0.0));
+    assert_eq!(
+        (result.total, result.destroyed, result.dropped),
+        (0.0, 0.0, 0.0)
+    );
     assert!(result.is_zero());
     assert!(!compute(RIFTER, &[], &types()).is_zero());
 }

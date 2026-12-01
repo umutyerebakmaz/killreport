@@ -1,0 +1,12 @@
+/// Jita daily average price per type, from EVE Ref market history.
+/// No relation to Type: history is loaded for every type in the file,
+/// including ones the types table does not have yet.
+model MarketHistory {
+  type_id Int
+  date    DateTime @db.Date
+  /// NULL = the type was not in that day's file
+  average Float?
+
+  @@id([type_id, date])
+  @@map("market_history")
+}

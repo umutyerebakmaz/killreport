@@ -365,6 +365,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "fc652a48c352aef3ea3aed32080501cf3ef6ed5da78602a020c991775b0aff04"
 
 [[package]]
+name = "bzip2"
+version = "0.6.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f3a53fac24f34a81bc9954b5d6cfce0c21e18ec6959f44f56e8e90e4bb7c346c"
+dependencies = [
+ "libbz2-rs-sys",
+]
+
+[[package]]
 name = "cc"
 version = "1.11.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1339,6 +1348,7 @@ dependencies = [
 name = "killmail-value"
 version = "0.1.0"
 dependencies = [
+ "chrono",
  "sqlx",
  "tokio",
 ]
@@ -1387,6 +1397,12 @@ checksum = "20870f649af7073d53e38067b2a84312175d56ea15217e1b15bc83506ec50afb"
 dependencies = [
  "spin",
 ]
+
+[[package]]
+name = "libbz2-rs-sys"
+version = "0.2.7"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a5314d1d545fce0307c770d791adf20d997e0b63b64e1ffeed8a920e290eabe4"
 
 [[package]]
 name = "libc"
@@ -1943,6 +1959,20 @@ name = "queue-killmail-types"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "db",
+ "mq",
+ "runner",
+ "sqlx",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "queue-market-history"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "chrono",
  "db",
  "mq",
  "runner",
@@ -3723,6 +3753,23 @@ dependencies = [
  "sqlx",
  "tokio",
  "tracing",
+ "wiremock",
+]
+
+[[package]]
+name = "worker-market-history"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bzip2",
+ "chrono",
+ "futures-util",
+ "mq",
+ "queue-market-history",
+ "reqwest",
+ "runner",
+ "sqlx",
+ "tokio",
  "wiremock",
 ]
 

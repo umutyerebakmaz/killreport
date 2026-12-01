@@ -102,6 +102,17 @@ fn detail_json() -> serde_json::Value {
     })
 }
 
+/// `kill_date_prices`, which the writer prices every type with, loaded from
+/// its migration file.
+async fn load_kill_date_prices(pool: &PgPool) {
+    sqlx::raw_sql(include_str!(
+        "../../../../backend/prisma/migrations/20261130222219_kill_date_prices/migration.sql"
+    ))
+    .execute(pool)
+    .await
+    .unwrap();
+}
+
 async fn killmails(pool: &PgPool) -> i64 {
     sqlx::query_scalar("SELECT count(*) FROM killmails")
         .fetch_one(pool)
@@ -126,10 +137,12 @@ async fn killmails(pool: &PgPool) -> i64 {
         "types",
         "item_groups",
         "categories",
-        "market_prices"
+        "market_prices",
+        "market_history"
     )
 )]
 async fn saves_and_stays_quiet_without_announce(pool: PgPool) {
+    load_kill_date_prices(&pool).await;
     let server = MockServer::start().await;
     mock_detail(
         &server,
@@ -165,10 +178,12 @@ async fn saves_and_stays_quiet_without_announce(pool: PgPool) {
         "types",
         "item_groups",
         "categories",
-        "market_prices"
+        "market_prices",
+        "market_history"
     )
 )]
 async fn announces_to_discord(pool: PgPool) {
+    load_kill_date_prices(&pool).await;
     let server = MockServer::start().await;
     mock_detail(
         &server,
@@ -206,10 +221,12 @@ async fn announces_to_discord(pool: PgPool) {
         "types",
         "item_groups",
         "categories",
-        "market_prices"
+        "market_prices",
+        "market_history"
     )
 )]
 async fn failed_announcement_still_saves(pool: PgPool) {
+    load_kill_date_prices(&pool).await;
     let server = MockServer::start().await;
     mock_detail(
         &server,
@@ -247,10 +264,12 @@ async fn failed_announcement_still_saves(pool: PgPool) {
         "types",
         "item_groups",
         "categories",
-        "market_prices"
+        "market_prices",
+        "market_history"
     )
 )]
 async fn already_stored_is_unchanged(pool: PgPool) {
+    load_kill_date_prices(&pool).await;
     let server = MockServer::start().await;
     mock_detail(
         &server,

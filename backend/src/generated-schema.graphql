@@ -528,6 +528,12 @@ type FittingModule {
   quantityDestroyed: Int
   quantityDropped: Int
   singleton: Int!
+
+  """
+  ISK per unit on the killmail's UTC day (kill_date_prices); a blueprint
+  copy is 0.01, a type with no price 0.
+  """
+  unitPrice: Float!
 }
 
 """
@@ -662,6 +668,12 @@ type KillmailItem {
   quantityDestroyed: Int
   quantityDropped: Int
   singleton: Int!
+
+  """
+  ISK per unit on the killmail's UTC day (kill_date_prices); a blueprint
+  copy is 0.01, a type with no price 0.
+  """
+  unitPrice: Float!
 }
 
 """
@@ -2099,6 +2111,12 @@ type Victim {
   factionId: Int
   position: Position
   shipType: Type!
+
+  """
+  The hull's ISK value on the killmail's UTC day (kill_date_prices); a
+  capsule is a flat 10000.
+  """
+  shipUnitPrice: Float!
 }
 
 type WorkerStatus {

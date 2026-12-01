@@ -54,6 +54,7 @@ export async function saveKillmail(
 
   try {
     const values = await calculateKillmailValues({
+      killmailTime: killmail_time,
       victim: { ship_type_id: victim.ship_type_id },
       items:
         victim.items?.map((item) => ({
@@ -75,6 +76,7 @@ export async function saveKillmail(
             total_value: values.totalValue,
             destroyed_value: values.destroyedValue,
             dropped_value: values.droppedValue,
+            values_settled: values.settled,
             attacker_count: attackers.length,
           },
         ],

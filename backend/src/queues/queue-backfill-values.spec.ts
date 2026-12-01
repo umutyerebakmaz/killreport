@@ -39,11 +39,20 @@ beforeEach(() => {
 });
 
 describe('parseArgs', () => {
-  it('reads the three flags', () => {
-    expect(parseArgs([])).toEqual({ capsulesOnly: false });
+  it('reads the flags', () => {
+    expect(parseArgs(['--unsettled'])).toEqual({
+      capsulesOnly: false,
+      unsettled: true,
+    });
+    expect(parseArgs([])).toEqual({ capsulesOnly: false, unsettled: false });
     expect(
       parseArgs(['--limit=10000', '--capsules-only', '--id=133900250']),
-    ).toEqual({ limit: 10000, id: 133900250, capsulesOnly: true });
+    ).toEqual({
+      limit: 10000,
+      id: 133900250,
+      capsulesOnly: true,
+      unsettled: false,
+    });
   });
 
   it('refuses a bad value or an unknown flag', () => {
@@ -63,7 +72,9 @@ describe('backfillWhere', () => {
   it('picks capsules by group, not by type 670', async () => {
     prisma.type.findMany.mockResolvedValue([{ id: 670 }, { id: 33328 }]);
 
-    expect(await backfillWhere({ capsulesOnly: true })).toEqual({
+    expect(
+      await backfillWhere({ capsulesOnly: true, unsettled: false }),
+    ).toEqual({
       victim: { ship_type_id: { in: [670, 33328] } },
     });
     expect(prisma.type.findMany).toHaveBeenCalledWith({
@@ -73,10 +84,33 @@ describe('backfillWhere', () => {
   });
 
   it('is one killmail with --id, everything without flags', async () => {
-    expect(await backfillWhere({ id: 7, capsulesOnly: false })).toEqual({
+    expect(
+      await backfillWhere({ id: 7, capsulesOnly: false, unsettled: false }),
+    ).toEqual({
       killmail_id: 7,
     });
-    expect(await backfillWhere({ capsulesOnly: false })).toEqual({});
+    expect(
+      await backfillWhere({ capsulesOnly: false, unsettled: false }),
+    ).toEqual({});
+  });
+});
+
+describe('backfillWhere --unsettled', () => {
+  it('keeps only killmails whose values_settled is false', async () => {
+    expect(
+      await backfillWhere({ capsulesOnly: false, unsettled: true }),
+    ).toEqual({ values_settled: false });
+  });
+
+  it('combines with --id and --capsules-only', async () => {
+    prisma.type.findMany.mockResolvedValue([{ id: 670 }]);
+    expect(
+      await backfillWhere({ id: 7, capsulesOnly: true, unsettled: true }),
+    ).toEqual({
+      killmail_id: 7,
+      values_settled: false,
+      victim: { ship_type_id: { in: [670] } },
+    });
   });
 });
 
@@ -91,7 +125,9 @@ describe('queueBackfillValues', () => {
       .mockResolvedValueOnce(ids(500, 301))
       .mockResolvedValueOnce([]);
 
-    expect(await queueBackfillValues({ capsulesOnly: false })).toBe(700);
+    expect(
+      await queueBackfillValues({ capsulesOnly: false, unsettled: false }),
+    ).toBe(700);
 
     const [first, second] = prisma.killmail.findMany.mock.calls.map(
       (c) => c[0],
@@ -128,7 +164,9 @@ describe('queueBackfillValues', () => {
       .mockResolvedValueOnce([{ killmail_id: 1 }])
       .mockResolvedValueOnce([]);
 
-    expect(await queueBackfillValues({ capsulesOnly: false })).toBe(602);
+    expect(
+      await queueBackfillValues({ capsulesOnly: false, unsettled: false }),
+    ).toBe(602);
     expect(prisma.killmail.findMany).toHaveBeenCalledTimes(4);
     expect(prisma.killmail.findMany.mock.calls.map((c) => c[0].take)).toEqual([
       500, 500, 500, 500,
@@ -144,9 +182,13 @@ describe('queueBackfillValues', () => {
       .mockResolvedValueOnce(ids(5000, 4991))
       .mockResolvedValueOnce([]);
 
-    expect(await queueBackfillValues({ limit: 10, capsulesOnly: false })).toBe(
-      10,
-    );
+    expect(
+      await queueBackfillValues({
+        limit: 10,
+        capsulesOnly: false,
+        unsettled: false,
+      }),
+    ).toBe(10);
     expect(prisma.killmail.findMany.mock.calls[0][0].take).toBe(10);
     expect(prisma.killmail.findMany).toHaveBeenCalledTimes(1);
   });
@@ -157,7 +199,9 @@ describe('queueBackfillValues', () => {
       _max: { killmail_id: null },
     });
 
-    expect(await queueBackfillValues({ capsulesOnly: false })).toBe(0);
+    expect(
+      await queueBackfillValues({ capsulesOnly: false, unsettled: false }),
+    ).toBe(0);
     expect(prisma.killmail.findMany).not.toHaveBeenCalled();
     expect(publishEntitiesConfirmed).not.toHaveBeenCalled();
   });

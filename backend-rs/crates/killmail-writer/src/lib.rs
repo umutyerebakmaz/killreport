@@ -76,7 +76,10 @@ pub async fn save(
         .collect();
     type_ids.sort_unstable();
     type_ids.dedup();
-    let types = type_info(pool, &type_ids).await?;
+    // Priced on the killmail's UTC day, taken from the time itself rather
+    // than from the database session's time zone.
+    let kill_date = detail.killmail_time.date_naive();
+    let types = type_info(pool, &type_ids, kill_date).await?;
     let values = compute(detail.victim.ship_type_id, &value_items, &types);
 
     let killmail_time = detail.killmail_time.naive_utc();
@@ -84,8 +87,9 @@ pub async fn save(
 
     let claimed: Option<i32> = sqlx::query_scalar(
         "INSERT INTO killmails (killmail_id, killmail_hash, killmail_time, solar_system_id,
-                                total_value, destroyed_value, dropped_value, attacker_count, updated_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+                                total_value, destroyed_value, dropped_value, values_settled,
+                                attacker_count, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
          ON CONFLICT (killmail_id) DO NOTHING
          RETURNING killmail_id",
     )
@@ -96,6 +100,7 @@ pub async fn save(
     .bind(values.total)
     .bind(values.destroyed)
     .bind(values.dropped)
+    .bind(values.settled)
     .bind(attacker_count(detail)?)
     .bind(now)
     .fetch_optional(&mut *tx)

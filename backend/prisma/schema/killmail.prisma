@@ -10,6 +10,8 @@ model Killmail {
   // Sovereignty war correlation (set by worker-sovereignty-correlate):
   related_campaign_id Int? // campaign_id of the active sov campaign this kill belongs to, if any
   is_war_related      Boolean        @default(false)
+  // Every item valued at a settled kill-date price (kill_date_prices)
+  values_settled      Boolean        @default(false)
   created_at          DateTime       @default(now())
   updated_at          DateTime       @updatedAt
   attackers           Attacker[]
@@ -23,5 +25,6 @@ model Killmail {
   @@index([attacker_count])
   @@index([related_campaign_id])
   @@index([is_war_related])
+  @@index([values_settled])
   @@map("killmails")
 }

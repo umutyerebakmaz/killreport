@@ -9,8 +9,9 @@ const item = {
     id: 3244,
     name: 'Warp Disruptor II',
     volume: 5,
-    jitaPrice: { sell: 21_000_000 },
   },
+  // The kill-date price the server worked out; the item type carries none.
+  unitPrice: 21_000_000,
   singleton: 0,
   quantityDestroyed: 4,
   quantityDropped: 0,

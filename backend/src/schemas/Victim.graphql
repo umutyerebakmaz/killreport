@@ -4,6 +4,11 @@ type Victim {
   alliance: Alliance
   factionId: Int
   shipType: Type!
+  """
+  The hull's ISK value on the killmail's UTC day (kill_date_prices); a
+  capsule is a flat 10000.
+  """
+  shipUnitPrice: Float!
   damageTaken: Int!
   position: Position
 }

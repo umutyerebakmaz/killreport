@@ -158,3 +158,14 @@ pub async fn mount_entities(server: &MockServer) {
         .mount(server)
         .await;
 }
+
+/// `kill_date_prices`, which the writer prices every type with, loaded from
+/// its migration file.
+pub async fn load_kill_date_prices(pool: &PgPool) {
+    sqlx::raw_sql(include_str!(
+        "../../../../../backend/prisma/migrations/20261130222219_kill_date_prices/migration.sql"
+    ))
+    .execute(pool)
+    .await
+    .unwrap();
+}

@@ -15,6 +15,9 @@ const full = (value: number) =>
 interface FittingItemProps {
   item: {
     itemType: any;
+    /** ISK per unit on the kill date, as the server prices it — blueprint
+     *  copies included. */
+    unitPrice: number;
     singleton: number;
     quantityDestroyed: number;
     quantityDropped: number;
@@ -26,17 +29,6 @@ interface FittingItemProps {
    *  are sized per view rather than once. */
   view: FittingView;
 }
-
-const getItemPrice = (itemType: any, singleton: number = 1, jitaPrice: any) => {
-  const blueprint = isBlueprint(itemType);
-  const isCopy = blueprint && singleton === 2;
-
-  if (isCopy) {
-    return 0.01;
-  }
-
-  return jitaPrice?.sell || jitaPrice?.average || 0;
-};
 
 const renderQuantity = (
   destroyed: number,
@@ -84,11 +76,7 @@ export default function FittingItem({
   const priceWidth = view === 'grid' ? 'w-20' : 'w-40';
   const quantityWidth = view === 'grid' ? 'w-10' : 'w-16';
   const itemName = getItemName(item.itemType, item.singleton);
-  const price = getItemPrice(
-    item.itemType,
-    item.singleton,
-    item.itemType.jitaPrice,
-  );
+  const price = item.unitPrice;
 
   if (view === 'grid') {
     /*
@@ -188,13 +176,7 @@ export default function FittingItem({
           quantityWidth,
         )}
         <div className={`${priceWidth} pr-2 tabular-nums`}>
-          {formatISK(
-            getItemPrice(
-              item.itemType,
-              item.singleton,
-              item.itemType.jitaPrice,
-            ) * totalQty,
-          )}
+          {formatISK(price * totalQty)}
         </div>
       </div>
     </div>

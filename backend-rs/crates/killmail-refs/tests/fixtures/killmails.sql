@@ -21,7 +21,8 @@ CREATE TABLE public.killmails (
     dropped_value double precision,
     attacker_count integer,
     is_war_related boolean DEFAULT false NOT NULL,
-    related_campaign_id integer
+    related_campaign_id integer,
+    values_settled boolean DEFAULT false NOT NULL
 );
 ALTER TABLE ONLY public.killmails
     ADD CONSTRAINT killmails_pkey PRIMARY KEY (killmail_id);
@@ -32,3 +33,4 @@ CREATE INDEX killmails_related_campaign_id_idx ON public.killmails USING btree (
 CREATE INDEX killmails_solar_system_id_idx ON public.killmails USING btree (solar_system_id);
 CREATE INDEX killmails_solar_system_id_killmail_time_idx ON public.killmails USING btree (solar_system_id, killmail_time);
 CREATE INDEX killmails_total_value_idx ON public.killmails USING btree (total_value DESC NULLS LAST);
+CREATE INDEX killmails_values_settled_idx ON public.killmails USING btree (values_settled);

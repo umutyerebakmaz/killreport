@@ -1,4 +1,4 @@
-//! The three flags of `queue:backfill-values`, and what is refused.
+//! The four flags of `queue:backfill-values`, and what is refused.
 
 use queue_backfill_values::{parse_args, Args};
 
@@ -24,8 +24,22 @@ fn all_three_flags() {
             limit: Some(10000),
             id: Some(133900250),
             capsules_only: true,
+            unsettled: false,
         }
     );
+}
+
+#[test]
+fn parse_args_accepts_unsettled() {
+    assert_eq!(
+        parse_args(&args(&["--unsettled", "--limit=5"])).unwrap(),
+        Args {
+            limit: Some(5),
+            unsettled: true,
+            ..Args::default()
+        }
+    );
+    assert!(parse_args(&args(&["--unsettled=yes"])).is_err());
 }
 
 #[test]

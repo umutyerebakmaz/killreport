@@ -1,0 +1,25 @@
+[package]
+name = "worker-market-history"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+# Default features are pure Rust (libbz2-rs-sys): no C bzip2, so the static
+# musl build keeps working.
+bzip2.workspace = true
+chrono.workspace = true
+queue-market-history = { path = "../../queues/queue-market-history" }
+reqwest.workspace = true
+runner.workspace = true
+sqlx.workspace = true
+tokio.workspace = true
+
+[dev-dependencies]
+futures-util.workspace = true
+mq.workspace = true
+# `#[sqlx::test]` needs the feature even with `migrations = false`; it
+# creates the throwaway databases, it runs no migration.
+sqlx = { workspace = true, features = ["migrate"] }
+wiremock.workspace = true

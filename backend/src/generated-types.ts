@@ -606,6 +606,11 @@ export type FittingModule = {
   quantityDestroyed?: Maybe<Scalars['Int']['output']>;
   quantityDropped?: Maybe<Scalars['Int']['output']>;
   singleton: Scalars['Int']['output'];
+  /**
+   * ISK per unit on the killmail's UTC day (kill_date_prices); a blueprint
+   * copy is 0.01, a type with no price 0.
+   */
+  unitPrice: Scalars['Float']['output'];
 };
 
 /**
@@ -736,6 +741,11 @@ export type KillmailItem = {
   quantityDestroyed?: Maybe<Scalars['Int']['output']>;
   quantityDropped?: Maybe<Scalars['Int']['output']>;
   singleton: Scalars['Int']['output'];
+  /**
+   * ISK per unit on the killmail's UTC day (kill_date_prices); a blueprint
+   * copy is 0.01, a type with no price 0.
+   */
+  unitPrice: Scalars['Float']['output'];
 };
 
 /**
@@ -2626,6 +2636,11 @@ export type Victim = {
   factionId?: Maybe<Scalars['Int']['output']>;
   position?: Maybe<Position>;
   shipType: Type;
+  /**
+   * The hull's ISK value on the killmail's UTC day (kill_date_prices); a
+   * capsule is a flat 10000.
+   */
+  shipUnitPrice: Scalars['Float']['output'];
 };
 
 export type WorkerStatus = {
@@ -3439,6 +3454,7 @@ export type FittingModuleResolvers<ContextType = any, ParentType extends Resolve
   quantityDestroyed?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   quantityDropped?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   singleton?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  unitPrice?: Resolver<ResolversTypes['Float'], ParentType, ContextType>;
 };
 
 export type FittingSlotResolvers<ContextType = any, ParentType extends ResolversParentTypes['FittingSlot'] = ResolversParentTypes['FittingSlot']> = {
@@ -3507,6 +3523,7 @@ export type KillmailItemResolvers<ContextType = any, ParentType extends Resolver
   quantityDestroyed?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   quantityDropped?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   singleton?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  unitPrice?: Resolver<ResolversTypes['Float'], ParentType, ContextType>;
 };
 
 export type KillmailLocationResolvers<ContextType = any, ParentType extends ResolversParentTypes['KillmailLocation'] = ResolversParentTypes['KillmailLocation']> = {
@@ -4267,6 +4284,7 @@ export type VictimResolvers<ContextType = any, ParentType extends ResolversParen
   factionId?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   position?: Resolver<Maybe<ResolversTypes['Position']>, ParentType, ContextType>;
   shipType?: Resolver<ResolversTypes['Type'], ParentType, ContextType>;
+  shipUnitPrice?: Resolver<ResolversTypes['Float'], ParentType, ContextType>;
 };
 
 export type WorkerStatusResolvers<ContextType = any, ParentType extends ResolversParentTypes['WorkerStatus'] = ResolversParentTypes['WorkerStatus']> = {

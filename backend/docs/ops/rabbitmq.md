@@ -75,7 +75,7 @@ Primary form, on a box with `rabbitmqctl` (the production droplet):
 
 ```bash
 sudo rabbitmqctl set_policy killreport-dlx \
-  "^(esi_|zkillboard_|backfill_|alliance_|discord_)" \
+  "^(esi_|zkillboard_|backfill_|alliance_|discord_|everef_)" \
   '{"dead-letter-exchange":"killreport.dlx"}' \
   --apply-to queues
 sudo rabbitmqctl list_policies
@@ -89,7 +89,7 @@ curl -u guest:guest -X PUT \
   http://localhost:15672/api/policies/%2F/killreport-dlx \
   -H 'content-type: application/json' \
   -d '{
-    "pattern": "^(esi_|zkillboard_|backfill_|alliance_|discord_)",
+    "pattern": "^(esi_|zkillboard_|backfill_|alliance_|discord_|everef_)",
     "definition": { "dead-letter-exchange": "killreport.dlx" },
     "apply-to": "queues"
   }'
@@ -130,10 +130,11 @@ console.log(ALL_QUEUES.join('\n'));
 "
 ```
 
-That prints 27 names today (25 before Task 11 retired `esi_topology_dlq` — see
-"Retired: `esi_topology_dlq`" below), and every one of them begins with
-`esi_`, `zkillboard_`, `backfill_`, or `discord_` — so
-`^(esi_|zkillboard_|backfill_|alliance_|discord_)` matches all 27. A new
+That prints 28 names today (25 before Task 11 retired `esi_topology_dlq` — see
+"Retired: `esi_topology_dlq`" below — and 27 before the kill-date prices work
+added `everef_market_history_queue`), and every one of them begins with
+`esi_`, `zkillboard_`, `backfill_`, `discord_` or `everef_` — so
+`^(esi_|zkillboard_|backfill_|alliance_|discord_|everef_)` matches all 28. A new
 notification queue with a prefix outside that list is the failure to watch
 for: without a DLX, `handleWorkerError`'s `nack(false, false)` deletes the
 message. `src/services/queue-names.spec.ts` reads the pattern from the

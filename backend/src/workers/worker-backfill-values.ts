@@ -36,6 +36,7 @@ interface KillmailValues {
   totalValue: number;
   destroyedValue: number;
   droppedValue: number;
+  settled: boolean;
 }
 
 /**
@@ -54,6 +55,7 @@ export async function saveValues(
         total_value: values.totalValue,
         destroyed_value: values.destroyedValue,
         dropped_value: values.droppedValue,
+        values_settled: values.settled,
       },
     });
     await tx.$executeRaw`
@@ -62,6 +64,60 @@ export async function saveValues(
       WHERE killmail_id = ${killmailId}
     `;
   });
+}
+
+/** What {@link backfill} did with one killmail, as the Rust worker's `Backfilled`. */
+export type Backfilled =
+  | { kind: 'no-killmail' }
+  | { kind: 'no-victim' }
+  /** No market data, not settled: the row keeps its value, a later run tries again. */
+  | { kind: 'zero' }
+  | { kind: 'saved'; values: KillmailValues };
+
+/**
+ * Recalculate one killmail's value at its kill-date prices and save it.
+ * An unsettled zero leaves the row alone; a settled zero is final and is
+ * saved like any other result, so the stored total matches the page's lines.
+ */
+export async function backfill(killmailId: number): Promise<Backfilled> {
+  const killmail = await prismaWorker.killmail.findUnique({
+    where: { killmail_id: killmailId },
+    select: {
+      killmail_time: true,
+      victim: { select: { ship_type_id: true } },
+      items: {
+        select: {
+          item_type_id: true,
+          quantity_destroyed: true,
+          quantity_dropped: true,
+          singleton: true,
+        },
+      },
+    },
+  });
+  if (!killmail) return { kind: 'no-killmail' };
+  if (!killmail.victim) return { kind: 'no-victim' };
+
+  // Shared helper (includes BPO/BPC handling).
+  const values = await calculateKillmailValues({
+    killmailTime: killmail.killmail_time,
+    victim: killmail.victim,
+    items: killmail.items.map((item) => ({
+      item_type_id: item.item_type_id,
+      quantity_destroyed: item.quantity_destroyed ?? undefined,
+      quantity_dropped: item.quantity_dropped ?? undefined,
+      singleton: item.singleton,
+    })),
+  });
+
+  const zero =
+    values.totalValue === 0 &&
+    values.destroyedValue === 0 &&
+    values.droppedValue === 0;
+  if (zero && !values.settled) return { kind: 'zero' };
+
+  await saveValues(killmailId, values);
+  return { kind: 'saved', values };
 }
 
 async function backfillValuesWorker() {
@@ -127,77 +183,34 @@ async function backfillValuesWorker() {
       }
 
       try {
-        // Fetch killmail with items
-        const killmail = await prismaWorker.killmail.findUnique({
-          where: { killmail_id: killmailId },
-          include: {
-            victim: { select: { ship_type_id: true } },
-            items: {
-              select: {
-                item_type_id: true,
-                quantity_destroyed: true,
-                quantity_dropped: true,
-                singleton: true,
-              },
-            },
-          },
-        });
-
-        if (!killmail) {
-          logger.warn(
-            `⚠️  [${totalProcessed + 1}] killmail ${killmailId} not found`,
-          );
-          totalSkipped++;
-          totalProcessed++;
-          channel.ack(msg);
-          return;
+        const result = await backfill(killmailId);
+        const n = totalProcessed + 1;
+        switch (result.kind) {
+          case 'no-killmail':
+            logger.warn(`⚠️  [${n}] killmail ${killmailId} not found`);
+            totalSkipped++;
+            break;
+          case 'no-victim':
+            logger.warn(`⚠️  [${n}] killmail ${killmailId} has no victim`);
+            totalSkipped++;
+            break;
+          case 'zero':
+            logger.warn(
+              `⚠️  [${n}] killmail ${killmailId} has zero values - skipping update`,
+            );
+            totalSkipped++;
+            break;
+          case 'saved': {
+            const v = result.values;
+            if (totalProcessed % 10 === 0) {
+              logger.info(
+                `💰 [${n}] KM ${killmailId}: total=${v.totalValue.toFixed(2)}, destroyed=${v.destroyedValue.toFixed(2)}, dropped=${v.droppedValue.toFixed(2)}, settled=${v.settled}`,
+              );
+            }
+            totalUpdated++;
+            break;
+          }
         }
-
-        if (!killmail.victim) {
-          logger.warn(
-            `⚠️  [${totalProcessed + 1}] killmail ${killmailId} has no victim`,
-          );
-          totalSkipped++;
-          totalProcessed++;
-          channel.ack(msg);
-          return;
-        }
-
-        // Calculate values using the shared helper function (includes BPO/BPC handling)
-        const values = await calculateKillmailValues({
-          victim: killmail.victim,
-          items: killmail.items.map((item) => ({
-            item_type_id: item.item_type_id,
-            quantity_destroyed: item.quantity_destroyed ?? undefined,
-            quantity_dropped: item.quantity_dropped ?? undefined,
-            singleton: item.singleton,
-          })),
-        });
-
-        // Log calculated values for debugging
-        if (totalProcessed % 10 === 0) {
-          logger.info(
-            `💰 [${totalProcessed + 1}] KM ${killmailId}: total=${values.totalValue.toFixed(2)}, destroyed=${values.destroyedValue.toFixed(2)}, dropped=${values.droppedValue.toFixed(2)}`,
-          );
-        }
-
-        // Skip update if all values are zero (no market data)
-        if (
-          values.totalValue === 0 &&
-          values.destroyedValue === 0 &&
-          values.droppedValue === 0
-        ) {
-          logger.warn(
-            `⚠️  [${totalProcessed + 1}] killmail ${killmailId} has zero values - skipping update`,
-          );
-          totalSkipped++;
-          totalProcessed++;
-          channel.ack(msg);
-          return;
-        }
-
-        await saveValues(killmailId, values);
-        totalUpdated++;
 
         totalProcessed++;
         channel.ack(msg);

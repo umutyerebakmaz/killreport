@@ -89,6 +89,17 @@ async fn count(pool: &PgPool, table: &str) -> i64 {
         .unwrap()
 }
 
+/// `kill_date_prices`, which the writer prices every type with, loaded from
+/// its migration file.
+async fn load_kill_date_prices(pool: &PgPool) {
+    sqlx::raw_sql(include_str!(
+        "../../../../backend/prisma/migrations/20261130222219_kill_date_prices/migration.sql"
+    ))
+    .execute(pool)
+    .await
+    .unwrap();
+}
+
 macro_rules! page_test {
     ($name:ident, |$p:ident| $body:block) => {
         #[sqlx::test(
@@ -109,13 +120,17 @@ macro_rules! page_test {
                 "item_groups",
                 "categories",
                 "market_prices",
+                "market_history",
                 "characters",
                 "corporations",
                 "alliances",
                 "killmail_refs"
             )
         )]
-        async fn $name($p: PgPool) $body
+        async fn $name($p: PgPool) {
+            load_kill_date_prices(&$p).await;
+            $body
+        }
     };
 }
 

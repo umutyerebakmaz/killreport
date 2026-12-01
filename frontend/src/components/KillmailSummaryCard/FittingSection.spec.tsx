@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest';
 import FittingSection from './FittingSection';
 
 const item = (id: number, name: string) => ({
-  itemType: { id, name, jitaPrice: { sell: 1_000_000 } },
+  itemType: { id, name },
+  unitPrice: 1_000_000,
   singleton: 0,
   quantityDestroyed: 1,
   quantityDropped: 0,

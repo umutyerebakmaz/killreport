@@ -3,7 +3,6 @@
 import type { KillmailQuery } from '@/generated/graphql';
 import { useTabList } from '@/hooks/useTabList';
 import { formatISK } from '@/utils/formatISK';
-import { isBlueprint } from '@/utils/itemType';
 import { getShipTier } from '@/utils/shipTier';
 import { useState, useSyncExternalStore } from 'react';
 import RadioGroup from '../RadioGroup/RadioGroup';
@@ -73,35 +72,6 @@ const writeStoredView = (next: FittingView) => {
 };
 
 type Killmail = NonNullable<KillmailQuery['killmail']>;
-
-/**
- * The victim's hull as this document selects it, not the schema's `Type`.
- * The query asks for `id`, `jitaPrice` and the `group.category` that
- * `isBlueprint` reads; a wider type would promise fields that never arrive.
- *
- * `shipType` is non-null inside `Victim`, and the one call site sits behind a
- * `victim?.shipType &&` guard, so the parameter takes the object rather than
- * a nullable one — which is what the optional chaining inside was standing in
- * for.
- */
-type VictimShipType = NonNullable<Killmail['victim']>['shipType'];
-
-// Special handling for Capsule ship price
-const getShipPrice = (shipType: VictimShipType) => {
-  // Capsule (type_id: 670) has fixed value of 10 ISK
-  if (shipType.id === 670) {
-    return 10;
-  }
-  const jitaPrice = shipType.jitaPrice;
-  const blueprint = isBlueprint(shipType);
-  const isCopy = blueprint && 2 === 2; // Ships are never copies
-
-  if (isCopy) {
-    return 0.01;
-  }
-
-  return jitaPrice?.sell || jitaPrice?.average || 0;
-};
 
 interface KillmailSummaryCardProps {
   /* Typed from the document rather than the schema: the two are different
@@ -232,7 +202,8 @@ export default function KillmailSummaryCard({
               <div className="flex gap-4 text-right">
                 <div className="text-gray-300 tabular-nums">1</div>
                 <div className="w-40 text-gray-300 tabular-nums">
-                  {formatISK(getShipPrice(victim.shipType))}
+                  {/* Priced by the server on the kill date (a capsule is 10K). */}
+                  {formatISK(victim.shipUnitPrice)}
                 </div>
               </div>
             </div>

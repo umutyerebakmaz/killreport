@@ -9,7 +9,7 @@
 //! Run from `backend/` so it reads the same `.env` as the Node script:
 //!
 //! ```text
-//! yarn queue:backfill-values:rs [--limit=10000] [--capsules-only] [--id=133900250]
+//! yarn queue:backfill-values:rs -- [--limit=10000] [--capsules-only] [--id=133900250] [--unsettled]
 //! ```
 
 use anyhow::Context as _;
@@ -48,6 +48,11 @@ async fn queue_backfill_values(args: &Args) -> anyhow::Result<()> {
     } else {
         "killmails"
     };
+    let target_desc = if args.unsettled {
+        format!("unsettled {target_desc}")
+    } else {
+        target_desc.to_owned()
+    };
     match (args.id, args.capsules_only) {
         (Some(id), _) => {
             info!("🎯 backfill single killmail value - queue script, killmail ID: {id}")
@@ -57,9 +62,12 @@ async fn queue_backfill_values(args: &Args) -> anyhow::Result<()> {
         }
         (None, false) => info!("🔄 backfill killmail values - queue script"),
     }
+    if args.unsettled {
+        info!("⏳ only killmails whose values are not settled yet (values_settled = false)");
+    }
 
     let pool = db::worker_pool(&database_url)?;
-    let result = queue_pages(&pool, args, &rabbitmq_url, target_desc).await;
+    let result = queue_pages(&pool, args, &rabbitmq_url, &target_desc).await;
     pool.close().await;
     result
 }
