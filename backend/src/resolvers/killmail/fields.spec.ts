@@ -2,6 +2,9 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@services/prisma', () => ({ default: {}, prisma: {} }));
 vi.mock('@services/redis', () => ({ default: {}, redis: {} }));
+// fields.ts → universe-map/queries → universe.service → esi-client → config.ts,
+// which exits the process when .env is missing, as it is in CI.
+vi.mock('@services/esi-client', () => ({ esiClient: {} }));
 
 import {
   fittingModuleFields as typedFittingModuleFields,
