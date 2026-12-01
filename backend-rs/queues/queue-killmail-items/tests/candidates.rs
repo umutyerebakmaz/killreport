@@ -104,3 +104,17 @@ async fn plain_killmail_is_not_a_candidate(pool: PgPool) {
     item(&pool, 1, 587, 5, None).await;
     assert!(candidates(&pool).await.unwrap().is_empty());
 }
+
+#[sqlx::test(
+    migrations = false,
+    fixtures("killmails", "killmail_items", "types", "item_groups")
+)]
+async fn ship_in_escape_bay_or_ship_hold_is_a_candidate(pool: PgPool) {
+    seed(&pool).await;
+    // Frigate Escape Bay (179) and the specialized ship holds (138-142).
+    for (id, flag) in [(1, 179), (2, 138), (3, 142)] {
+        killmail(&pool, id).await;
+        item(&pool, id, 587, flag, None).await;
+    }
+    assert_eq!(candidates(&pool).await.unwrap(), [1, 2, 3]);
+}

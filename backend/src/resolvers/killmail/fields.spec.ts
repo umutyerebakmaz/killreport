@@ -319,3 +319,46 @@ describe('container contents', () => {
     expect(await call(killmailItemFields.charge, rows[0], c)).toBeNull();
   });
 });
+
+describe('capsule implants', () => {
+  it('carry an empty contents list, as FittingModule.contents is non-null', async () => {
+    const IMPLANT = 9899;
+    const c = ctx({
+      items: {
+        load: vi.fn(async () => [
+          {
+            id: 1n,
+            parent_item_id: null,
+            killmail_id: KILLMAIL_ID,
+            item_type_id: IMPLANT,
+            flag: 89,
+            singleton: 0,
+            quantity_destroyed: 1,
+            quantity_dropped: 0,
+          },
+        ]),
+      },
+      victim: {
+        load: vi.fn(async () => ({
+          killmail_id: KILLMAIL_ID,
+          ship_type_id: CAPSULE,
+        })),
+      },
+      type: { load: vi.fn(async () => ({ group_id: 29 })) },
+      itemGroup: { load: vi.fn(async () => ({ category_id: 6 })) },
+      category: { load: vi.fn(async () => ({ name: 'Ship' })) },
+      typeDogmaAttributes: {
+        load: vi.fn(async (id: number) =>
+          id === IMPLANT ? [{ attribute_id: 331, value: 1 }] : [],
+        ),
+      },
+    });
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+
+    const fitting = await call(killmailFields.fitting, { id: KILLMAIL_ID }, c);
+
+    expect(fitting.implants.slots[0].module).toEqual(
+      expect.objectContaining({ itemTypeId: IMPLANT, contents: [] }),
+    );
+  });
+});

@@ -42,7 +42,8 @@ async fn absent(pool: &PgPool, table: &str, ids: Vec<i32>) -> sqlx::Result<Vec<i
 
 /// The IDs Node's enrichment collects — victim character, corporation,
 /// alliance and ship; each attacker's character, corporation, alliance,
-/// ship and weapon; the item types — that have no row.
+/// ship and weapon; the item types, container contents included — that
+/// have no row.
 pub async fn missing(pool: &PgPool, detail: &KillmailDetail) -> sqlx::Result<Missing> {
     let v = &detail.victim;
     let a = &detail.attackers;
@@ -52,7 +53,9 @@ pub async fn missing(pool: &PgPool, detail: &KillmailDetail) -> sqlx::Result<Mis
     let alliances = ids(std::iter::once(v.alliance_id).chain(a.iter().map(|a| a.alliance_id)));
     let types = ids(std::iter::once(Some(v.ship_type_id))
         .chain(a.iter().flat_map(|a| [a.ship_type_id, a.weapon_type_id]))
-        .chain(v.items.iter().map(|i| i.item_type_id)));
+        .chain(v.items.iter().flat_map(|i| {
+            std::iter::once(i.item_type_id).chain(i.items.iter().map(|c| c.item_type_id))
+        })));
 
     Ok(Missing {
         alliances: absent(pool, "alliances", alliances).await?,

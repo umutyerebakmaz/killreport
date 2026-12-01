@@ -20,9 +20,10 @@ Checked against live data on 2026-12-01:
 
 - a container: groups 12 Cargo Container, 340 Secure Cargo Container,
   448 Audit Log Secure Container, 649 Freight Container;
-- an assembled ship (category 6) in the Ship Hangar (flag 90) or the Fleet
-  Hangar (flag 155). Its contents carry real slot flags, so the fitting is
-  built from top-level items only.
+- an assembled ship (category 6) in the Ship Hangar (flag 90), the Fleet
+  Hangar (155), a specialized ship hold (138-142) or the Frigate Escape Bay
+  (179). Its contents carry real slot flags, so the fitting is built from
+  top-level items only.
 
 Loaded ammo is not nested: ESI sends it as a separate top-level item with
 its weapon's flag.
@@ -46,7 +47,8 @@ The worker rewrites `killmail_items`, `killmails` values and
 tables do not depend on items and are left alone. An ESI error (a 404 among
 them) writes nothing and goes down the shared failure path.
 
-About 1,736 killmails were candidates on 2026-12-01.
+About 4,400 killmails were candidates on 2026-12-01, 2,716 of them for a
+ship in the Frigate Escape Bay.
 
 ## Notes
 

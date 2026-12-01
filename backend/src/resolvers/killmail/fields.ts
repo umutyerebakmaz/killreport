@@ -495,6 +495,7 @@ export const killmailFields: KillmailResolvers = {
                       quantityDestroyed: item.quantity_destroyed,
                       singleton: item.singleton,
                       charge: null,
+                      contents: [],
                     };
                   }
                 }

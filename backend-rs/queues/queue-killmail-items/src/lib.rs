@@ -14,8 +14,10 @@ pub const SOURCE: &str = "queue-killmail-items";
 /// An item that can hold others, checked against live data on 2026-12-01:
 /// - a container: groups 12 Cargo Container, 340 Secure Cargo Container,
 ///   448 Audit Log Secure Container, 649 Freight Container;
-/// - an assembled ship (category 6) in the Ship Hangar (flag 90) or the
-///   Fleet Hangar (flag 155), whose contents are its own fit.
+/// - an assembled ship (category 6) in the Ship Hangar (flag 90), the Fleet
+///   Hangar (155), a specialized ship hold (138-142) or the Frigate Escape
+///   Bay (179), whose contents are its own fit. The escape bay alone held a
+///   ship on 2,716 killmails on 2026-12-01.
 ///
 /// A killmail whose containers were all empty has no content row either, so
 /// it comes back on every run; they are few, and the run is by hand.
@@ -27,7 +29,7 @@ pub async fn candidates(pool: &PgPool) -> sqlx::Result<Vec<i32>> {
          JOIN item_groups g ON g.id = t.group_id
          WHERE ki.parent_item_id IS NULL
            AND (g.id IN (12, 340, 448, 649)
-                OR (g.category_id = 6 AND ki.flag IN (90, 155)))
+                OR (g.category_id = 6 AND ki.flag IN (90, 155, 138, 139, 140, 141, 142, 179)))
            AND NOT EXISTS (
                SELECT 1 FROM killmail_items c
                WHERE c.killmail_id = ki.killmail_id
