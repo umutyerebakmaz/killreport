@@ -259,13 +259,13 @@ This is normal! Characters, corporations, or alliances may have been deleted fro
 
 ## Value Calculation
 
-For detailed information about killmail value calculations, including the special 10 ISK fixed value for Capsules, see:
+For detailed information about killmail value calculations, including the special 10,000 ISK fixed value for Capsules, see:
 
 **[Capsule Value Calculation](./capsule-value-calculation.md)**
 
 Key points:
 
-- Capsules (victim ship group 29) have a fixed ship value of 10 ISK
-- Other ships use market prices
-- Implants and items always use market prices
-- Values can be backfilled using: `yarn queue:backfill-values:rs --capsules-only`
+- Capsules (victim ship group 29) have a fixed ship value of 10,000 ISK
+- Other ships use kill-date prices (see the [prices guide](../guides/en/prices.md))
+- Implants and items always use kill-date prices
+- Values can be backfilled using: `yarn queue:backfill-values:rs -- --capsules-only`
