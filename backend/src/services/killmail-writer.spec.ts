@@ -24,7 +24,7 @@ const {
     killmail: { createMany: vi.fn() },
     victim: { create: vi.fn() },
     attacker: { createMany: vi.fn() },
-    killmailItem: { createMany: vi.fn() },
+    killmailItem: { createMany: vi.fn(), create: vi.fn() },
   };
   return {
     txMock,
@@ -101,6 +101,7 @@ function detail(overrides: Partial<KillmailDetail> = {}): KillmailDetail {
 beforeEach(() => {
   vi.clearAllMocks();
   txMock.killmail.createMany.mockResolvedValue({ count: 1 });
+  txMock.killmailItem.create.mockResolvedValue({ id: 77n });
 });
 
 describe('already stored', () => {
@@ -365,6 +366,104 @@ describe('a detail whose attackers key is missing entirely', () => {
 
     await expect(saveKillmail(withoutAttackers, HASH)).rejects.toThrow(
       /no attackers/i,
+    );
+  });
+});
+
+// Mirrors backend-rs/crates/killmail-writer/tests/save.rs (container
+// contents): ESI nests a container's contents one level deep, as killmail
+// 19123869 does with 16 Navy Cap Booster 800 in a Medium Standard Container.
+describe('container contents', () => {
+  const withContainer = (
+    contents: NonNullable<KillmailDetail['victim']['items']>[number]['items'],
+  ) =>
+    detail({
+      victim: {
+        character_id: 95465499,
+        corporation_id: 98000001,
+        ship_type_id: 587,
+        damage_taken: 1200,
+        items: [
+          {
+            item_type_id: 178,
+            flag: 27,
+            singleton: 0,
+            quantity_destroyed: 100,
+          },
+          {
+            item_type_id: 3293,
+            flag: 5,
+            singleton: 0,
+            quantity_destroyed: 1,
+            items: contents,
+          },
+        ],
+      },
+    });
+
+  it('writes container contents with parent_item_id', async () => {
+    await saveKillmail(
+      withContainer([
+        { item_type_id: 32014, flag: 0, singleton: 0, quantity_destroyed: 16 },
+      ]),
+      HASH,
+    );
+
+    expect(txMock.killmailItem.createMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: [expect.objectContaining({ item_type_id: 178, flag: 27 })],
+      }),
+    );
+    expect(txMock.killmailItem.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ item_type_id: 3293, flag: 5 }),
+      select: { id: true },
+    });
+    expect(txMock.killmailItem.createMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: [
+          expect.objectContaining({
+            item_type_id: 32014,
+            flag: 0,
+            quantity_destroyed: 16,
+            parent_item_id: 77n,
+          }),
+        ],
+      }),
+    );
+  });
+
+  it('passes contents to calculateKillmailValues', async () => {
+    await saveKillmail(
+      withContainer([
+        { item_type_id: 32014, flag: 0, singleton: 0, quantity_dropped: 4 },
+      ]),
+      HASH,
+    );
+
+    expect(calculateKillmailValues).toHaveBeenCalledWith(
+      expect.objectContaining({
+        items: [
+          expect.objectContaining({ item_type_id: 178 }),
+          expect.objectContaining({ item_type_id: 3293 }),
+          expect.objectContaining({ item_type_id: 32014, quantity_dropped: 4 }),
+        ],
+      }),
+    );
+  });
+
+  it('skips a null-type child', async () => {
+    await saveKillmail(
+      withContainer([
+        { item_type_id: null as unknown as number, flag: 0, singleton: 0 },
+        { item_type_id: 32014, flag: 0, singleton: 0, quantity_destroyed: 16 },
+      ]),
+      HASH,
+    );
+
+    expect(txMock.killmailItem.createMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        data: [expect.objectContaining({ item_type_id: 32014 })],
+      }),
     );
   });
 });
