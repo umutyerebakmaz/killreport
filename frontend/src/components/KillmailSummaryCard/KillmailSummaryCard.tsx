@@ -379,6 +379,18 @@ export default function KillmailSummaryCard({
           />
         )}
 
+        {/* Ship Hangar: assembled ships, each with its fit listed under it */}
+        {fitting?.shipHangar && fitting.shipHangar.length > 0 && (
+          <FittingSection
+            view={view}
+            scope={scope}
+            title="Ship Hangar"
+            items={fitting.shipHangar}
+            keyPrefix="ship-hangar"
+            hasCharges={false}
+          />
+        )}
+
         {/* Infrastructure Hangar */}
         {fitting?.infrastructureHangar &&
           fitting.infrastructureHangar.length > 0 && (

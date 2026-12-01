@@ -232,3 +232,133 @@ describe('Killmail.fitting', () => {
     expect(fitting.cargo[0].killmailId).toBe(KILLMAIL_ID);
   });
 });
+
+describe('container contents', () => {
+  const CONTAINER = 3293;
+  const rows = [
+    {
+      id: 1n,
+      parent_item_id: null,
+      killmail_id: KILLMAIL_ID,
+      item_type_id: GUN,
+      flag: 27,
+      singleton: 1,
+      quantity_destroyed: 1,
+      quantity_dropped: 0,
+    },
+    {
+      id: 2n,
+      parent_item_id: null,
+      killmail_id: KILLMAIL_ID,
+      item_type_id: CONTAINER,
+      flag: 5,
+      singleton: 0,
+      quantity_destroyed: 1,
+      quantity_dropped: 0,
+    },
+    {
+      id: 3n,
+      parent_item_id: 2n,
+      killmail_id: KILLMAIL_ID,
+      item_type_id: GUN,
+      flag: 27,
+      singleton: 0,
+      quantity_destroyed: 2,
+      quantity_dropped: 0,
+    },
+  ];
+  const contentsCtx = () =>
+    ctx({
+      items: { load: vi.fn(async () => rows) },
+      victim: {
+        load: vi.fn(async () => ({
+          killmail_id: KILLMAIL_ID,
+          ship_type_id: RIFTER,
+        })),
+      },
+      type: { load: vi.fn(async () => ({ group_id: 55 })) },
+    });
+
+  it('items returns top-level rows with contents', async () => {
+    const items = await call(
+      killmailFields.items,
+      { id: KILLMAIL_ID },
+      contentsCtx(),
+    );
+
+    expect(items.map((i: any) => i.item_type_id)).toEqual([GUN, CONTAINER]);
+    expect(
+      await call(killmailItemFields.contents, items[1], contentsCtx()),
+    ).toEqual([expect.objectContaining({ id: 3n, item_type_id: GUN })]);
+  });
+
+  it('values include contents', async () => {
+    // Hull 500,000 + gun 20,000 + two guns in the container (the container
+    // itself has no price here).
+    expect(
+      await call(
+        killmailFields.totalValue,
+        { id: KILLMAIL_ID, totalValue: null },
+        contentsCtx(),
+      ),
+    ).toBe(500_000 + 20_000 + 2 * 20_000);
+  });
+
+  it('a content is never a top-level module’s charge', async () => {
+    // A hangar ship's ammo (group 83) in flag 27, like the victim's gun.
+    const AMMO = 222;
+    const withAmmo = [rows[0], { ...rows[2], item_type_id: AMMO }];
+    const c = ctx({
+      items: { load: vi.fn(async () => withAmmo) },
+      type: {
+        load: vi.fn(async (id: number) => ({
+          group_id: id === AMMO ? 83 : 55,
+        })),
+      },
+    });
+    expect(await call(killmailItemFields.charge, rows[0], c)).toBeNull();
+  });
+});
+
+describe('capsule implants', () => {
+  it('carry an empty contents list, as FittingModule.contents is non-null', async () => {
+    const IMPLANT = 9899;
+    const c = ctx({
+      items: {
+        load: vi.fn(async () => [
+          {
+            id: 1n,
+            parent_item_id: null,
+            killmail_id: KILLMAIL_ID,
+            item_type_id: IMPLANT,
+            flag: 89,
+            singleton: 0,
+            quantity_destroyed: 1,
+            quantity_dropped: 0,
+          },
+        ]),
+      },
+      victim: {
+        load: vi.fn(async () => ({
+          killmail_id: KILLMAIL_ID,
+          ship_type_id: CAPSULE,
+        })),
+      },
+      type: { load: vi.fn(async () => ({ group_id: 29 })) },
+      itemGroup: { load: vi.fn(async () => ({ category_id: 6 })) },
+      category: { load: vi.fn(async () => ({ name: 'Ship' })) },
+      typeDogmaAttributes: {
+        load: vi.fn(async (id: number) =>
+          id === IMPLANT ? [{ attribute_id: 331, value: 1 }] : [],
+        ),
+      },
+    });
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+
+    const fitting = await call(killmailFields.fitting, { id: KILLMAIL_ID }, c);
+
+    expect(fitting.implants.slots[0].module).toEqual(
+      expect.objectContaining({ itemTypeId: IMPLANT, contents: [] }),
+    );
+  });
+});

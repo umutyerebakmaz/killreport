@@ -1,3 +1,5 @@
+import { Fragment } from 'react';
+
 import FittingItem from './FittingItem';
 import { FittingScope, FittingView } from './types';
 
@@ -104,13 +106,36 @@ export default function FittingSection({
     (scope === 'destroyed' && entry.quantityDestroyed > 0) ||
     (scope === 'dropped' && entry.quantityDropped > 0);
 
-  const groupedModules = groupItems(modules).filter(keep);
+  // An item that holds others (a container, a hangar ship) is never merged
+  // with another of its type: each keeps its own contents, listed right
+  // under it. It stays visible when only its contents pass the filter.
+  const holders = modules
+    .filter((item) => (item.contents?.length ?? 0) > 0)
+    .map((item) => {
+      const entries = groupItems([item]);
+      const contents = groupItems(item.contents).filter(keep);
+      const shown = entries.filter(keep);
+      return {
+        entries:
+          shown.length > 0 || contents.length === 0 ? shown : [entries[0]],
+        contents,
+      };
+    })
+    .filter(({ entries }) => entries.length > 0);
+
+  const groupedModules = groupItems(
+    modules.filter((item) => (item.contents?.length ?? 0) === 0),
+  ).filter(keep);
   const groupedCharges = hasCharges ? groupItems(charges).filter(keep) : [];
 
   // The early return above fires when the section was given no items at all.
   // A section can also end up empty because everything it holds filtered out,
   // and a heading with nothing under it is worse than no heading.
-  if (groupedModules.length === 0 && groupedCharges.length === 0) {
+  if (
+    holders.length === 0 &&
+    groupedModules.length === 0 &&
+    groupedCharges.length === 0
+  ) {
     return null;
   }
 
@@ -127,6 +152,40 @@ export default function FittingSection({
         <h3 className="card-title">{title}</h3>
       </div>
       <div className={listClass}>
+        {holders.map(({ entries, contents }, holderIndex) => (
+          <Fragment key={`${keyPrefix}-holder-${holderIndex}`}>
+            {entries.map((item, index) => (
+              <FittingItem
+                key={`${keyPrefix}-holder-${holderIndex}-${index}`}
+                item={item}
+                keyPrefix={`${keyPrefix}-holder-${holderIndex}`}
+                index={index}
+                view={view}
+              />
+            ))}
+            {contents.length > 0 && (
+              <div
+                data-container-contents
+                className={
+                  view === 'grid'
+                    ? 'flex flex-wrap gap-1 border-l-2 border-white/20 pl-2'
+                    : 'flex flex-col divide-y divide-white/10 border-l-2 border-white/20 pl-6'
+                }
+              >
+                {contents.map((content, index) => (
+                  <FittingItem
+                    key={`${keyPrefix}-holder-${holderIndex}-content-${content.itemType.id}-${index}`}
+                    item={content}
+                    keyPrefix={`${keyPrefix}-holder-${holderIndex}-content`}
+                    index={index}
+                    view={view}
+                  />
+                ))}
+              </div>
+            )}
+          </Fragment>
+        ))}
+
         {groupedModules.map((item, index) => (
           <FittingItem
             key={`${keyPrefix}-module-${item.itemType.id}-${index}`}

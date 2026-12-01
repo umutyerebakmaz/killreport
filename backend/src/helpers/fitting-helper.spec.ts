@@ -447,3 +447,63 @@ describe('the combined holds', () => {
     expect(organizeFitting([]).fighterBay).toEqual([]);
   });
 });
+
+// Container contents: rows with parent_item_id hang under their container
+// (or hangar ship) and never take part in the victim's own fit.
+describe('organizeFitting with contents', () => {
+  const SHIP = 587;
+  const CONTAINER = 3293;
+
+  it("hangar ship contents never reach the victim's slots", () => {
+    const fitting = organizeFitting([
+      item({ id: 1n, item_type_id: SHIP, flag: InventoryFlag.ShipHangar }),
+      item({ id: 2n, parent_item_id: 1n, item_type_id: 2873, flag: 27 }),
+      item({ id: 3n, parent_item_id: 1n, item_type_id: 3841, flag: 19 }),
+    ]);
+
+    expect(fitting.highSlots.every((slot) => slot.module === null)).toBe(true);
+    expect(fitting.midSlots.every((slot) => slot.module === null)).toBe(true);
+    expect(fitting.shipHangar).toHaveLength(1);
+    expect(fitting.shipHangar[0].itemTypeId).toBe(SHIP);
+    expect(fitting.shipHangar[0].contents.map((c) => c.itemTypeId)).toEqual([
+      2873, 3841,
+    ]);
+    expect(fitting.shipHangar[0].contents[0].flag).toBe(27);
+  });
+
+  it('cargo container carries its contents', () => {
+    const fitting = organizeFitting([
+      item({ id: 10n, item_type_id: CONTAINER, flag: InventoryFlag.Cargo }),
+      item({
+        id: 11n,
+        parent_item_id: 10n,
+        item_type_id: 32014,
+        flag: 0,
+        quantity_destroyed: 16,
+      }),
+    ]);
+
+    expect(fitting.cargo).toHaveLength(1);
+    expect(fitting.cargo[0].contents).toEqual([
+      expect.objectContaining({
+        itemTypeId: 32014,
+        quantityDestroyed: 16,
+        charge: null,
+        contents: [],
+      }),
+    ]);
+  });
+
+  it('two containers of one type keep their own contents', () => {
+    const fitting = organizeFitting([
+      item({ id: 10n, item_type_id: CONTAINER, flag: InventoryFlag.Cargo }),
+      item({ id: 20n, item_type_id: CONTAINER, flag: InventoryFlag.Cargo }),
+      item({ id: 11n, parent_item_id: 10n, item_type_id: 34, flag: 0 }),
+      item({ id: 21n, parent_item_id: 20n, item_type_id: 35, flag: 0 }),
+    ]);
+
+    expect(
+      fitting.cargo.map((c) => c.contents.map((x) => x.itemTypeId)),
+    ).toEqual([[34], [35]]);
+  });
+});

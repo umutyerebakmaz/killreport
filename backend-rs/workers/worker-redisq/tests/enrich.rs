@@ -39,6 +39,30 @@ async fn missing_lists_only_ids_not_in_the_database(pool: PgPool) {
     migrations = false,
     fixtures("characters", "corporations", "alliances", "types")
 )]
+async fn missing_includes_types_inside_containers(pool: PgPool) {
+    // A content's type must exist before the page can show it: the
+    // fitting's itemType is non-null.
+    let mut detail = detail();
+    detail.victim.items[0].items = vec![killmail_writer::DetailItem {
+        item_type_id: Some(32014),
+        flag: 0,
+        quantity_destroyed: Some(16),
+        quantity_dropped: None,
+        singleton: 0,
+        items: vec![],
+    }];
+
+    assert!(missing(&pool, &detail)
+        .await
+        .unwrap()
+        .types
+        .contains(&32014));
+}
+
+#[sqlx::test(
+    migrations = false,
+    fixtures("characters", "corporations", "alliances", "types")
+)]
 async fn missing_entities_are_fetched_and_written(pool: PgPool) {
     let server = MockServer::start().await;
     mount_entities(&server).await;

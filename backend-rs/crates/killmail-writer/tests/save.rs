@@ -3,7 +3,9 @@
 //! `DATABASE_URL` names is never touched.
 
 use chrono::{DateTime, NaiveDate, NaiveDateTime, Utc};
-use killmail_writer::{save, Attacker, DetailItem, KillmailDetail, Position, Saved, Victim};
+use killmail_writer::{
+    replace_items, save, Attacker, DetailItem, KillmailDetail, Position, Replaced, Saved, Victim,
+};
 use sqlx::PgPool;
 
 const ID: i32 = 133900250;
@@ -65,6 +67,7 @@ fn detail() -> KillmailDetail {
                 quantity_destroyed: Some(100),
                 quantity_dropped: Some(50),
                 singleton: 0,
+                items: vec![],
             }],
         },
         attackers: vec![attacker(1001), attacker(1002)],
@@ -323,6 +326,7 @@ async fn skips_items_without_a_type(pool: PgPool) {
         quantity_destroyed: Some(1),
         quantity_dropped: None,
         singleton: 0,
+        items: vec![],
     });
     assert_eq!(save(&pool, &d, HASH, now()).await.unwrap(), Saved::Written);
     assert_eq!(count(&pool, "SELECT count(*) FROM killmail_items").await, 1);
@@ -650,4 +654,323 @@ fn deserializes_esi_json() {
     assert_eq!(d.victim.character_id, None);
     assert_eq!(d.victim.items[0].quantity_destroyed, None);
     assert_eq!(d.killmail_time, at("2026-11-27T12:00:00Z"));
+}
+
+// --- Container contents -------------------------------------------------
+//
+// ESI nests a container's contents in its own `items`, one level deep
+// (killmail 19123869: a Medium Standard Container in cargo, flag 5, holding
+// 16 Navy Cap Booster 800 with flag 0).
+
+const CONTAINER: i32 = 3293;
+const BOOSTER: i32 = 32014;
+
+fn item(
+    type_id: Option<i32>,
+    flag: i32,
+    destroyed: Option<i32>,
+    dropped: Option<i32>,
+) -> DetailItem {
+    DetailItem {
+        item_type_id: type_id,
+        flag,
+        quantity_destroyed: destroyed,
+        quantity_dropped: dropped,
+        singleton: 0,
+        items: vec![],
+    }
+}
+
+/// `detail()` plus a destroyed container in cargo holding `contents`.
+fn with_container(contents: Vec<DetailItem>) -> KillmailDetail {
+    let mut d = detail();
+    let mut container = item(Some(CONTAINER), 5, Some(1), None);
+    container.items = contents;
+    d.victim.items.push(container);
+    d
+}
+
+/// `seed` plus the container (1,000 ISK) and the booster (200 ISK).
+async fn seed_container(pool: &PgPool) {
+    seed(pool).await;
+    exec(
+        pool,
+        "INSERT INTO categories (id, name, updated_at) VALUES (2, 'Celestial', now())",
+    )
+    .await;
+    exec(pool, "INSERT INTO item_groups (id, name, category_id, updated_at) VALUES (12, 'Cargo Container', 2, now())").await;
+    exec(
+        pool,
+        "INSERT INTO types (id, name, group_id, updated_at)
+         VALUES (3293, 'Medium Standard Container', 12, now()), (32014, 'Navy Cap Booster 800', 83, now())",
+    )
+    .await;
+    exec(
+        pool,
+        "INSERT INTO market_prices (type_id, sell, updated_at) VALUES (3293, 1000, now()), (32014, 200, now())",
+    )
+    .await;
+}
+
+/// Destroyed and dropped value of the killmail.
+async fn split_values(pool: &PgPool) -> (Option<f64>, Option<f64>, Option<f64>) {
+    sqlx::query_as(
+        "SELECT total_value, destroyed_value, dropped_value FROM killmails WHERE killmail_id = $1",
+    )
+    .bind(ID)
+    .fetch_one(pool)
+    .await
+    .unwrap()
+}
+
+async fn filter_total(pool: &PgPool) -> Option<f64> {
+    sqlx::query_scalar("SELECT total_value FROM killmail_filters WHERE killmail_id = $1")
+        .bind(ID)
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
+/// (type, flag, destroyed, dropped, parent type) of every item, children last.
+async fn item_rows(pool: &PgPool) -> Vec<(i32, i32, Option<i32>, Option<i32>, Option<i32>)> {
+    sqlx::query_as(
+        "SELECT c.item_type_id, c.flag, c.quantity_destroyed, c.quantity_dropped, p.item_type_id
+         FROM killmail_items c
+         LEFT JOIN killmail_items p ON p.id = c.parent_item_id
+         ORDER BY c.parent_item_id NULLS FIRST, c.item_type_id",
+    )
+    .fetch_all(pool)
+    .await
+    .unwrap()
+}
+
+#[sqlx::test(
+    migrations = false,
+    fixtures(
+        "killmails",
+        "victims",
+        "attackers",
+        "killmail_items",
+        "killmail_filters",
+        "character_kill_stats",
+        "corporation_kill_stats",
+        "alliance_kill_stats",
+        "regions",
+        "constellations",
+        "solar_systems",
+        "types",
+        "item_groups",
+        "categories",
+        "market_prices",
+        "market_history"
+    )
+)]
+async fn writes_container_contents_under_their_parent(pool: PgPool) {
+    seed_container(&pool).await;
+    let d = with_container(vec![item(Some(BOOSTER), 0, Some(16), None)]);
+    assert_eq!(save(&pool, &d, HASH, now()).await.unwrap(), Saved::Written);
+    assert_eq!(
+        item_rows(&pool).await,
+        [
+            (AMMO, 27, Some(100), Some(50), None),
+            (CONTAINER, 5, Some(1), None, None),
+            (BOOSTER, 0, Some(16), None, Some(CONTAINER)),
+        ]
+    );
+}
+
+#[sqlx::test(
+    migrations = false,
+    fixtures(
+        "killmails",
+        "victims",
+        "attackers",
+        "killmail_items",
+        "killmail_filters",
+        "character_kill_stats",
+        "corporation_kill_stats",
+        "alliance_kill_stats",
+        "regions",
+        "constellations",
+        "solar_systems",
+        "types",
+        "item_groups",
+        "categories",
+        "market_prices",
+        "market_history"
+    )
+)]
+async fn contents_count_in_the_value(pool: PgPool) {
+    seed_container(&pool).await;
+    let d = with_container(vec![item(Some(BOOSTER), 0, Some(16), None)]);
+    save(&pool, &d, HASH, now()).await.unwrap();
+    // 501,500 as before, plus the container 1,000 and 16 × 200 destroyed.
+    assert_eq!(
+        split_values(&pool).await,
+        (Some(505_700.0), Some(505_200.0), Some(500.0))
+    );
+    assert_eq!(filter_total(&pool).await, Some(505_700.0));
+}
+
+#[sqlx::test(
+    migrations = false,
+    fixtures(
+        "killmails",
+        "victims",
+        "attackers",
+        "killmail_items",
+        "killmail_filters",
+        "character_kill_stats",
+        "corporation_kill_stats",
+        "alliance_kill_stats",
+        "regions",
+        "constellations",
+        "solar_systems",
+        "types",
+        "item_groups",
+        "categories",
+        "market_prices",
+        "market_history"
+    )
+)]
+async fn dropped_contents_use_their_own_quantities(pool: PgPool) {
+    seed_container(&pool).await;
+    // The container is destroyed, its content dropped: the content counts as
+    // dropped, as ESI says, not as its container.
+    let d = with_container(vec![item(Some(BOOSTER), 0, None, Some(4))]);
+    save(&pool, &d, HASH, now()).await.unwrap();
+    assert_eq!(
+        split_values(&pool).await,
+        (Some(503_300.0), Some(502_000.0), Some(1_300.0))
+    );
+}
+
+#[sqlx::test(
+    migrations = false,
+    fixtures(
+        "killmails",
+        "victims",
+        "attackers",
+        "killmail_items",
+        "killmail_filters",
+        "character_kill_stats",
+        "corporation_kill_stats",
+        "alliance_kill_stats",
+        "regions",
+        "constellations",
+        "solar_systems",
+        "types",
+        "item_groups",
+        "categories",
+        "market_prices",
+        "market_history"
+    )
+)]
+async fn null_type_child_is_skipped(pool: PgPool) {
+    seed_container(&pool).await;
+    let d = with_container(vec![
+        item(None, 0, Some(3), None),
+        item(Some(BOOSTER), 0, Some(16), None),
+    ]);
+    assert_eq!(save(&pool, &d, HASH, now()).await.unwrap(), Saved::Written);
+    assert_eq!(
+        item_rows(&pool).await,
+        [
+            (AMMO, 27, Some(100), Some(50), None),
+            (CONTAINER, 5, Some(1), None, None),
+            (BOOSTER, 0, Some(16), None, Some(CONTAINER)),
+        ]
+    );
+}
+
+#[sqlx::test(
+    migrations = false,
+    fixtures(
+        "killmails",
+        "victims",
+        "attackers",
+        "killmail_items",
+        "killmail_filters",
+        "character_kill_stats",
+        "corporation_kill_stats",
+        "alliance_kill_stats",
+        "regions",
+        "constellations",
+        "solar_systems",
+        "types",
+        "item_groups",
+        "categories",
+        "market_prices",
+        "market_history"
+    )
+)]
+async fn replace_items_rewrites_items_and_values(pool: PgPool) {
+    seed_container(&pool).await;
+    // Stored the old way: the container without its contents.
+    let mut old = with_container(vec![]);
+    old.victim.items.last_mut().unwrap().items.clear();
+    save(&pool, &old, HASH, now()).await.unwrap();
+    assert_eq!(split_values(&pool).await.0, Some(502_500.0));
+
+    let fresh = with_container(vec![item(Some(BOOSTER), 0, Some(16), None)]);
+    for _ in 0..2 {
+        assert_eq!(
+            replace_items(&pool, &fresh, now()).await.unwrap(),
+            Replaced::Written { items: 3 }
+        );
+        assert_eq!(item_rows(&pool).await.len(), 3);
+        assert_eq!(
+            split_values(&pool).await,
+            (Some(505_700.0), Some(505_200.0), Some(500.0))
+        );
+        assert_eq!(filter_total(&pool).await, Some(505_700.0));
+    }
+    // Victim, attackers and stats are left alone.
+    assert_eq!(count(&pool, "SELECT count(*) FROM attackers").await, 2);
+    assert_eq!(corp_kills(&pool).await, 1);
+}
+
+#[sqlx::test(
+    migrations = false,
+    fixtures(
+        "killmails",
+        "victims",
+        "attackers",
+        "killmail_items",
+        "killmail_filters",
+        "character_kill_stats",
+        "corporation_kill_stats",
+        "alliance_kill_stats",
+        "regions",
+        "constellations",
+        "solar_systems",
+        "types",
+        "item_groups",
+        "categories",
+        "market_prices",
+        "market_history"
+    )
+)]
+async fn replace_items_without_killmail(pool: PgPool) {
+    seed_container(&pool).await;
+    let fresh = with_container(vec![item(Some(BOOSTER), 0, Some(16), None)]);
+    assert_eq!(
+        replace_items(&pool, &fresh, now()).await.unwrap(),
+        Replaced::NoKillmail
+    );
+    assert_eq!(count(&pool, "SELECT count(*) FROM killmail_items").await, 0);
+}
+
+#[test]
+fn nested_items_deserialize() {
+    let d: KillmailDetail = serde_json::from_str(
+        r#"{"killmail_id":19123869,"killmail_time":"2012-01-01T00:00:00Z","solar_system_id":30000142,
+            "victim":{"corporation_id":1,"ship_type_id":587,"damage_taken":1,
+              "items":[{"flag":5,"item_type_id":3293,"quantity_destroyed":1,"singleton":0,
+                "items":[{"flag":0,"item_type_id":32014,"quantity_destroyed":16,"singleton":0}]}]},
+            "attackers":[]}"#,
+    )
+    .unwrap();
+    assert_eq!(d.victim.items[0].items.len(), 1);
+    assert_eq!(d.victim.items[0].items[0].quantity_destroyed, Some(16));
 }

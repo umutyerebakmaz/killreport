@@ -80,6 +80,24 @@ describe('findMissingEntities', () => {
     ]);
   });
 
+  // Mirrors backend-rs/workers/worker-redisq/tests/enrich.rs
+  // missing_includes_types_inside_containers.
+  it('includes types inside containers', async () => {
+    const d = detail();
+    d.victim.items = [
+      {
+        item_type_id: 3293,
+        flag: 5,
+        singleton: 0,
+        items: [{ item_type_id: 32014, flag: 0, singleton: 0 }],
+      },
+    ];
+
+    const missing = await findMissingEntities(d);
+
+    expect(missing.types).toContain(32014);
+  });
+
   it('queries nothing for an empty list', async () => {
     const d = detail();
     delete d.victim.alliance_id;

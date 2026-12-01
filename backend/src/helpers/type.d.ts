@@ -1,4 +1,8 @@
 export interface RawKillmailItem {
+  /** The row id; contents point at it through `parent_item_id`. */
+  id?: bigint | number;
+  /** The container (or hangar ship) this item sits in; null at the top level. */
+  parent_item_id?: bigint | number | null;
   item_type_id: number;
   flag: number;
   quantity_dropped: number | null;
@@ -13,6 +17,8 @@ export interface FittingModule {
   quantityDestroyed: number | null;
   singleton: number;
   charge: FittingModule | null;
+  /** A container's contents, a hangar ship's fit; empty for most items. */
+  contents: FittingModule[];
 }
 
 export interface FittingSlot {
@@ -31,6 +37,7 @@ export interface Fitting {
   cargo: FittingModule[];
   droneBay: FittingModule[];
   fleetHangar: FittingModule[];
+  shipHangar: FittingModule[];
   fuelBay: FittingModule[];
   oreHold: FittingModule[];
   gasHold: FittingModule[];

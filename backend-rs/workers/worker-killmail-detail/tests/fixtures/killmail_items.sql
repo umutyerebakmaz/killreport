@@ -17,7 +17,8 @@ CREATE TABLE public.killmail_items (
     quantity_dropped integer,
     quantity_destroyed integer,
     singleton integer NOT NULL,
-    created_at timestamp(3) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+    created_at timestamp(3) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    parent_item_id bigint
 );
 CREATE SEQUENCE public.killmail_items_id_seq
     START WITH 1
@@ -32,5 +33,8 @@ ALTER TABLE ONLY public.killmail_items
 CREATE INDEX killmail_items_item_type_id_idx ON public.killmail_items USING btree (item_type_id);
 CREATE INDEX killmail_items_killmail_id_flag_idx ON public.killmail_items USING btree (killmail_id, flag);
 CREATE INDEX killmail_items_killmail_id_idx ON public.killmail_items USING btree (killmail_id);
+CREATE INDEX killmail_items_parent_item_id_idx ON public.killmail_items USING btree (parent_item_id);
 ALTER TABLE ONLY public.killmail_items
     ADD CONSTRAINT killmail_items_killmail_id_fkey FOREIGN KEY (killmail_id) REFERENCES public.killmails(killmail_id) ON UPDATE CASCADE ON DELETE CASCADE;
+ALTER TABLE ONLY public.killmail_items
+    ADD CONSTRAINT killmail_items_parent_item_id_fkey FOREIGN KEY (parent_item_id) REFERENCES public.killmail_items(id) ON UPDATE CASCADE ON DELETE CASCADE;

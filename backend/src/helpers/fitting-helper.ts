@@ -103,6 +103,7 @@ function separateModuleAndCharge(
 function convertToFittingModule(
   items: RawKillmailItem[],
   chargeTypeIds?: ReadonlySet<number>,
+  contents: FittingModule[] = [],
 ): FittingModule {
   const { module, charge } = separateModuleAndCharge(items, chargeTypeIds);
 
@@ -120,8 +121,10 @@ function convertToFittingModule(
           quantityDestroyed: charge.quantity_destroyed,
           singleton: charge.singleton,
           charge: null, // Charges don't have nested charges
+          contents: [],
         }
       : null,
+    contents,
   };
 }
 
@@ -170,7 +173,27 @@ export function organizeFitting(
   slotCounts?: SlotCounts,
   chargeTypeIds?: ReadonlySet<number>,
 ): Fitting {
-  const flagGroups = groupItemsByFlag(items);
+  // Contents (rows with a parent) hang under their container or hangar ship
+  // and never take part in the victim's own fit: a hangar ship's modules
+  // carry real slot flags.
+  const topLevel = items.filter((item) => item.parent_item_id == null);
+  const contentsByParent = new Map<string, RawKillmailItem[]>();
+  for (const item of items) {
+    if (item.parent_item_id == null) continue;
+    const key = String(item.parent_item_id);
+    contentsByParent.set(key, [...(contentsByParent.get(key) ?? []), item]);
+  }
+  const withContents = (item: RawKillmailItem): FittingModule =>
+    convertToFittingModule(
+      [item],
+      undefined,
+      (item.id == null
+        ? []
+        : (contentsByParent.get(String(item.id)) ?? [])
+      ).map((content) => convertToFittingModule([content])),
+    );
+
+  const flagGroups = groupItemsByFlag(topLevel);
 
   // Use provided slot counts or default to maximum
   const hiSlotCount = slotCounts?.hiSlots ?? 8;
@@ -279,61 +302,60 @@ export function organizeFitting(
   const implants: FittingModule[] = [];
   const implantItems = flagGroups.get(InventoryFlag.Implant0) || [];
   implantItems.forEach((item) => {
-    implants.push(convertToFittingModule([item]));
+    implants.push(withContents(item));
   });
 
   // Cargo
   const cargoItems = flagGroups.get(InventoryFlag.Cargo) || [];
-  const cargo = cargoItems.map((item) => convertToFittingModule([item]));
+  const cargo = cargoItems.map((item) => withContents(item));
 
   // Drone Bay
   const droneBayItems = flagGroups.get(InventoryFlag.DroneBay) || [];
-  const droneBay = droneBayItems.map((item) => convertToFittingModule([item]));
+  const droneBay = droneBayItems.map((item) => withContents(item));
 
   // Fleet Hangar
   const fleetHangarItems = flagGroups.get(InventoryFlag.FleetHangar) || [];
-  const fleetHangar = fleetHangarItems.map((item) =>
-    convertToFittingModule([item]),
+  const fleetHangar = fleetHangarItems.map((item) => withContents(item));
+
+  // Ship Hangar: assembled ships, each with its fit as contents
+  const shipHangar = (flagGroups.get(InventoryFlag.ShipHangar) || []).map(
+    withContents,
   );
 
   // Specialized Cargo Holds (extracted separately for UI)
   const fuelBayItems = flagGroups.get(InventoryFlag.SpecializedFuelBay) || [];
-  const fuelBay = fuelBayItems.map((item) => convertToFittingModule([item]));
+  const fuelBay = fuelBayItems.map((item) => withContents(item));
 
   const oreHoldItems = [
     ...(flagGroups.get(InventoryFlag.SpecializedOreHold) || []),
     ...(flagGroups.get(InventoryFlag.SpecializedAsteroidHold) || []),
   ];
-  const oreHold = oreHoldItems.map((item) => convertToFittingModule([item]));
+  const oreHold = oreHoldItems.map((item) => withContents(item));
 
   const gasHoldItems = flagGroups.get(InventoryFlag.SpecializedGasHold) || [];
-  const gasHold = gasHoldItems.map((item) => convertToFittingModule([item]));
+  const gasHold = gasHoldItems.map((item) => withContents(item));
 
   const mineralHoldItems =
     flagGroups.get(InventoryFlag.SpecializedMineralHold) || [];
-  const mineralHold = mineralHoldItems.map((item) =>
-    convertToFittingModule([item]),
-  );
+  const mineralHold = mineralHoldItems.map((item) => withContents(item));
 
   const salvageHoldItems =
     flagGroups.get(InventoryFlag.SpecializedSalvageHold) || [];
-  const salvageHold = salvageHoldItems.map((item) =>
-    convertToFittingModule([item]),
-  );
+  const salvageHold = salvageHoldItems.map((item) => withContents(item));
 
   const planetaryCommoditiesHoldItems =
     flagGroups.get(InventoryFlag.SpecializedPlanetaryCommoditiesHold) || [];
   const planetaryCommoditiesHold = planetaryCommoditiesHoldItems.map((item) =>
-    convertToFittingModule([item]),
+    withContents(item),
   );
 
   const iceHoldItems = flagGroups.get(InventoryFlag.SpecializedIceHold) || [];
-  const iceHold = iceHoldItems.map((item) => convertToFittingModule([item]));
+  const iceHold = iceHoldItems.map((item) => withContents(item));
 
   const infrastructureHoldItems =
     flagGroups.get(InventoryFlag.InfrastructureHold) || [];
   const infrastructureHold = infrastructureHoldItems.map((item) =>
-    convertToFittingModule([item]),
+    withContents(item),
   );
 
   // Other Special Holds (Combined into infrastructureHangar for backward compatibility)
@@ -365,7 +387,7 @@ export function organizeFitting(
   });
 
   const infrastructureHangar = otherSpecialHoldItems.map((item) =>
-    convertToFittingModule([item]),
+    withContents(item),
   );
 
   // Fighter Bay (includes all fighter tube flags)
@@ -380,9 +402,7 @@ export function organizeFitting(
       fighterBayItems.push(...items);
     }
   }
-  const fighterBay = fighterBayItems.map((item) =>
-    convertToFittingModule([item]),
-  );
+  const fighterBay = fighterBayItems.map((item) => withContents(item));
 
   // Service Slots (Upwell Structures) - only for structures (check if any service slot flags exist)
   const serviceSlots: FittingSlot[] = [];
@@ -418,13 +438,11 @@ export function organizeFitting(
 
   // Structure Fuel Bay (Upwell Structures)
   const structureFuelItems = flagGroups.get(InventoryFlag.StructureFuel) || [];
-  const structureFuel = structureFuelItems.map((item) =>
-    convertToFittingModule([item]),
-  );
+  const structureFuel = structureFuelItems.map((item) => withContents(item));
 
   // Structure Deed Bay (Upwell Structures - used as core room equivalent)
   const coreRoomItems = flagGroups.get(InventoryFlag.StructureDeedBay) || [];
-  const coreRoom = coreRoomItems.map((item) => convertToFittingModule([item]));
+  const coreRoom = coreRoomItems.map((item) => withContents(item));
 
   return {
     highSlots,
@@ -437,6 +455,7 @@ export function organizeFitting(
     cargo,
     droneBay,
     fleetHangar,
+    shipHangar,
     fuelBay,
     oreHold,
     gasHold,

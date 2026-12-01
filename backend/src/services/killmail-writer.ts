@@ -1,5 +1,6 @@
 import { DISCORD_WEBHOOK_QUEUE } from '@services/discord-webhook/discord-webhook-message';
 import { calculateKillmailValues } from '@helpers/calculate-killmail-values';
+import type { Prisma } from '@generated/prisma/client';
 import { updateDailyAggregatesRealtime } from '@services/kill-stats-realtime';
 import { toAggregateInput, toFilterInput } from '@services/killmail-derived';
 import { insertKillmailFilter } from '@services/killmail-filters-realtime';
@@ -52,17 +53,20 @@ export async function saveKillmail(
 
   const { victim, attackers, killmail_time, solar_system_id } = detail;
 
+  const { typed, skipped } = typedItems(victim.items ?? []);
+
   try {
     const values = await calculateKillmailValues({
       killmailTime: killmail_time,
       victim: { ship_type_id: victim.ship_type_id },
-      items:
-        victim.items?.map((item) => ({
+      items: typed
+        .flatMap(({ item, contents }) => [item, ...contents])
+        .map((item) => ({
           item_type_id: item.item_type_id,
           quantity_destroyed: item.quantity_destroyed,
           quantity_dropped: item.quantity_dropped,
           singleton: item.singleton,
-        })) || [],
+        })),
     });
 
     const written = await prismaWorker.$transaction(async (tx) => {
@@ -117,30 +121,12 @@ export async function saveKillmail(
 
       await updateDailyAggregatesRealtime(tx, toAggregateInput(detail));
 
-      // ESI sends items with a null item_type_id in real data; trying to
-      // write them blows up the transaction.
-      const validItems = (victim.items ?? []).filter(
-        (item) => item.item_type_id != null,
-      );
-      const skipped = (victim.items?.length ?? 0) - validItems.length;
       if (skipped > 0) {
         logger.warn(
           `   ⚠️  skipping ${skipped} invalid items (null item_type_id) for killmail ${detail.killmail_id}`,
         );
       }
-      if (validItems.length > 0) {
-        await tx.killmailItem.createMany({
-          skipDuplicates: true,
-          data: validItems.map((item) => ({
-            killmail_id: detail.killmail_id,
-            item_type_id: item.item_type_id,
-            flag: item.flag,
-            quantity_dropped: item.quantity_dropped || null,
-            quantity_destroyed: item.quantity_destroyed || null,
-            singleton: item.singleton,
-          })),
-        });
-      }
+      await writeItems(tx, detail.killmail_id, typed);
 
       await insertKillmailFilter(toFilterInput(detail), tx);
       return true;
@@ -159,5 +145,76 @@ export async function saveKillmail(
   } catch (error: unknown) {
     logger.error(`❌ failed to write killmail ${detail.killmail_id}`, error);
     throw error;
+  }
+}
+
+type EsiItem = NonNullable<KillmailDetail['victim']['items']>[number];
+type EsiContent = NonNullable<EsiItem['items']>[number];
+type ItemWriteClient = Pick<Prisma.TransactionClient, 'killmailItem'>;
+
+/**
+ * The items that can be written, and how many cannot: an item without a
+ * type (ESI sends some in real data, and writing one blows up the
+ * transaction), and the contents of such an item, which have nothing to
+ * hang from. ESI nests one level. Same rule as `typed` in the Rust writer.
+ */
+function typedItems(items: EsiItem[]): {
+  typed: { item: EsiItem; contents: EsiContent[] }[];
+  skipped: number;
+} {
+  let skipped = 0;
+  const typed: { item: EsiItem; contents: EsiContent[] }[] = [];
+  for (const item of items) {
+    const contents = item.items ?? [];
+    if (item.item_type_id == null) {
+      skipped += 1 + contents.length;
+      continue;
+    }
+    const typedContents = contents.filter((c) => c.item_type_id != null);
+    skipped += contents.length - typedContents.length;
+    typed.push({ item, contents: typedContents });
+  }
+  return { typed, skipped };
+}
+
+const itemRow = (killmailId: number, item: EsiItem | EsiContent) => ({
+  killmail_id: killmailId,
+  item_type_id: item.item_type_id,
+  flag: item.flag,
+  quantity_dropped: item.quantity_dropped || null,
+  quantity_destroyed: item.quantity_destroyed || null,
+  singleton: item.singleton,
+});
+
+/**
+ * Items without contents go in one `createMany`; an item with contents is
+ * created alone to learn its id, and its contents point at it through
+ * `parent_item_id`. Containers are rare.
+ */
+async function writeItems(
+  tx: ItemWriteClient,
+  killmailId: number,
+  typed: { item: EsiItem; contents: EsiContent[] }[],
+): Promise<void> {
+  const plain = typed.filter(({ contents }) => contents.length === 0);
+  if (plain.length > 0) {
+    await tx.killmailItem.createMany({
+      skipDuplicates: true,
+      data: plain.map(({ item }) => itemRow(killmailId, item)),
+    });
+  }
+  for (const { item, contents } of typed) {
+    if (contents.length === 0) continue;
+    const parent = await tx.killmailItem.create({
+      data: itemRow(killmailId, item),
+      select: { id: true },
+    });
+    await tx.killmailItem.createMany({
+      skipDuplicates: true,
+      data: contents.map((content) => ({
+        ...itemRow(killmailId, content),
+        parent_item_id: parent.id,
+      })),
+    });
   }
 }

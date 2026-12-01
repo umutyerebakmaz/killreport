@@ -318,6 +318,24 @@ query Killmail($id: ID!) {
         }
         quantityDropped
         quantityDestroyed
+        contents {
+          flag
+          singleton
+          unitPrice
+          itemType {
+            id
+            name
+            volume
+            group {
+              name
+              category {
+                name
+              }
+            }
+          }
+          quantityDropped
+          quantityDestroyed
+        }
       }
       droneBay {
         flag
@@ -354,6 +372,60 @@ query Killmail($id: ID!) {
         }
         quantityDropped
         quantityDestroyed
+        contents {
+          flag
+          singleton
+          unitPrice
+          itemType {
+            id
+            name
+            volume
+            group {
+              name
+              category {
+                name
+              }
+            }
+          }
+          quantityDropped
+          quantityDestroyed
+        }
+      }
+      shipHangar {
+        flag
+        singleton
+        unitPrice
+        itemType {
+          id
+          name
+          volume
+          group {
+            name
+            category {
+              name
+            }
+          }
+        }
+        quantityDropped
+        quantityDestroyed
+        contents {
+          flag
+          singleton
+          unitPrice
+          itemType {
+            id
+            name
+            volume
+            group {
+              name
+              category {
+                name
+              }
+            }
+          }
+          quantityDropped
+          quantityDestroyed
+        }
       }
       infrastructureHangar {
         flag
@@ -372,6 +444,24 @@ query Killmail($id: ID!) {
         }
         quantityDropped
         quantityDestroyed
+        contents {
+          flag
+          singleton
+          unitPrice
+          itemType {
+            id
+            name
+            volume
+            group {
+              name
+              category {
+                name
+              }
+            }
+          }
+          quantityDropped
+          quantityDestroyed
+        }
       }
       fuelBay {
         flag

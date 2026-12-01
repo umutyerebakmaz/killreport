@@ -70,7 +70,10 @@ export async function findMissingEntities(
   const types = ids([
     v.ship_type_id,
     ...a.flatMap((x) => [x.ship_type_id, x.weapon_type_id]),
-    ...(v.items ?? []).map((i) => i.item_type_id),
+    ...(v.items ?? []).flatMap((i) => [
+      i.item_type_id,
+      ...(i.items ?? []).map((c) => c.item_type_id),
+    ]),
   ]);
 
   const where = (list: number[]) => ({
