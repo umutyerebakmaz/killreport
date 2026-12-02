@@ -17,7 +17,7 @@ interface EmploymentHistoryListProps {
  * A character's corporations, newest first. Each row is the corporation's
  * logo, then its name and ticker over the dates it was held and the length of
  * the stay: "Kenshin. [300M]" / "2022.09.18 09:56 to 2026.01.17 18:13 (1217
- * Days)".
+ * Days)". On the right, the kills and losses of that stint.
  */
 export default function EmploymentHistoryList({
   entries,
@@ -65,6 +65,10 @@ export default function EmploymentHistoryList({
                 entry.endDate ? formatEveDateTime(entry.endDate) : 'this day'
               } (${employmentDays(entry.startDate, entry.endDate, now)} Days)`}
             </div>
+          </div>
+          <div className="flex gap-4 text-sm tabular-nums">
+            <span className="text-success">{`${entry.killLossTotals.kills} Kills`}</span>
+            <span className="text-danger">{`${entry.killLossTotals.losses} Losses`}</span>
           </div>
         </li>
       ))}

@@ -5,6 +5,10 @@ query CharacterCorporationHistory($characterId: Int!) {
     startDate
     endDate
     isDeleted
+    killLossTotals {
+      kills
+      losses
+    }
     corporation {
       id
       name

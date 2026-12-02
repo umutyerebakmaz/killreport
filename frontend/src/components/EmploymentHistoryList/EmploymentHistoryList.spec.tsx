@@ -14,6 +14,7 @@ const entry = (overrides: Partial<Entry> = {}): Entry => ({
   startDate: '2022-09-18T09:56:00.000Z',
   endDate: '2026-01-17T18:13:00.000Z',
   isDeleted: false,
+  killLossTotals: { kills: 12, losses: 3 },
   corporation: { id: 98148202, name: 'Kenshin.', ticker: '300M' },
   ...overrides,
 });
@@ -22,6 +23,13 @@ const renderList = (entries: Entry[]) =>
   render(<EmploymentHistoryList entries={entries} now={NOW} />);
 
 describe('EmploymentHistoryList', () => {
+  it('shows the kills and losses of the stint', () => {
+    renderList([entry()]);
+
+    expect(screen.getByText('12 Kills')).toBeTruthy();
+    expect(screen.getByText('3 Losses')).toBeTruthy();
+  });
+
   it('puts the corporation and its ticker above the dates and days', () => {
     const { container } = renderList([entry()]);
 
