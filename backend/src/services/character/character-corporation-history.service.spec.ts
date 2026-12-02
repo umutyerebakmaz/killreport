@@ -7,14 +7,20 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
  */
 
 const { prisma, redis } = vi.hoisted(() => ({
-  prisma: { characterCorporationHistory: { findMany: vi.fn() } },
+  prisma: {
+    characterCorporationHistory: { findMany: vi.fn() },
+    $queryRaw: vi.fn(),
+  },
   redis: { get: vi.fn(), setex: vi.fn() },
 }));
 
 vi.mock('@services/prisma', () => ({ default: prisma }));
 vi.mock('@services/redis', () => ({ default: redis, redis }));
 
-import { getCorporationHistory } from './character-corporation-history.service';
+import {
+  getCorporationHistory,
+  getCorporationHistoryKillLossTotals,
+} from './character-corporation-history.service';
 
 const row = (record_id: number, corporation_id: number, start: string) => ({
   record_id: BigInt(record_id),
@@ -34,7 +40,10 @@ describe('getCorporationHistory', () => {
   it('returns the cached value without querying', async () => {
     redis.get.mockResolvedValue(JSON.stringify([{ recordId: 1 }]));
 
-    await expect(getCorporationHistory(42)).resolves.toEqual([{ recordId: 1 }]);
+    // An entry cached before rows carried characterId still gets it
+    await expect(getCorporationHistory(42)).resolves.toEqual([
+      { recordId: 1, characterId: 42 },
+    ]);
     expect(redis.get).toHaveBeenCalledWith('character:corporation-history:42');
     expect(prisma.characterCorporationHistory.findMany).not.toHaveBeenCalled();
   });
@@ -69,6 +78,7 @@ describe('getCorporationHistory', () => {
     expect(history).toEqual([
       {
         recordId: 66722751,
+        characterId: 42,
         corporationId: 98221968,
         startDate: '2026-06-05T14:57:00.000Z',
         endDate: null,
@@ -76,6 +86,7 @@ describe('getCorporationHistory', () => {
       },
       {
         recordId: 37530077,
+        characterId: 42,
         corporationId: 109299958,
         startDate: '2015-03-24T11:44:00.000Z',
         endDate: '2026-06-05T14:57:00.000Z',
@@ -83,6 +94,7 @@ describe('getCorporationHistory', () => {
       },
       {
         recordId: 37530055,
+        characterId: 42,
         corporationId: 1000171,
         startDate: '2015-03-24T11:37:00.000Z',
         endDate: '2015-03-24T11:44:00.000Z',
@@ -114,5 +126,49 @@ describe('getCorporationHistory', () => {
     await expect(getCorporationHistory(42)).resolves.toEqual([]);
     // Cached, the empty list would outlive the worker's first fetch by up to 7200 s
     expect(redis.setex).not.toHaveBeenCalled();
+  });
+});
+
+describe('getCorporationHistoryKillLossTotals', () => {
+  it('maps BigInt counts to numbers keyed by record id and caches for 300 s', async () => {
+    prisma.$queryRaw.mockResolvedValue([
+      { record_id: BigInt(2), kills: BigInt(12), losses: BigInt(3) },
+      { record_id: BigInt(1), kills: BigInt(0), losses: BigInt(1) },
+    ]);
+
+    const totals = await getCorporationHistoryKillLossTotals(42);
+
+    expect(totals.get(2)).toEqual({ kills: 12, losses: 3 });
+    expect(totals.get(1)).toEqual({ kills: 0, losses: 1 });
+    expect(redis.get).toHaveBeenCalledWith(
+      'character:corporation-history-kill-loss:42',
+    );
+    expect(redis.setex).toHaveBeenCalledWith(
+      'character:corporation-history-kill-loss:42',
+      300,
+      expect.any(String),
+    );
+  });
+
+  it('returns the same Map from the cache without querying', async () => {
+    prisma.$queryRaw.mockResolvedValue([
+      { record_id: BigInt(2), kills: BigInt(12), losses: BigInt(3) },
+    ]);
+    await getCorporationHistoryKillLossTotals(42);
+    redis.get.mockResolvedValue(redis.setex.mock.calls[0][2]);
+    prisma.$queryRaw.mockClear();
+
+    const cached = await getCorporationHistoryKillLossTotals(42);
+
+    expect(cached.get(2)).toEqual({ kills: 12, losses: 3 });
+    expect(prisma.$queryRaw).not.toHaveBeenCalled();
+  });
+
+  it('returns an empty Map for a character with no history', async () => {
+    prisma.$queryRaw.mockResolvedValue([]);
+
+    const totals = await getCorporationHistoryKillLossTotals(42);
+
+    expect(totals.size).toBe(0);
   });
 });
