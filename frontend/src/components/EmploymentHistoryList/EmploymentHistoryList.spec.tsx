@@ -14,6 +14,8 @@ const entry = (overrides: Partial<Entry> = {}): Entry => ({
   startDate: '2022-09-18T09:56:00.000Z',
   endDate: '2026-01-17T18:13:00.000Z',
   isDeleted: false,
+  killLossTotals: { kills: 12, losses: 3 },
+  iskTotals: { iskDestroyed: 12_400_000_000, iskLost: 1_800_000_000 },
   corporation: { id: 98148202, name: 'Kenshin.', ticker: '300M' },
   ...overrides,
 });
@@ -22,6 +24,91 @@ const renderList = (entries: Entry[]) =>
   render(<EmploymentHistoryList entries={entries} now={NOW} />);
 
 describe('EmploymentHistoryList', () => {
+  const npc = (recordId: number) =>
+    entry({
+      recordId,
+      corporationId: 1000171,
+      corporation: { id: 1000171, name: 'Republic University', ticker: 'RUN' },
+    });
+  const hideNpc = () =>
+    fireEvent.click(screen.getByLabelText('Hide NPC corporations'));
+
+  it('hides NPC corporations once the box is ticked', () => {
+    renderList([entry({ recordId: 2 }), npc(1)]);
+    expect(screen.getByText('Republic University')).toBeTruthy();
+
+    hideNpc();
+
+    expect(screen.queryByText('Republic University')).toBeNull();
+    expect(screen.getByText('Kenshin.')).toBeTruthy();
+  });
+
+  it('brings them back when the box is cleared', () => {
+    renderList([entry({ recordId: 2 }), npc(1)]);
+
+    hideNpc();
+    hideNpc();
+
+    expect(screen.getByText('Republic University')).toBeTruthy();
+  });
+
+  it('offers no box when no corporation is an NPC one', () => {
+    renderList([entry()]);
+
+    expect(screen.queryByLabelText('Hide NPC corporations')).toBeNull();
+  });
+
+  it('says so when hiding leaves no corporation', () => {
+    renderList([npc(1)]);
+
+    hideNpc();
+
+    expect(screen.getByText('No player corporations to show.')).toBeTruthy();
+    expect(screen.queryByText('No employment history yet.')).toBeNull();
+  });
+
+  it('shows the kills and losses of the stint', () => {
+    renderList([entry()]);
+
+    expect(screen.getByText('12 Kills')).toBeTruthy();
+    expect(screen.getByText('3 Losses')).toBeTruthy();
+  });
+
+  it('shows the ISK efficiency of the stint on hover', async () => {
+    renderList([entry()]);
+
+    fireEvent.mouseEnter(screen.getByText('12 Kills'));
+
+    expect(await screen.findByText('ISK Efficiency')).toBeTruthy();
+    expect(screen.getByText('87.3%')).toBeTruthy();
+  });
+
+  it('has no efficiency to show when the stint has no ISK either way', () => {
+    renderList([entry({ iskTotals: { iskDestroyed: 0, iskLost: 0 } })]);
+
+    fireEvent.mouseEnter(screen.getByText('12 Kills'));
+
+    expect(screen.queryByText('ISK Efficiency')).toBeNull();
+  });
+
+  it('keeps the counts when the ISK could not be loaded', () => {
+    renderList([entry({ iskTotals: null })]);
+
+    fireEvent.mouseEnter(screen.getByText('12 Kills'));
+
+    expect(screen.getByText('3 Losses')).toBeTruthy();
+    expect(screen.queryByText('ISK Efficiency')).toBeNull();
+  });
+
+  it('leaves the counts out when they could not be loaded', () => {
+    // killLossTotals is nullable: a failed count must not blank the whole tab
+    renderList([entry({ killLossTotals: null })]);
+
+    expect(screen.getByRole('link', { name: 'Kenshin.' })).toBeTruthy();
+    expect(screen.queryByText(/Kills/)).toBeNull();
+    expect(screen.queryByText(/Losses/)).toBeNull();
+  });
+
   it('puts the corporation and its ticker above the dates and days', () => {
     const { container } = renderList([entry()]);
 

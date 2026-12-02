@@ -1,0 +1,5 @@
+"ISK destroyed and lost, each killmail at its full value"
+type IskTotals {
+  iskDestroyed: Float!
+  iskLost: Float!
+}

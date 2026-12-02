@@ -68,6 +68,10 @@ const { getKillmailLocations } = vi.hoisted(() => ({
 vi.mock('./killmail/killmail-location.service', () => ({
   getKillmailLocations,
 }));
+// The stint stats service reaches Redis the same way
+vi.mock('./character/character-corporation-history.service', () => ({
+  getCorporationHistoryStintStats: vi.fn(),
+}));
 
 import * as loaders from './dataloaders';
 
@@ -714,6 +718,7 @@ describe('createDataLoaders', () => {
         'constellationSovereignty',
         'constellationsByRegion',
         'corporation',
+        'corporationHistoryStintStats',
         'corporationSnapshot',
         'corporationsByAlliance',
         'finalBlow',

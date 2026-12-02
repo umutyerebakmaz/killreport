@@ -1,5 +1,9 @@
 import DataLoader from 'dataloader';
 import {
+  getCorporationHistoryStintStats,
+  type StintStats,
+} from './character/character-corporation-history.service';
+import {
   getKillmailLocations,
   type KillmailLocation,
 } from './killmail/killmail-location.service';
@@ -474,6 +478,7 @@ export interface DataLoaderContext {
     planet: DataLoader<number, any>;
     killmailLocation: DataLoader<number, KillmailLocation | null>;
     killmailPrices: DataLoader<number, Map<number, PriceInfo>>;
+    corporationHistoryStintStats: DataLoader<number, Map<number, StintStats>>;
   };
 }
 
@@ -521,6 +526,7 @@ export const createDataLoaders = (): DataLoaderContext => ({
     planet: createPlanetLoader(),
     killmailLocation: createKillmailLocationLoader(),
     killmailPrices: createKillmailPricesLoader(),
+    corporationHistoryStintStats: createCorporationHistoryStintStatsLoader(),
   },
 });
 
@@ -1307,6 +1313,16 @@ export const createKillmailPricesLoader = () =>
     const byKillmail = await getKillmailPriceInfo([...killmailIds]);
     return killmailIds.map((id) => byKillmail.get(id) ?? new Map());
   });
+
+/**
+ * Each character's kills and losses per corporation history record. Every
+ * Employment History row asks with the same character id, so the rows of one
+ * request share a single service call.
+ */
+export const createCorporationHistoryStintStatsLoader = () =>
+  new DataLoader<number, Map<number, StintStats>>((characterIds) =>
+    Promise.all(characterIds.map((id) => getCorporationHistoryStintStats(id))),
+  );
 
 export const createPlanetLoader = () => {
   return new DataLoader<number, any>(async (planetIds) => {
