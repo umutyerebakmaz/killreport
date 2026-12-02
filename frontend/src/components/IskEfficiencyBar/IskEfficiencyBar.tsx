@@ -32,25 +32,19 @@ export default function IskEfficiencyBar({
         className="flex h-2 gap-0.5"
       >
         {iskDestroyed > 0 && (
-          <div
-            className="rounded-sm bg-success"
-            style={{ flexGrow: iskDestroyed }}
-          />
+          <div className="bg-success" style={{ flexGrow: iskDestroyed }} />
         )}
         {iskLost > 0 && (
-          <div
-            className="rounded-sm bg-destroyed-fill"
-            style={{ flexGrow: iskLost }}
-          />
+          <div className="bg-destroyed-fill" style={{ flexGrow: iskLost }} />
         )}
       </div>
       <div className="flex justify-between text-xs text-ink-muted tabular-nums">
         <span className="flex items-center gap-1.5">
-          <span aria-hidden className="size-2 rounded-sm bg-success" />
+          <span aria-hidden className="size-2 bg-success" />
           {`${formatISK(iskDestroyed)} destroyed`}
         </span>
         <span className="flex items-center gap-1.5">
-          <span aria-hidden className="size-2 rounded-sm bg-destroyed-fill" />
+          <span aria-hidden className="size-2 bg-destroyed-fill" />
           {`${formatISK(iskLost)} lost`}
         </span>
       </div>
