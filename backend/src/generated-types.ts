@@ -295,6 +295,13 @@ export type CharacterCorporationHistory = {
   endDate?: Maybe<Scalars['String']['output']>;
   isDeleted: Scalars['Boolean']['output'];
   /**
+   * The value of the killmails counted in killLossTotals: a kill adds its whole
+   * value to iskDestroyed, not a share per attacker. Killmails whose kill-day
+   * prices are not loaded yet are valued at today's prices. Null only when the
+   * values could not be loaded.
+   */
+  iskTotals?: Maybe<IskTotals>;
+  /**
    * Distinct killmails in this database that name this corporation for the
    * character and fall between this record's start (inclusive) and end
    * (exclusive). Kills are any involvement as an attacker, losses the character
@@ -634,6 +641,13 @@ export type FittingSlot = {
   __typename?: 'FittingSlot';
   module?: Maybe<FittingModule>;
   slotIndex: Scalars['Int']['output'];
+};
+
+/** ISK destroyed and lost, each killmail at its full value */
+export type IskTotals = {
+  __typename?: 'IskTotals';
+  iskDestroyed: Scalars['Float']['output'];
+  iskLost: Scalars['Float']['output'];
 };
 
 export type ItemGroup = {
@@ -2805,6 +2819,7 @@ export type ResolversTypes = {
   Float: ResolverTypeWrapper<Scalars['Float']['output']>;
   ID: ResolverTypeWrapper<Scalars['ID']['output']>;
   Int: ResolverTypeWrapper<Scalars['Int']['output']>;
+  IskTotals: ResolverTypeWrapper<IskTotals>;
   ItemGroup: ResolverTypeWrapper<ItemGroup>;
   ItemGroupFilter: ItemGroupFilter;
   ItemGroupsResponse: ResolverTypeWrapper<ItemGroupsResponse>;
@@ -2983,6 +2998,7 @@ export type ResolversParentTypes = {
   Float: Scalars['Float']['output'];
   ID: Scalars['ID']['output'];
   Int: Scalars['Int']['output'];
+  IskTotals: IskTotals;
   ItemGroup: ItemGroup;
   ItemGroupFilter: ItemGroupFilter;
   ItemGroupsResponse: ItemGroupsResponse;
@@ -3280,6 +3296,7 @@ export type CharacterCorporationHistoryResolvers<ContextType = any, ParentType e
   corporationId?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   endDate?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   isDeleted?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  iskTotals?: Resolver<Maybe<ResolversTypes['IskTotals']>, ParentType, ContextType>;
   killLossTotals?: Resolver<Maybe<ResolversTypes['KillLossTotals']>, ParentType, ContextType>;
   recordId?: Resolver<ResolversTypes['Float'], ParentType, ContextType>;
   startDate?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
@@ -3478,6 +3495,11 @@ export type FittingModuleResolvers<ContextType = any, ParentType extends Resolve
 export type FittingSlotResolvers<ContextType = any, ParentType extends ResolversParentTypes['FittingSlot'] = ResolversParentTypes['FittingSlot']> = {
   module?: Resolver<Maybe<ResolversTypes['FittingModule']>, ParentType, ContextType>;
   slotIndex?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+};
+
+export type IskTotalsResolvers<ContextType = any, ParentType extends ResolversParentTypes['IskTotals'] = ResolversParentTypes['IskTotals']> = {
+  iskDestroyed?: Resolver<ResolversTypes['Float'], ParentType, ContextType>;
+  iskLost?: Resolver<ResolversTypes['Float'], ParentType, ContextType>;
 };
 
 export type ItemGroupResolvers<ContextType = any, ParentType extends ResolversParentTypes['ItemGroup'] = ResolversParentTypes['ItemGroup']> = {
@@ -4358,6 +4380,7 @@ export type Resolvers<ContextType = any> = {
   Fitting?: FittingResolvers<ContextType>;
   FittingModule?: FittingModuleResolvers<ContextType>;
   FittingSlot?: FittingSlotResolvers<ContextType>;
+  IskTotals?: IskTotalsResolvers<ContextType>;
   ItemGroup?: ItemGroupResolvers<ContextType>;
   ItemGroupsResponse?: ItemGroupsResponseResolvers<ContextType>;
   JitaPrice?: JitaPriceResolvers<ContextType>;

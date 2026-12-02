@@ -19,7 +19,7 @@ vi.mock('@services/redis', () => ({ default: redis, redis }));
 
 import {
   getCorporationHistory,
-  getCorporationHistoryKillLossTotals,
+  getCorporationHistoryStintStats,
 } from './character-corporation-history.service';
 
 const row = (record_id: number, corporation_id: number, start: string) => ({
@@ -129,22 +129,44 @@ describe('getCorporationHistory', () => {
   });
 });
 
-describe('getCorporationHistoryKillLossTotals', () => {
-  it('maps BigInt counts to numbers keyed by record id and caches for 300 s', async () => {
+describe('getCorporationHistoryStintStats', () => {
+  it('maps counts and ISK to numbers keyed by record id and caches for 300 s', async () => {
     prisma.$queryRaw.mockResolvedValue([
-      { record_id: BigInt(2), kills: BigInt(12), losses: BigInt(3) },
-      { record_id: BigInt(1), kills: BigInt(0), losses: BigInt(1) },
+      {
+        record_id: BigInt(2),
+        kills: BigInt(12),
+        losses: BigInt(3),
+        isk_destroyed: 12_400_000_000,
+        isk_lost: 1_800_000_000,
+      },
+      {
+        record_id: BigInt(1),
+        kills: BigInt(0),
+        losses: BigInt(1),
+        isk_destroyed: 0,
+        isk_lost: 25_000_000,
+      },
     ]);
 
-    const totals = await getCorporationHistoryKillLossTotals(42);
+    const totals = await getCorporationHistoryStintStats(42);
 
-    expect(totals.get(2)).toEqual({ kills: 12, losses: 3 });
-    expect(totals.get(1)).toEqual({ kills: 0, losses: 1 });
+    expect(totals.get(2)).toEqual({
+      kills: 12,
+      losses: 3,
+      iskDestroyed: 12_400_000_000,
+      iskLost: 1_800_000_000,
+    });
+    expect(totals.get(1)).toEqual({
+      kills: 0,
+      losses: 1,
+      iskDestroyed: 0,
+      iskLost: 25_000_000,
+    });
     expect(redis.get).toHaveBeenCalledWith(
-      'character:corporation-history-kill-loss:42',
+      'character:corporation-history-stint-stats:42',
     );
     expect(redis.setex).toHaveBeenCalledWith(
-      'character:corporation-history-kill-loss:42',
+      'character:corporation-history-stint-stats:42',
       300,
       expect.any(String),
     );
@@ -152,22 +174,33 @@ describe('getCorporationHistoryKillLossTotals', () => {
 
   it('returns the same Map from the cache without querying', async () => {
     prisma.$queryRaw.mockResolvedValue([
-      { record_id: BigInt(2), kills: BigInt(12), losses: BigInt(3) },
+      {
+        record_id: BigInt(2),
+        kills: BigInt(12),
+        losses: BigInt(3),
+        isk_destroyed: 12_400_000_000,
+        isk_lost: 1_800_000_000,
+      },
     ]);
-    await getCorporationHistoryKillLossTotals(42);
+    await getCorporationHistoryStintStats(42);
     redis.get.mockResolvedValue(redis.setex.mock.calls[0][2]);
     prisma.$queryRaw.mockClear();
 
-    const cached = await getCorporationHistoryKillLossTotals(42);
+    const cached = await getCorporationHistoryStintStats(42);
 
-    expect(cached.get(2)).toEqual({ kills: 12, losses: 3 });
+    expect(cached.get(2)).toEqual({
+      kills: 12,
+      losses: 3,
+      iskDestroyed: 12_400_000_000,
+      iskLost: 1_800_000_000,
+    });
     expect(prisma.$queryRaw).not.toHaveBeenCalled();
   });
 
   it('returns an empty Map for a character with no history', async () => {
     prisma.$queryRaw.mockResolvedValue([]);
 
-    const totals = await getCorporationHistoryKillLossTotals(42);
+    const totals = await getCorporationHistoryStintStats(42);
 
     expect(totals.size).toBe(0);
   });

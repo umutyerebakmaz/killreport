@@ -1,7 +1,7 @@
 import DataLoader from 'dataloader';
 import {
-  getCorporationHistoryKillLossTotals,
-  type KillLossTotals,
+  getCorporationHistoryStintStats,
+  type StintStats,
 } from './character/character-corporation-history.service';
 import {
   getKillmailLocations,
@@ -478,10 +478,7 @@ export interface DataLoaderContext {
     planet: DataLoader<number, any>;
     killmailLocation: DataLoader<number, KillmailLocation | null>;
     killmailPrices: DataLoader<number, Map<number, PriceInfo>>;
-    corporationHistoryKillLossTotals: DataLoader<
-      number,
-      Map<number, KillLossTotals>
-    >;
+    corporationHistoryStintStats: DataLoader<number, Map<number, StintStats>>;
   };
 }
 
@@ -529,8 +526,7 @@ export const createDataLoaders = (): DataLoaderContext => ({
     planet: createPlanetLoader(),
     killmailLocation: createKillmailLocationLoader(),
     killmailPrices: createKillmailPricesLoader(),
-    corporationHistoryKillLossTotals:
-      createCorporationHistoryKillLossTotalsLoader(),
+    corporationHistoryStintStats: createCorporationHistoryStintStatsLoader(),
   },
 });
 
@@ -1323,11 +1319,9 @@ export const createKillmailPricesLoader = () =>
  * Employment History row asks with the same character id, so the rows of one
  * request share a single service call.
  */
-export const createCorporationHistoryKillLossTotalsLoader = () =>
-  new DataLoader<number, Map<number, KillLossTotals>>((characterIds) =>
-    Promise.all(
-      characterIds.map((id) => getCorporationHistoryKillLossTotals(id)),
-    ),
+export const createCorporationHistoryStintStatsLoader = () =>
+  new DataLoader<number, Map<number, StintStats>>((characterIds) =>
+    Promise.all(characterIds.map((id) => getCorporationHistoryStintStats(id))),
   );
 
 export const createPlanetLoader = () => {

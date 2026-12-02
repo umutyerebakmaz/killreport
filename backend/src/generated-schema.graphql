@@ -253,6 +253,14 @@ type CharacterCorporationHistory {
   isDeleted: Boolean!
 
   """
+  The value of the killmails counted in killLossTotals: a kill adds its whole
+  value to iskDestroyed, not a share per attacker. Killmails whose kill-day
+  prices are not loaded yet are valued at today's prices. Null only when the
+  values could not be loaded.
+  """
+  iskTotals: IskTotals
+
+  """
   Distinct killmails in this database that name this corporation for the
   character and fall between this record's start (inclusive) and end
   (exclusive). Kills are any involvement as an attacker, losses the character
@@ -562,6 +570,12 @@ Contains the module fitted in that slot and its charge (if any)
 type FittingSlot {
   module: FittingModule
   slotIndex: Int!
+}
+
+"""ISK destroyed and lost, each killmail at its full value"""
+type IskTotals {
+  iskDestroyed: Float!
+  iskLost: Float!
 }
 
 type ItemGroup {
