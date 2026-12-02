@@ -11,11 +11,13 @@ type CharacterCorporationHistory {
   endDate: String
   isDeleted: Boolean!
   """
-  Killmails the character was in while in this corporation, between this
-  record's start and end. Kills are any involvement as an attacker, losses the
-  character as the victim.
+  Distinct killmails in this database that name this corporation for the
+  character and fall between this record's start (inclusive) and end
+  (exclusive). Kills are any involvement as an attacker, losses the character
+  as the victim. Null only when the counts could not be loaded; the record
+  itself is still returned.
   """
-  killLossTotals: KillLossTotals!
+  killLossTotals: KillLossTotals
 }
 
 extend type Query {

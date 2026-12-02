@@ -66,10 +66,12 @@ export default function EmploymentHistoryList({
               } (${employmentDays(entry.startDate, entry.endDate, now)} Days)`}
             </div>
           </div>
-          <div className="flex gap-4 text-sm tabular-nums">
-            <span className="text-success">{`${entry.killLossTotals.kills} Kills`}</span>
-            <span className="text-danger">{`${entry.killLossTotals.losses} Losses`}</span>
-          </div>
+          {entry.killLossTotals && (
+            <div className="flex gap-4 text-sm tabular-nums">
+              <span className="text-success">{`${entry.killLossTotals.kills} Kills`}</span>
+              <span className="text-danger">{`${entry.killLossTotals.losses} Losses`}</span>
+            </div>
+          )}
         </li>
       ))}
     </ul>

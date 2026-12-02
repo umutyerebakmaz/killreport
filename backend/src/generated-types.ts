@@ -295,11 +295,13 @@ export type CharacterCorporationHistory = {
   endDate?: Maybe<Scalars['String']['output']>;
   isDeleted: Scalars['Boolean']['output'];
   /**
-   * Killmails the character was in while in this corporation, between this
-   * record's start and end. Kills are any involvement as an attacker, losses the
-   * character as the victim.
+   * Distinct killmails in this database that name this corporation for the
+   * character and fall between this record's start (inclusive) and end
+   * (exclusive). Kills are any involvement as an attacker, losses the character
+   * as the victim. Null only when the counts could not be loaded; the record
+   * itself is still returned.
    */
-  killLossTotals: KillLossTotals;
+  killLossTotals?: Maybe<KillLossTotals>;
   recordId: Scalars['Float']['output'];
   startDate: Scalars['String']['output'];
 };
@@ -3278,7 +3280,7 @@ export type CharacterCorporationHistoryResolvers<ContextType = any, ParentType e
   corporationId?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   endDate?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   isDeleted?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
-  killLossTotals?: Resolver<ResolversTypes['KillLossTotals'], ParentType, ContextType>;
+  killLossTotals?: Resolver<Maybe<ResolversTypes['KillLossTotals']>, ParentType, ContextType>;
   recordId?: Resolver<ResolversTypes['Float'], ParentType, ContextType>;
   startDate?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
 };

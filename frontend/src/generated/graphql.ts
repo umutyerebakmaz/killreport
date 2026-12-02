@@ -295,11 +295,13 @@ export type CharacterCorporationHistory = {
   endDate?: Maybe<Scalars['String']['output']>;
   isDeleted: Scalars['Boolean']['output'];
   /**
-   * Killmails the character was in while in this corporation, between this
-   * record's start and end. Kills are any involvement as an attacker, losses the
-   * character as the victim.
+   * Distinct killmails in this database that name this corporation for the
+   * character and fall between this record's start (inclusive) and end
+   * (exclusive). Kills are any involvement as an attacker, losses the character
+   * as the victim. Null only when the counts could not be loaded; the record
+   * itself is still returned.
    */
-  killLossTotals: KillLossTotals;
+  killLossTotals?: Maybe<KillLossTotals>;
   recordId: Scalars['Float']['output'];
   startDate: Scalars['String']['output'];
 };
@@ -2799,7 +2801,7 @@ export type CharacterCorporationHistoryQueryVariables = Exact<{
 }>;
 
 
-export type CharacterCorporationHistoryQuery = { __typename?: 'Query', characterCorporationHistory: Array<{ __typename?: 'CharacterCorporationHistory', recordId: number, corporationId: number, startDate: string, endDate?: string | null, isDeleted: boolean, killLossTotals: { __typename?: 'KillLossTotals', kills: number, losses: number }, corporation?: { __typename?: 'Corporation', id: number, name: string, ticker: string } | null }> };
+export type CharacterCorporationHistoryQuery = { __typename?: 'Query', characterCorporationHistory: Array<{ __typename?: 'CharacterCorporationHistory', recordId: number, corporationId: number, startDate: string, endDate?: string | null, isDeleted: boolean, killLossTotals?: { __typename?: 'KillLossTotals', kills: number, losses: number } | null, corporation?: { __typename?: 'Corporation', id: number, name: string, ticker: string } | null }> };
 
 export type CharacterKillmailsQueryVariables = Exact<{
   filter?: InputMaybe<KillmailFilter>;

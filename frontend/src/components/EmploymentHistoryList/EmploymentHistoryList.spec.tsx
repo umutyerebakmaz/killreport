@@ -30,6 +30,15 @@ describe('EmploymentHistoryList', () => {
     expect(screen.getByText('3 Losses')).toBeTruthy();
   });
 
+  it('leaves the counts out when they could not be loaded', () => {
+    // killLossTotals is nullable: a failed count must not blank the whole tab
+    renderList([entry({ killLossTotals: null })]);
+
+    expect(screen.getByRole('link', { name: 'Kenshin.' })).toBeTruthy();
+    expect(screen.queryByText(/Kills/)).toBeNull();
+    expect(screen.queryByText(/Losses/)).toBeNull();
+  });
+
   it('puts the corporation and its ticker above the dates and days', () => {
     const { container } = renderList([entry()]);
 
