@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { CharacterCorporationHistoryQuery } from '@/generated/graphql';
 import { formatEveDateTime } from '@/utils/date';
 import { employmentDays } from '@/utils/employmentDays';
+import IskEfficiencyBar from '../IskEfficiencyBar';
 import Tooltip from '../Tooltip/Tooltip';
 import EveImage from '../ui/EveImage';
 
@@ -13,15 +14,38 @@ interface EmploymentHistoryListProps {
   now?: Date;
 }
 
-/** "12/3", kills then losses, spelled out on hover and for screen readers. */
-function KillLossCounts({ kills, losses }: { kills: number; losses: number }) {
-  const label = `${kills} Kills, ${losses} Losses`;
+type Entry = Entries[number];
+
+/**
+ * The stint's kills and losses; over them, when the stint has any ISK either
+ * way, a tooltip with its ISK efficiency.
+ */
+function StintCounts({
+  killLossTotals,
+  iskTotals,
+}: Pick<Entry, 'killLossTotals' | 'iskTotals'>) {
+  if (!killLossTotals) return null;
+
+  const counts = (
+    <div className="flex gap-4 text-sm tabular-nums">
+      <span className="text-success">{`${killLossTotals.kills} Kills`}</span>
+      <span className="text-danger">{`${killLossTotals.losses} Losses`}</span>
+    </div>
+  );
+  if (!iskTotals || iskTotals.iskDestroyed + iskTotals.iskLost === 0) {
+    return counts;
+  }
   return (
-    <Tooltip content={label} position="top-right">
-      <span aria-label={label} className="text-sm tabular-nums">
-        <span className="text-success">{kills}</span>/
-        <span className="text-danger">{losses}</span>
-      </span>
+    <Tooltip
+      content={
+        <IskEfficiencyBar
+          iskDestroyed={iskTotals.iskDestroyed}
+          iskLost={iskTotals.iskLost}
+        />
+      }
+      position="top-right"
+    >
+      {counts}
     </Tooltip>
   );
 }
@@ -30,7 +54,8 @@ function KillLossCounts({ kills, losses }: { kills: number; losses: number }) {
  * A character's corporations, newest first. Each row is the corporation's
  * logo, then its name and ticker over the dates it was held and the length of
  * the stay: "Kenshin. [300M]" / "2022.09.18 09:56 to 2026.01.17 18:13 (1217
- * Days)". On the right, the kills and losses of that stint as "kills/losses".
+ * Days)". On the right, the kills and losses of that stint, with its ISK
+ * efficiency on hover.
  */
 export default function EmploymentHistoryList({
   entries,
@@ -79,12 +104,10 @@ export default function EmploymentHistoryList({
               } (${employmentDays(entry.startDate, entry.endDate, now)} Days)`}
             </div>
           </div>
-          {entry.killLossTotals && (
-            <KillLossCounts
-              kills={entry.killLossTotals.kills}
-              losses={entry.killLossTotals.losses}
-            />
-          )}
+          <StintCounts
+            killLossTotals={entry.killLossTotals}
+            iskTotals={entry.iskTotals}
+          />
         </li>
       ))}
     </ul>

@@ -71,3 +71,24 @@ karakterin **o dönemde** o şirketteyken kaç kill'e katıldığını ve kaç k
 
 - Sorgunun tam SQL biçimi (CTE veya LATERAL) ve sayıların tam yerleşimi ile
   renk sınıfları.
+
+## Ek: ISK efficiency (2026-12-02)
+
+- Satır `12 Kills   3 Losses` olarak kalır. Üzerine gelince açılan tooltip,
+  ISK efficiency'yi gösterir: başlıkta yüzde, altında iki parçalı bir çubuk,
+  en altta `12.40B destroyed` ve `1.80B lost` değerleri. Dönemde hiç ISK yoksa
+  (0 ve 0) tooltip açılmaz.
+- Sayıya göre oran gösterilmez. Sayılar zaten satırda görünüyor; ikinci bir
+  oran, hangisinin esas olduğunu belirsizleştirir.
+- GraphQL'e yeni bir nullable alan eklenir:
+  `CharacterCorporationHistory.iskTotals: IskTotals`, tipi
+  `IskTotals { iskDestroyed: Float!, iskLost: Float! }`. Paylaşılan
+  `KillLossTotals` tipine dokunulmaz, çünkü onu başka üç sorgu da döndürüyor.
+- Bir kill'in değeri saldıran sayısına bölünmez (zKillboard kuralı). Değeri
+  henüz kesinleşmemiş killmail'ler bugünkü fiyatla sayılır.
+- Kill, loss ve ISK aynı SQL'den, aynı önbellek kaydından
+  (`character:corporation-history-stint-stats:{id}`, 300 saniye) ve aynı
+  DataLoader çağrısından gelir. CTE'ler `MATERIALIZED` olarak tanımlanır.
+- Kaybedilen ISK için `destroyed-fill` (#b50000) rengi kullanılır. Sitenin
+  normal kırmızısı (`danger`), yeşilin yanında döteranopide ayırt edilemiyor
+  (ΔE 4.2); `destroyed-fill` rahatça ayırt ediliyor (ΔE 19.7).

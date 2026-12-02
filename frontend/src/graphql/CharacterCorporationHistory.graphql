@@ -9,6 +9,10 @@ query CharacterCorporationHistory($characterId: Int!) {
       kills
       losses
     }
+    iskTotals {
+      iskDestroyed
+      iskLost
+    }
     corporation {
       id
       name

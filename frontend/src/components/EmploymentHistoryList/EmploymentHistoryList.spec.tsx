@@ -15,6 +15,7 @@ const entry = (overrides: Partial<Entry> = {}): Entry => ({
   endDate: '2026-01-17T18:13:00.000Z',
   isDeleted: false,
   killLossTotals: { kills: 12, losses: 3 },
+  iskTotals: { iskDestroyed: 12_400_000_000, iskLost: 1_800_000_000 },
   corporation: { id: 98148202, name: 'Kenshin.', ticker: '300M' },
   ...overrides,
 });
@@ -23,19 +24,37 @@ const renderList = (entries: Entry[]) =>
   render(<EmploymentHistoryList entries={entries} now={NOW} />);
 
 describe('EmploymentHistoryList', () => {
-  it('shows the kills and losses of the stint as kills/losses', () => {
+  it('shows the kills and losses of the stint', () => {
     renderList([entry()]);
 
-    const counts = screen.getByLabelText('12 Kills, 3 Losses');
-    expect(counts.textContent).toBe('12/3');
+    expect(screen.getByText('12 Kills')).toBeTruthy();
+    expect(screen.getByText('3 Losses')).toBeTruthy();
   });
 
-  it('spells the counts out on hover', async () => {
+  it('shows the ISK efficiency of the stint on hover', async () => {
     renderList([entry()]);
 
-    fireEvent.mouseEnter(screen.getByLabelText('12 Kills, 3 Losses'));
+    fireEvent.mouseEnter(screen.getByText('12 Kills'));
 
-    expect(await screen.findByText('12 Kills, 3 Losses')).toBeTruthy();
+    expect(await screen.findByText('ISK Efficiency')).toBeTruthy();
+    expect(screen.getByText('87.3%')).toBeTruthy();
+  });
+
+  it('has no efficiency to show when the stint has no ISK either way', () => {
+    renderList([entry({ iskTotals: { iskDestroyed: 0, iskLost: 0 } })]);
+
+    fireEvent.mouseEnter(screen.getByText('12 Kills'));
+
+    expect(screen.queryByText('ISK Efficiency')).toBeNull();
+  });
+
+  it('keeps the counts when the ISK could not be loaded', () => {
+    renderList([entry({ iskTotals: null })]);
+
+    fireEvent.mouseEnter(screen.getByText('12 Kills'));
+
+    expect(screen.getByText('3 Losses')).toBeTruthy();
+    expect(screen.queryByText('ISK Efficiency')).toBeNull();
   });
 
   it('leaves the counts out when they could not be loaded', () => {
