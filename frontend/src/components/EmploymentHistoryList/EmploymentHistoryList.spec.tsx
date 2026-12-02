@@ -24,6 +24,49 @@ const renderList = (entries: Entry[]) =>
   render(<EmploymentHistoryList entries={entries} now={NOW} />);
 
 describe('EmploymentHistoryList', () => {
+  const npc = (recordId: number) =>
+    entry({
+      recordId,
+      corporationId: 1000171,
+      corporation: { id: 1000171, name: 'Republic University', ticker: 'RUN' },
+    });
+  const hideNpc = () =>
+    fireEvent.click(screen.getByLabelText('Hide NPC corporations'));
+
+  it('hides NPC corporations once the box is ticked', () => {
+    renderList([entry({ recordId: 2 }), npc(1)]);
+    expect(screen.getByText('Republic University')).toBeTruthy();
+
+    hideNpc();
+
+    expect(screen.queryByText('Republic University')).toBeNull();
+    expect(screen.getByText('Kenshin.')).toBeTruthy();
+  });
+
+  it('brings them back when the box is cleared', () => {
+    renderList([entry({ recordId: 2 }), npc(1)]);
+
+    hideNpc();
+    hideNpc();
+
+    expect(screen.getByText('Republic University')).toBeTruthy();
+  });
+
+  it('offers no box when no corporation is an NPC one', () => {
+    renderList([entry()]);
+
+    expect(screen.queryByLabelText('Hide NPC corporations')).toBeNull();
+  });
+
+  it('says so when hiding leaves no corporation', () => {
+    renderList([npc(1)]);
+
+    hideNpc();
+
+    expect(screen.getByText('No player corporations to show.')).toBeTruthy();
+    expect(screen.queryByText('No employment history yet.')).toBeNull();
+  });
+
   it('shows the kills and losses of the stint', () => {
     renderList([entry()]);
 
