@@ -251,6 +251,13 @@ type CharacterCorporationHistory {
   """The next, newer record's start; null for the current corporation"""
   endDate: String
   isDeleted: Boolean!
+
+  """
+  Killmails the character was in while in this corporation, between this
+  record's start and end. Kills are any involvement as an attacker, losses the
+  character as the victim.
+  """
+  killLossTotals: KillLossTotals!
   recordId: Float!
   startDate: String!
 }

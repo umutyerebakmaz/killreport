@@ -1,4 +1,5 @@
-import { GraphQLResolveInfo } from 'graphql';
+import type { GraphQLResolveInfo } from 'graphql';
+import type { CorporationHistoryRow } from '@services/character/character-corporation-history.service';
 export type Maybe<T> = T | null;
 export type InputMaybe<T> = Maybe<T>;
 export type Exact<T extends { [key: string]: unknown }> = { [K in keyof T]: T[K] };
@@ -293,6 +294,12 @@ export type CharacterCorporationHistory = {
   /** The next, newer record's start; null for the current corporation */
   endDate?: Maybe<Scalars['String']['output']>;
   isDeleted: Scalars['Boolean']['output'];
+  /**
+   * Killmails the character was in while in this corporation, between this
+   * record's start and end. Kills are any involvement as an attacker, losses the
+   * character as the victim.
+   */
+  killLossTotals: KillLossTotals;
   recordId: Scalars['Float']['output'];
   startDate: Scalars['String']['output'];
 };
@@ -2762,7 +2769,7 @@ export type ResolversTypes = {
   Category: ResolverTypeWrapper<Category>;
   CategoryFilter: CategoryFilter;
   Character: ResolverTypeWrapper<Character>;
-  CharacterCorporationHistory: ResolverTypeWrapper<CharacterCorporationHistory>;
+  CharacterCorporationHistory: ResolverTypeWrapper<CorporationHistoryRow>;
   CharacterFilter: CharacterFilter;
   CharacterOrderBy: CharacterOrderBy;
   CharacterTopTarget: ResolverTypeWrapper<CharacterTopTarget>;
@@ -2943,7 +2950,7 @@ export type ResolversParentTypes = {
   Category: Category;
   CategoryFilter: CategoryFilter;
   Character: Character;
-  CharacterCorporationHistory: CharacterCorporationHistory;
+  CharacterCorporationHistory: CorporationHistoryRow;
   CharacterFilter: CharacterFilter;
   CharacterTopTarget: CharacterTopTarget;
   CharactersResponse: CharactersResponse;
@@ -3271,6 +3278,7 @@ export type CharacterCorporationHistoryResolvers<ContextType = any, ParentType e
   corporationId?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   endDate?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   isDeleted?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  killLossTotals?: Resolver<ResolversTypes['KillLossTotals'], ParentType, ContextType>;
   recordId?: Resolver<ResolversTypes['Float'], ParentType, ContextType>;
   startDate?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
 };

@@ -714,6 +714,7 @@ describe('createDataLoaders', () => {
         'constellationSovereignty',
         'constellationsByRegion',
         'corporation',
+        'corporationHistoryKillLossTotals',
         'corporationSnapshot',
         'corporationsByAlliance',
         'finalBlow',

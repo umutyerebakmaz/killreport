@@ -32,4 +32,14 @@ export const characterCorporationHistoryFields: CharacterCorporationHistoryResol
         date_founded: corporation.date_founded?.toISOString() || null,
       };
     },
+
+    killLossTotals: async (parent, _args, context) => {
+      const totals =
+        await context.loaders.corporationHistoryKillLossTotals.load(
+          parent.characterId,
+        );
+      // A record the query did not return, such as one stored after the
+      // counts were cached, has no killmails yet as far as this answer knows
+      return totals.get(parent.recordId) ?? { kills: 0, losses: 0 };
+    },
   };
