@@ -29,7 +29,7 @@ export default function IskEfficiencyBar({
       <div
         role="img"
         aria-label={`ISK efficiency ${efficiency}`}
-        className="flex h-2 gap-0.5"
+        className="flex h-2"
       >
         {iskDestroyed > 0 && (
           <div className="bg-success" style={{ flexGrow: iskDestroyed }} />
