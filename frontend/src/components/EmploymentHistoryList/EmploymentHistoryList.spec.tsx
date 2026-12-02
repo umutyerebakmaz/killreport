@@ -23,11 +23,19 @@ const renderList = (entries: Entry[]) =>
   render(<EmploymentHistoryList entries={entries} now={NOW} />);
 
 describe('EmploymentHistoryList', () => {
-  it('shows the kills and losses of the stint', () => {
+  it('shows the kills and losses of the stint as kills/losses', () => {
     renderList([entry()]);
 
-    expect(screen.getByText('12 Kills')).toBeTruthy();
-    expect(screen.getByText('3 Losses')).toBeTruthy();
+    const counts = screen.getByLabelText('12 Kills, 3 Losses');
+    expect(counts.textContent).toBe('12/3');
+  });
+
+  it('spells the counts out on hover', async () => {
+    renderList([entry()]);
+
+    fireEvent.mouseEnter(screen.getByLabelText('12 Kills, 3 Losses'));
+
+    expect(await screen.findByText('12 Kills, 3 Losses')).toBeTruthy();
   });
 
   it('leaves the counts out when they could not be loaded', () => {

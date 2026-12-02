@@ -13,11 +13,24 @@ interface EmploymentHistoryListProps {
   now?: Date;
 }
 
+/** "12/3", kills then losses, spelled out on hover and for screen readers. */
+function KillLossCounts({ kills, losses }: { kills: number; losses: number }) {
+  const label = `${kills} Kills, ${losses} Losses`;
+  return (
+    <Tooltip content={label} position="top-right">
+      <span aria-label={label} className="text-sm tabular-nums">
+        <span className="text-success">{kills}</span>/
+        <span className="text-danger">{losses}</span>
+      </span>
+    </Tooltip>
+  );
+}
+
 /**
  * A character's corporations, newest first. Each row is the corporation's
  * logo, then its name and ticker over the dates it was held and the length of
  * the stay: "Kenshin. [300M]" / "2022.09.18 09:56 to 2026.01.17 18:13 (1217
- * Days)". On the right, the kills and losses of that stint.
+ * Days)". On the right, the kills and losses of that stint as "kills/losses".
  */
 export default function EmploymentHistoryList({
   entries,
@@ -67,10 +80,10 @@ export default function EmploymentHistoryList({
             </div>
           </div>
           {entry.killLossTotals && (
-            <div className="flex gap-4 text-sm tabular-nums">
-              <span className="text-success">{`${entry.killLossTotals.kills} Kills`}</span>
-              <span className="text-danger">{`${entry.killLossTotals.losses} Losses`}</span>
-            </div>
+            <KillLossCounts
+              kills={entry.killLossTotals.kills}
+              losses={entry.killLossTotals.losses}
+            />
           )}
         </li>
       ))}
