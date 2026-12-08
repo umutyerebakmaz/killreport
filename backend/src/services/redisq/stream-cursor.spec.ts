@@ -15,8 +15,10 @@ vi.mock('@services/prisma-worker', () => ({ default: prisma }));
 
 import {
   emptyGap,
+  HEAD_EVERY,
   loadCursor,
   onFound,
+  onHead,
   onNotFound,
   saveCursor,
   type Gap,
@@ -25,37 +27,39 @@ import {
 
 beforeEach(() => vi.clearAllMocks());
 
-function skipOnce(gap: Gap, current: number, head: number): Step {
-  onNotFound(gap, current, head);
-  onNotFound(gap, current, head);
-  return onNotFound(gap, current, head);
+/** 404s until the rule asks for the head; how many it took. */
+function missesUntilHead(gap: Gap): number {
+  let n = 1;
+  while (!onNotFound(gap)) n++;
+  return n;
 }
 
-describe('onNotFound', () => {
-  it('waits while the head is not ahead', () => {
+function skipOnce(gap: Gap, current: number, head: number): Step {
+  missesUntilHead(gap);
+  return onHead(gap, current, head);
+}
+
+describe('the 404 rule', () => {
+  it('asks for the head only on the tenth 404 in a row', () => {
+    expect(HEAD_EVERY).toBe(10);
+    expect(missesUntilHead(emptyGap())).toBe(10);
+  });
+
+  it('waits while the head is not ahead, and counts ten 404s again', () => {
     const gap = emptyGap();
-    for (let i = 0; i < 5; i++) {
-      expect(onNotFound(gap, 100, 99)).toEqual({ kind: 'wait' });
-      expect(onNotFound(gap, 100, 100)).toEqual({ kind: 'wait' });
+    for (const head of [99, 100]) {
+      missesUntilHead(gap);
+      expect(onHead(gap, 100, head)).toEqual({ kind: 'wait' });
+      expect(missesUntilHead(gap)).toBe(10);
+      onHead(gap, 100, head);
     }
   });
 
-  it('waits twice, then skips when the head is ahead', () => {
+  it('skips when the head is ahead', () => {
     const gap = emptyGap();
-    expect(onNotFound(gap, 100, 105)).toEqual({ kind: 'wait' });
-    expect(onNotFound(gap, 100, 105)).toEqual({ kind: 'wait' });
-    expect(onNotFound(gap, 100, 105)).toEqual({ kind: 'skip', next: 101 });
-    expect(onNotFound(gap, 101, 105)).toEqual({ kind: 'wait' });
-  });
-
-  it('resets the tries when the head falls back', () => {
-    const gap = emptyGap();
-    onNotFound(gap, 100, 105);
-    onNotFound(gap, 100, 105);
-    expect(onNotFound(gap, 100, 100)).toEqual({ kind: 'wait' });
-    expect(onNotFound(gap, 100, 105)).toEqual({ kind: 'wait' });
-    expect(onNotFound(gap, 100, 105)).toEqual({ kind: 'wait' });
-    expect(onNotFound(gap, 100, 105)).toEqual({ kind: 'skip', next: 101 });
+    missesUntilHead(gap);
+    expect(onHead(gap, 100, 105)).toEqual({ kind: 'skip', next: 101 });
+    expect(missesUntilHead(gap)).toBe(10);
   });
 
   it('jumps to the head after ten skips in a row', () => {
@@ -70,11 +74,13 @@ describe('onNotFound', () => {
     expect(skipOnce(gap, 5000, 6000)).toEqual({ kind: 'skip', next: 5001 });
   });
 
-  it('starts the skip count again after a found killmail', () => {
+  it('starts the misses and the skip count again after a found killmail', () => {
     const gap = emptyGap();
     for (let n = 0; n < 9; n++) skipOnce(gap, 100 + n, 5000);
+    for (let n = 0; n < 5; n++) onNotFound(gap);
     onFound(gap);
-    expect(skipOnce(gap, 110, 5000)).toEqual({ kind: 'skip', next: 111 });
+    expect(missesUntilHead(gap)).toBe(10);
+    expect(onHead(gap, 110, 5000)).toEqual({ kind: 'skip', next: 111 });
   });
 });
 

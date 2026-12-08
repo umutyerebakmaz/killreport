@@ -28,14 +28,22 @@ Run either from `backend/`, so it reads `backend/.env`.
    - **200:** a killmail; it is processed (below), then the sequence advances
      and is saved. The next read follows 100 ms later, about 10 requests a
      second, under R2Z2's 15.
-   - **404:** the worker reads `sequence.json` again.
-     - Head not past us: nothing new yet. It waits 6 s and tries the same
-       number again.
+   - **404:** nothing new yet, or a missing file. The worker waits 6 s and
+     tries the same number again. Only after **10** 404s in a row at the
+     same number (about a minute) does it read `sequence.json`, once:
+     - Head not past us: nothing new yet. It keeps waiting.
      - Head past us: the file is a gap, expired, or not readable yet. The
-       number is skipped after **3** such 404s in a row.
+       number is skipped.
      - **10** skips in a row mean the saved position has fallen out of what
        R2Z2 keeps, and the worker jumps to the head.
-   - **403/429:** it waits 5 s and does not advance.
+
+     Reading `sequence.json` on every 404 got the IP blocked for an hour on
+     2026-12-08: R2Z2 answers excessive 404s or `sequence.json` requests with
+     `429` and `"error": "temporarily_blocked"`.
+
+   - **403/429:** it does not advance, and waits as long as R2Z2 asks:
+     `Retry-After` when given, 1 hour for a `temporarily_blocked` body,
+     otherwise 5 s. The log line names the status and the wait.
    - **Network error or 5xx:** it does not advance. It waits 100 ms, and 5 s
      on every fifth error in a row.
    - **200 with no killmail ID or hash:** it is logged and skipped.

@@ -1,6 +1,8 @@
 //! The R2Z2 client against a mock server: `sequence.json`, and what each
 //! answer to `/{sequence}.json` becomes.
 
+use std::time::Duration;
+
 use serde_json::json;
 use wiremock::matchers::{header, method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
@@ -150,13 +152,46 @@ async fn not_found_is_not_found() {
 }
 
 #[tokio::test]
-async fn forbidden_and_too_many_requests_are_rate_limited() {
+async fn forbidden_and_too_many_requests_wait_five_seconds() {
     for status in [403, 429] {
-        assert!(matches!(
+        assert_eq!(
             poll(ResponseTemplate::new(status)).await.unwrap(),
-            Poll::RateLimited
-        ));
+            Poll::RateLimited {
+                status,
+                wait: Duration::from_secs(5)
+            }
+        );
     }
+}
+
+#[tokio::test]
+async fn retry_after_sets_the_wait() {
+    assert_eq!(
+        poll(ResponseTemplate::new(429).insert_header("retry-after", "120"))
+            .await
+            .unwrap(),
+        Poll::RateLimited {
+            status: 429,
+            wait: Duration::from_secs(120)
+        }
+    );
+}
+
+#[tokio::test]
+async fn a_temporary_block_waits_an_hour() {
+    // The body R2Z2 sent on 2026-12-08, with no Retry-After.
+    let blocked = ResponseTemplate::new(429).set_body_json(json!({
+        "error": "temporarily_blocked",
+        "message": "Your IP has been temporarily blocked for excessive 404 responses or sequence.json requests. Please retry in one hour and review the R2Z2 documentation before resuming requests.",
+        "documentation": "https://zkillboard.com/api/docs/"
+    }));
+    assert_eq!(
+        poll(blocked).await.unwrap(),
+        Poll::RateLimited {
+            status: 429,
+            wait: Duration::from_secs(3600)
+        }
+    );
 }
 
 #[tokio::test]
