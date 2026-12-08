@@ -22,6 +22,8 @@ doküman yalnızca Intel Report'u kapsar.
 - D-scan: özet sayılar, gemi sınıfına göre gruplar, capital ve yapı vurgusu,
   grid üstü / grid dışı ayrımı, mümkünse sistem tespiti.
 - Local: alliance/corp dökümü ve pilot başına killmail istihbaratı.
+- D-scan ↔ Local: gemi adında ismi geçen pilotu o gemiyle eşleştirmek
+  ("Titan pilotu: Crystal Matilda").
 - Paylaşım: kısa link, oluşturanın seçtiği süre (1 saat / 24 saat / 7 gün),
   rapor oluşturulduğu anın görüntüsü.
 
@@ -225,6 +227,30 @@ tablolarından okunur. Ham tablolar taranmaz.
 - Pilotlar varsayılan olarak tehlikeye göre sıralanır: önce bayraklılar, sonra
   son 30 gündeki kill sayısı.
 
+## D-scan ↔ Local eşleştirmesi
+
+EVE'de varsayılan gemi adı `<gemi sınıfı> - <pilot adı>` şeklindedir (Çince
+istemcide `短剑级 - imminer1`). Pek çok pilot bunu değiştirmez ya da kendi
+ismini gemi adında bırakır (`Ahulamumu's Stiletto`). D-scan'deki gemi adlarında
+local'deki bir pilotun ismi geçiyorsa, o gemi **olası pilotuyla** eşleştirilir.
+
+- **Koşul:** aynı analizde hem D-scan hem Local satırı olmalı ve D-scan'in orta
+  sütunu ayrılabilmeli (sekme ya da iki veya daha fazla boşluk, sistem
+  tespitiyle aynı kural).
+- **Kural:** gemi adı, local'deki bir pilot ismini **büyük/küçük harf duyarlı**
+  ve **kelime sınırında** içeriyorsa eşleşir. Yani isim, adın başında, sonunda
+  ya da boşluk, `-`, `'`, `*` gibi bir ayırıcının yanında olmalı. 4 karakterden
+  kısa isimler (`yy9` gibi) yanlış eşleşme riskiyle atlanır. Bir gemi adı
+  birden fazla isimle eşleşirse en uzun isim seçilir. (Benim kararım.)
+- **Gösterim:** D-scan tarafında geminin yanında "olası pilot: X", Local
+  tarafında pilotun satırında "D-scan'de: Erebus". Bir capital gemi eşleşirse
+  capital uyarısında da görünür: **"Erebus — olası pilot: Crystal Matilda"**.
+- Bu bir **ipucudur**, kesin bilgi değil. Arayüz bunu "olası" diye açıkça
+  belirtir: gemi adı serbest metindir, başka birinin ismi de yazılmış olabilir.
+- Maliyet: yalnızca bellekte metin eşleştirmesi, veritabanı sorgusu yok.
+- Ek A ve Ek B ile beklenen sonuç: 53 gemiden 3 eşleşme. Erebus → Crystal
+  Matilda, Stiletto → imminer1, Stiletto → Ahulamumu.
+
 ## Paylaşım ve Redis
 
 - **Anahtar:** `intel:report:{id}`. `id` 10 karakterlik rastgele base62
@@ -289,9 +315,18 @@ tablolarından okunur. Ham tablolar taranmaz.
 
 - Parser: Ek A'daki tarama bir fixture dosyasına konur. Ondan: 53 D-scan
   satırı, 44 grid üstü, 9 grid dışı, Naga Navy Issue ×10, capital olarak
-  Erebus, Revelation Navy Issue ve Apostle. Ayrıca local satırları, karışık
-  metin, boş metin, sınır aşımı ve tanınmayan satırlar.
-- Servis: eşleştirme, pilot istatistikleri ve "çözümleniyor" akışı.
+  Erebus, Revelation Navy Issue ve Apostle. Ayrıca boş metin, sınır aşımı ve
+  tanınmayan satırlar.
+- Parser: Ek B'deki local de bir fixture dosyasına konur. Ondan: 230 local
+  satırı, hepsi isim kuralına uyar. İlk satır `41401` yalnızca rakam ama gerçek
+  bir pilot, local'e düşmeli, D-scan'e değil. Ek A ile Ek B birleştirilmiş
+  karışık metin: 53 D-scan + 230 local satırı.
+- D-scan ↔ Local: Ek A + Ek B ile tam olarak üç eşleşme (yukarıda). Kısa isim
+  ve kelime sınırı kuralları için ayrı vakalar.
+- Servis: eşleştirme, pilot istatistikleri ve "çözümleniyor" akışı. Bilgi
+  için: 2026-12-08'de Ek B'deki 230 ismin 185'i `characters` tablosunda
+  birebir bulunuyordu (harf duyarsız arama da 185). Bu sayı veri değiştikçe
+  değişir, testler sabit fixture veriyle yazılır.
 - Paylaşım: TTL, süresi dolmuş ID ve `KEEPTTL` ile güncelleme.
 
 ## Builder'a bırakılanlar
@@ -360,4 +395,241 @@ tablolarından okunur. Ham tablolar taranmaz.
 81008    *模拟狂风级*装配    Squall    -
 11188    真纯跑路    Anathema    -
 605    苍鹭级* - Masasailen Anneto    Heron    -
+```
+
+## Ek B — örnek Local (2026-12-08, kullanıcıdan)
+
+Aynı sistemden, Ek A ile birlikte yapıştırıldı.
+
+```text
+41401
+Ace Hog
+Adare Darmazaf
+Ahulamumu
+Aidan Harry
+airdefense
+Akar Ohu
+Alessia Sava
+Alex Moody
+An Alliance Alt
+AntonIvan
+AnubisTTC
+Arbanis
+Arfsap Rocky
+Arthur Hemanseh
+Aslantic Ops
+Ata Tat
+ATLantis Celeste
+ATLantis ZS
+Avalon Xander
+Babs Debuilder
+BabyPikachu
+Bad Turtok
+BALCK JAWS
+binbim01
+Blessed TereofCalcutta Sukarala
+Blood Awakening
+Blue Dot
+caicai 2
+Canadian Lynx
+CEDAYY
+Cherry Cokehead
+Cherry Trigger
+ckBo3H9k
+ckBo3H9k Eto
+Clearwind Sherlock
+cobra medion
+Contingency-JCTX
+CrazyCurt
+Crystal Matilda
+Curtisia
+D-F-002
+Daan Wolf
+DANGERUS4U DEAD
+DarkTT114514
+De Ra
+Dementor1905
+Derfflinger
+Derrick Outamon
+Devon Deninnard
+Doeast Otsito
+Drock Andedare
+Droid69
+Eat Baobao
+Egorka Kulikov
+Elisabeth Andreev
+Elko Black
+EmpireSoldier Owen
+Enteron Anabente
+EVE Moon Creater
+Ewa3
+FaceKingGeorge IV
+Father TR03
+ffffffax
+ForAeon
+forcelong
+forcepanda
+Gallente Citizen 857
+General XAN
+George Mante
+Giperboreec
+Gryuoma
+Hammond-ovo
+Harry Sphincter
+Hertzer Herrick
+HeZiRui
+HopeForBetterFuture
+Hoshiguma
+IAmSlartibartfast
+Igloo420
+iLLegaLe trans
+imminer1
+Irey Noxx
+JaeDong Crew
+JattiKaurShergill
+Jeffrey 01
+jesdon cape
+Jett Astra
+jian jame0
+Jian-james
+JJ SoulMate
+Johnnny B
+Joy Sunstrider
+Joyce Trading
+Jubah Musanji
+Jukio
+Jumping Gurl
+Jxin
+Kaaasss
+Kammu
+Kantaki Aoke
+Karu Kasenumi
+Kev Lar
+kiddi captain
+killer boy
+Kim Myongsuk
+Kira Babe
+Kosler
+Kotik Rocky
+Kuben Alabel
+Kushasai Kion
+Kyrsan
+L3nch3n
+Lara Thandirel
+laredo
+Leckdock
+Leykab
+LiaoZiRui
+lingzai2
+LinZiRui
+liotats
+Little wind
+Lord Brummer
+LYG xiaozheng
+Lyrial Era
+MADENCI999
+Majestiic
+Major Killz
+MakuAkizuki
+mamimami hon
+Mamour Moud Hemah
+Manazuru
+McF33
+Mefras Sargo
+Midemus
+mike4587
+minermonkey
+Miss LuLu
+Mojihito
+MrMucuk Mucuk
+MSXH
+msxh6
+my clone
+Newt Inlocal
+NF 404
+niewi-Drakoryn
+niewii-Astraleo
+niewii-Astravyn
+niewii-Echo
+niewii-Miraitowa
+niewii-starrism
+niewii8866
+niewii8888
+nifter
+Nirvanah Joringer
+Not A Cookie
+Nouze
+Olivia Pillgrove
+Onijiang
+paper clipcc
+Pere Pezh Nick
+pifa laguna
+Pikachu Detective
+PUFU Avalhar
+Purgatori
+Pvt-Goldman 501st
+Rabbi Palpatine
+Renie Black
+Rils
+Riusay Issier
+RizR Porok
+RockApogee
+RockPeak
+RockSummit
+Rus Kicks
+Santraginus V
+Saveken Viliana
+scrappy sally
+Selere
+Self Righteous
+selsa parissa
+Sergej L4
+Sergej LED
+shanhu
+Silent81
+SilentSchof
+Sloom25
+Soljisk
+Sr Chris
+Ssirc
+Stanley Phillip Gold
+Stoschek
+Super Marine
+syduck
+Tahleen
+Tannikal
+tao zi paopao
+tao zi paopao1
+Taphos Enceladus
+The Grim Reaper9
+the POP
+Tig Random
+Time Dilation
+tolstije schechki
+Trajano Tercios
+TYRW-08
+unrealk10
+v-Hammond-v
+VacSS
+Valonia
+Vanokc Alland
+Vict0r Charante
+villaconejo1
+vitamincc Amatin
+Vladika Logos
+Vleyzine Adoulin
+Wanda d'Hauler
+WhyYouSoFW
+wicked235
+Wirbel
+WLing super
+Xaivada Skywalker
+Xiao bai2
+xiaoranran
+XingLeng
+Yorshka AGIOS
+yy yy
+yy9
+yy9999999
+ZuoYeXingLeng
 ```
