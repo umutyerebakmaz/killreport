@@ -1,5 +1,7 @@
 import type { GraphQLResolveInfo } from 'graphql';
 import type { CorporationHistoryRow } from '@services/character/character-corporation-history.service';
+import type { StoredIntelReport as StoredIntelReportModel } from '@services/intel/intel-share.service';
+import type { IntelResult as IntelResultModel, IntelDscanResult as IntelDscanResultModel, IntelShip as IntelShipModel, IntelShipGroup as IntelShipGroupModel, IntelTypeCount as IntelTypeCountModel, IntelLocalResult as IntelLocalResultModel, IntelLocalGroup as IntelLocalGroupModel, IntelPilotResult as IntelPilotResultModel, IntelShipUse as IntelShipUseModel } from '@services/intel/types';
 export type Maybe<T> = T | null;
 export type InputMaybe<T> = Maybe<T>;
 export type Exact<T extends { [key: string]: unknown }> = { [K in keyof T]: T[K] };
@@ -643,6 +645,141 @@ export type FittingSlot = {
   slotIndex: Scalars['Int']['output'];
 };
 
+export type IntelDscan = {
+  __typename?: 'IntelDscan';
+  capitalCount: Scalars['Int']['output'];
+  /** Capital ships one by one, nearest first. */
+  capitals: Array<IntelShip>;
+  offGrid: Scalars['Int']['output'];
+  onGrid: Scalars['Int']['output'];
+  otherCount: Scalars['Int']['output'];
+  shipCount: Scalars['Int']['output'];
+  shipGroups: Array<IntelShipGroup>;
+  /** Found from the celestials in the scan, when there are any. */
+  solarSystem?: Maybe<SolarSystem>;
+  structureCount: Scalars['Int']['output'];
+  structures: Array<IntelTypeCount>;
+  /** On-grid plus off-grid objects; celestials are not counted. */
+  total: Scalars['Int']['output'];
+  /** Type IDs Killreport does not know. */
+  unknownTypeCount: Scalars['Int']['output'];
+};
+
+export type IntelLocal = {
+  __typename?: 'IntelLocal';
+  groups: Array<IntelLocalGroup>;
+  pilotCount: Scalars['Int']['output'];
+  pilots: Array<IntelPilot>;
+  /** Pilots Killreport has no record of; they are left out of the groups. */
+  unknownCount: Scalars['Int']['output'];
+};
+
+export type IntelLocalGroup = {
+  __typename?: 'IntelLocalGroup';
+  /** Set when the group is an alliance. */
+  alliance?: Maybe<Alliance>;
+  /** Set when the group is a corporation without an alliance. */
+  corporation?: Maybe<Corporation>;
+  /** The group's kills in the last 30 days. */
+  kills30d: Scalars['Int']['output'];
+  pilotCount: Scalars['Int']['output'];
+};
+
+export type IntelPilot = {
+  __typename?: 'IntelPilot';
+  alliance?: Maybe<Alliance>;
+  character?: Maybe<Character>;
+  corporation?: Maybe<Corporation>;
+  /** D-scan ships whose name holds this pilot's name. */
+  dscanShips: Array<Type>;
+  flags: Array<IntelPilotFlag>;
+  /** Kill ISK / (kill ISK + loss ISK), 0..1; null without either. */
+  iskEfficiency30d?: Maybe<Scalars['Float']['output']>;
+  kills30d: Scalars['Int']['output'];
+  /** The pilot's latest killmail in the last 30 days, ISO 8601, UTC. */
+  lastActivity?: Maybe<Scalars['String']['output']>;
+  losses30d: Scalars['Int']['output'];
+  name: Scalars['String']['output'];
+  /** Solo kills / kills, 0..1; null without kills. */
+  soloRatio30d?: Maybe<Scalars['Float']['output']>;
+  status: IntelPilotStatus;
+  /** The three ships flown most. */
+  topShips: Array<IntelShipUse>;
+};
+
+export enum IntelPilotFlag {
+  /** Flew a Black Ops battleship in the last 30 days. */
+  BlackOps = 'BLACK_OPS',
+  /** Flew a capital ship in the last 30 days. */
+  Capital = 'CAPITAL',
+  /** Lost a ship fitted with a cyno in the last 30 days. */
+  Cyno = 'CYNO'
+}
+
+export enum IntelPilotStatus {
+  /** Killreport has a record of the pilot. */
+  Found = 'FOUND',
+  /** Killreport has no record of the name. */
+  Unknown = 'UNKNOWN'
+}
+
+export type IntelReport = {
+  __typename?: 'IntelReport';
+  /** ISO 8601, UTC. */
+  createdAt: Scalars['String']['output'];
+  /** ISO 8601, UTC. */
+  expiresAt: Scalars['String']['output'];
+  id: Scalars['ID']['output'];
+  result: IntelResult;
+};
+
+export enum IntelReportTtl {
+  OneDay = 'ONE_DAY',
+  OneHour = 'ONE_HOUR',
+  OneWeek = 'ONE_WEEK'
+}
+
+export type IntelResult = {
+  __typename?: 'IntelResult';
+  /** null when the text had no D-scan line. */
+  dscan?: Maybe<IntelDscan>;
+  /** null when the text had no Local name. */
+  local?: Maybe<IntelLocal>;
+  /** Lines that were neither a D-scan line nor a pilot name. */
+  unrecognizedLines: Scalars['Int']['output'];
+};
+
+export type IntelShip = {
+  __typename?: 'IntelShip';
+  /** null when off grid. */
+  distanceMeters?: Maybe<Scalars['Float']['output']>;
+  /** A local pilot whose name is in the ship's name: a hint, not a fact. */
+  possiblePilot?: Maybe<Scalars['String']['output']>;
+  type: Type;
+};
+
+export type IntelShipGroup = {
+  __typename?: 'IntelShipGroup';
+  count: Scalars['Int']['output'];
+  groupId: Scalars['Int']['output'];
+  groupName: Scalars['String']['output'];
+  types: Array<IntelTypeCount>;
+};
+
+export type IntelShipUse = {
+  __typename?: 'IntelShipUse';
+  count: Scalars['Int']['output'];
+  type: Type;
+};
+
+export type IntelTypeCount = {
+  __typename?: 'IntelTypeCount';
+  count: Scalars['Int']['output'];
+  onGrid: Scalars['Int']['output'];
+  possiblePilots: Array<Scalars['String']['output']>;
+  type: Type;
+};
+
 /** ISK destroyed and lost, each killmail at its full value */
 export type IskTotals = {
   __typename?: 'IskTotals';
@@ -1090,6 +1227,11 @@ export type Mutation = {
   /** Ends another of the user's sessions */
   revokeSession: Scalars['Boolean']['output'];
   setDiscordWebhook: DiscordWebhook;
+  /**
+   * Analyses the text again on the server and stores the result, frozen, for
+   * the chosen time.
+   */
+  shareIntelReport: IntelReport;
   startAllianceSync: StartAllianceSyncPayload;
   startCategorySync: StartCategorySyncPayload;
   startConstellationSync: StartConstellationSyncPayload;
@@ -1160,6 +1302,12 @@ export type MutationSetDiscordWebhookArgs = {
   id: Scalars['Int']['input'];
   type: TrackedEntityType;
   url: Scalars['String']['input'];
+};
+
+
+export type MutationShareIntelReportArgs = {
+  text: Scalars['String']['input'];
+  ttl?: InputMaybe<IntelReportTtl>;
 };
 
 
@@ -1315,6 +1463,14 @@ export type Query = {
   factionTopShipTargets: Array<ShipTopKill>;
   factionTopShips: Array<ShipTopKill>;
   factions: Array<Faction>;
+  /**
+   * Reads a pasted D-scan, Local list or both and returns the intel report.
+   * Stateless: nothing is stored. Fails with BAD_USER_INPUT past the size
+   * limits (200 KB, 2000 D-scan lines, 1500 names).
+   */
+  intelAnalysis: IntelResult;
+  /** A shared report, or null when it expired or never existed. */
+  intelReport?: Maybe<IntelReport>;
   itemGroup?: Maybe<ItemGroup>;
   itemGroups: ItemGroupsResponse;
   /** Fetches a single killmail */
@@ -1654,6 +1810,16 @@ export type QueryFactionTopShipTargetsArgs = {
 export type QueryFactionTopShipsArgs = {
   factionId: Scalars['Int']['input'];
   filter?: InputMaybe<TopTargetFilter>;
+};
+
+
+export type QueryIntelAnalysisArgs = {
+  text: Scalars['String']['input'];
+};
+
+
+export type QueryIntelReportArgs = {
+  id: Scalars['ID']['input'];
 };
 
 
@@ -2819,6 +2985,19 @@ export type ResolversTypes = {
   Float: ResolverTypeWrapper<Scalars['Float']['output']>;
   ID: ResolverTypeWrapper<Scalars['ID']['output']>;
   Int: ResolverTypeWrapper<Scalars['Int']['output']>;
+  IntelDscan: ResolverTypeWrapper<IntelDscanResultModel>;
+  IntelLocal: ResolverTypeWrapper<IntelLocalResultModel>;
+  IntelLocalGroup: ResolverTypeWrapper<IntelLocalGroupModel>;
+  IntelPilot: ResolverTypeWrapper<IntelPilotResultModel>;
+  IntelPilotFlag: IntelPilotFlag;
+  IntelPilotStatus: IntelPilotStatus;
+  IntelReport: ResolverTypeWrapper<StoredIntelReportModel>;
+  IntelReportTtl: IntelReportTtl;
+  IntelResult: ResolverTypeWrapper<IntelResultModel>;
+  IntelShip: ResolverTypeWrapper<IntelShipModel>;
+  IntelShipGroup: ResolverTypeWrapper<IntelShipGroupModel>;
+  IntelShipUse: ResolverTypeWrapper<IntelShipUseModel>;
+  IntelTypeCount: ResolverTypeWrapper<IntelTypeCountModel>;
   IskTotals: ResolverTypeWrapper<IskTotals>;
   ItemGroup: ResolverTypeWrapper<ItemGroup>;
   ItemGroupFilter: ItemGroupFilter;
@@ -2998,6 +3177,16 @@ export type ResolversParentTypes = {
   Float: Scalars['Float']['output'];
   ID: Scalars['ID']['output'];
   Int: Scalars['Int']['output'];
+  IntelDscan: IntelDscanResultModel;
+  IntelLocal: IntelLocalResultModel;
+  IntelLocalGroup: IntelLocalGroupModel;
+  IntelPilot: IntelPilotResultModel;
+  IntelReport: StoredIntelReportModel;
+  IntelResult: IntelResultModel;
+  IntelShip: IntelShipModel;
+  IntelShipGroup: IntelShipGroupModel;
+  IntelShipUse: IntelShipUseModel;
+  IntelTypeCount: IntelTypeCountModel;
   IskTotals: IskTotals;
   ItemGroup: ItemGroup;
   ItemGroupFilter: ItemGroupFilter;
@@ -3497,6 +3686,89 @@ export type FittingSlotResolvers<ContextType = any, ParentType extends Resolvers
   slotIndex?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
 };
 
+export type IntelDscanResolvers<ContextType = any, ParentType extends ResolversParentTypes['IntelDscan'] = ResolversParentTypes['IntelDscan']> = {
+  capitalCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  capitals?: Resolver<Array<ResolversTypes['IntelShip']>, ParentType, ContextType>;
+  offGrid?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  onGrid?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  otherCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  shipCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  shipGroups?: Resolver<Array<ResolversTypes['IntelShipGroup']>, ParentType, ContextType>;
+  solarSystem?: Resolver<Maybe<ResolversTypes['SolarSystem']>, ParentType, ContextType>;
+  structureCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  structures?: Resolver<Array<ResolversTypes['IntelTypeCount']>, ParentType, ContextType>;
+  total?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  unknownTypeCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+};
+
+export type IntelLocalResolvers<ContextType = any, ParentType extends ResolversParentTypes['IntelLocal'] = ResolversParentTypes['IntelLocal']> = {
+  groups?: Resolver<Array<ResolversTypes['IntelLocalGroup']>, ParentType, ContextType>;
+  pilotCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  pilots?: Resolver<Array<ResolversTypes['IntelPilot']>, ParentType, ContextType>;
+  unknownCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+};
+
+export type IntelLocalGroupResolvers<ContextType = any, ParentType extends ResolversParentTypes['IntelLocalGroup'] = ResolversParentTypes['IntelLocalGroup']> = {
+  alliance?: Resolver<Maybe<ResolversTypes['Alliance']>, ParentType, ContextType>;
+  corporation?: Resolver<Maybe<ResolversTypes['Corporation']>, ParentType, ContextType>;
+  kills30d?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  pilotCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+};
+
+export type IntelPilotResolvers<ContextType = any, ParentType extends ResolversParentTypes['IntelPilot'] = ResolversParentTypes['IntelPilot']> = {
+  alliance?: Resolver<Maybe<ResolversTypes['Alliance']>, ParentType, ContextType>;
+  character?: Resolver<Maybe<ResolversTypes['Character']>, ParentType, ContextType>;
+  corporation?: Resolver<Maybe<ResolversTypes['Corporation']>, ParentType, ContextType>;
+  dscanShips?: Resolver<Array<ResolversTypes['Type']>, ParentType, ContextType>;
+  flags?: Resolver<Array<ResolversTypes['IntelPilotFlag']>, ParentType, ContextType>;
+  iskEfficiency30d?: Resolver<Maybe<ResolversTypes['Float']>, ParentType, ContextType>;
+  kills30d?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  lastActivity?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  losses30d?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  name?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  soloRatio30d?: Resolver<Maybe<ResolversTypes['Float']>, ParentType, ContextType>;
+  status?: Resolver<ResolversTypes['IntelPilotStatus'], ParentType, ContextType>;
+  topShips?: Resolver<Array<ResolversTypes['IntelShipUse']>, ParentType, ContextType>;
+};
+
+export type IntelReportResolvers<ContextType = any, ParentType extends ResolversParentTypes['IntelReport'] = ResolversParentTypes['IntelReport']> = {
+  createdAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  expiresAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  result?: Resolver<ResolversTypes['IntelResult'], ParentType, ContextType>;
+};
+
+export type IntelResultResolvers<ContextType = any, ParentType extends ResolversParentTypes['IntelResult'] = ResolversParentTypes['IntelResult']> = {
+  dscan?: Resolver<Maybe<ResolversTypes['IntelDscan']>, ParentType, ContextType>;
+  local?: Resolver<Maybe<ResolversTypes['IntelLocal']>, ParentType, ContextType>;
+  unrecognizedLines?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+};
+
+export type IntelShipResolvers<ContextType = any, ParentType extends ResolversParentTypes['IntelShip'] = ResolversParentTypes['IntelShip']> = {
+  distanceMeters?: Resolver<Maybe<ResolversTypes['Float']>, ParentType, ContextType>;
+  possiblePilot?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  type?: Resolver<ResolversTypes['Type'], ParentType, ContextType>;
+};
+
+export type IntelShipGroupResolvers<ContextType = any, ParentType extends ResolversParentTypes['IntelShipGroup'] = ResolversParentTypes['IntelShipGroup']> = {
+  count?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  groupId?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  groupName?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  types?: Resolver<Array<ResolversTypes['IntelTypeCount']>, ParentType, ContextType>;
+};
+
+export type IntelShipUseResolvers<ContextType = any, ParentType extends ResolversParentTypes['IntelShipUse'] = ResolversParentTypes['IntelShipUse']> = {
+  count?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  type?: Resolver<ResolversTypes['Type'], ParentType, ContextType>;
+};
+
+export type IntelTypeCountResolvers<ContextType = any, ParentType extends ResolversParentTypes['IntelTypeCount'] = ResolversParentTypes['IntelTypeCount']> = {
+  count?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  onGrid?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  possiblePilots?: Resolver<Array<ResolversTypes['String']>, ParentType, ContextType>;
+  type?: Resolver<ResolversTypes['Type'], ParentType, ContextType>;
+};
+
 export type IskTotalsResolvers<ContextType = any, ParentType extends ResolversParentTypes['IskTotals'] = ResolversParentTypes['IskTotals']> = {
   iskDestroyed?: Resolver<ResolversTypes['Float'], ParentType, ContextType>;
   iskLost?: Resolver<ResolversTypes['Float'], ParentType, ContextType>;
@@ -3704,6 +3976,7 @@ export type MutationResolvers<ContextType = any, ParentType extends ResolversPar
   removeDiscordWebhook?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType, RequireFields<MutationRemoveDiscordWebhookArgs, 'id' | 'type'>>;
   revokeSession?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType, RequireFields<MutationRevokeSessionArgs, 'id'>>;
   setDiscordWebhook?: Resolver<ResolversTypes['DiscordWebhook'], ParentType, ContextType, RequireFields<MutationSetDiscordWebhookArgs, 'id' | 'type' | 'url'>>;
+  shareIntelReport?: Resolver<ResolversTypes['IntelReport'], ParentType, ContextType, RequireFields<MutationShareIntelReportArgs, 'text' | 'ttl'>>;
   startAllianceSync?: Resolver<ResolversTypes['StartAllianceSyncPayload'], ParentType, ContextType, RequireFields<MutationStartAllianceSyncArgs, 'input'>>;
   startCategorySync?: Resolver<ResolversTypes['StartCategorySyncPayload'], ParentType, ContextType, RequireFields<MutationStartCategorySyncArgs, 'input'>>;
   startConstellationSync?: Resolver<ResolversTypes['StartConstellationSyncPayload'], ParentType, ContextType, RequireFields<MutationStartConstellationSyncArgs, 'input'>>;
@@ -3793,6 +4066,8 @@ export type QueryResolvers<ContextType = any, ParentType extends ResolversParent
   factionTopShipTargets?: Resolver<Array<ResolversTypes['ShipTopKill']>, ParentType, ContextType, RequireFields<QueryFactionTopShipTargetsArgs, 'factionId'>>;
   factionTopShips?: Resolver<Array<ResolversTypes['ShipTopKill']>, ParentType, ContextType, RequireFields<QueryFactionTopShipsArgs, 'factionId'>>;
   factions?: Resolver<Array<ResolversTypes['Faction']>, ParentType, ContextType>;
+  intelAnalysis?: Resolver<ResolversTypes['IntelResult'], ParentType, ContextType, RequireFields<QueryIntelAnalysisArgs, 'text'>>;
+  intelReport?: Resolver<Maybe<ResolversTypes['IntelReport']>, ParentType, ContextType, RequireFields<QueryIntelReportArgs, 'id'>>;
   itemGroup?: Resolver<Maybe<ResolversTypes['ItemGroup']>, ParentType, ContextType, RequireFields<QueryItemGroupArgs, 'id'>>;
   itemGroups?: Resolver<ResolversTypes['ItemGroupsResponse'], ParentType, ContextType, Partial<QueryItemGroupsArgs>>;
   killmail?: Resolver<Maybe<ResolversTypes['Killmail']>, ParentType, ContextType, RequireFields<QueryKillmailArgs, 'id'>>;
@@ -4380,6 +4655,16 @@ export type Resolvers<ContextType = any> = {
   Fitting?: FittingResolvers<ContextType>;
   FittingModule?: FittingModuleResolvers<ContextType>;
   FittingSlot?: FittingSlotResolvers<ContextType>;
+  IntelDscan?: IntelDscanResolvers<ContextType>;
+  IntelLocal?: IntelLocalResolvers<ContextType>;
+  IntelLocalGroup?: IntelLocalGroupResolvers<ContextType>;
+  IntelPilot?: IntelPilotResolvers<ContextType>;
+  IntelReport?: IntelReportResolvers<ContextType>;
+  IntelResult?: IntelResultResolvers<ContextType>;
+  IntelShip?: IntelShipResolvers<ContextType>;
+  IntelShipGroup?: IntelShipGroupResolvers<ContextType>;
+  IntelShipUse?: IntelShipUseResolvers<ContextType>;
+  IntelTypeCount?: IntelTypeCountResolvers<ContextType>;
   IskTotals?: IskTotalsResolvers<ContextType>;
   ItemGroup?: ItemGroupResolvers<ContextType>;
   ItemGroupsResponse?: ItemGroupsResponseResolvers<ContextType>;

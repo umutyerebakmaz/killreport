@@ -572,6 +572,150 @@ type FittingSlot {
   slotIndex: Int!
 }
 
+type IntelDscan {
+  capitalCount: Int!
+
+  """Capital ships one by one, nearest first."""
+  capitals: [IntelShip!]!
+  offGrid: Int!
+  onGrid: Int!
+  otherCount: Int!
+  shipCount: Int!
+  shipGroups: [IntelShipGroup!]!
+
+  """Found from the celestials in the scan, when there are any."""
+  solarSystem: SolarSystem
+  structureCount: Int!
+  structures: [IntelTypeCount!]!
+
+  """On-grid plus off-grid objects; celestials are not counted."""
+  total: Int!
+
+  """Type IDs Killreport does not know."""
+  unknownTypeCount: Int!
+}
+
+type IntelLocal {
+  groups: [IntelLocalGroup!]!
+  pilotCount: Int!
+  pilots: [IntelPilot!]!
+
+  """Pilots Killreport has no record of; they are left out of the groups."""
+  unknownCount: Int!
+}
+
+type IntelLocalGroup {
+  """Set when the group is an alliance."""
+  alliance: Alliance
+
+  """Set when the group is a corporation without an alliance."""
+  corporation: Corporation
+
+  """The group's kills in the last 30 days."""
+  kills30d: Int!
+  pilotCount: Int!
+}
+
+type IntelPilot {
+  alliance: Alliance
+  character: Character
+  corporation: Corporation
+
+  """D-scan ships whose name holds this pilot's name."""
+  dscanShips: [Type!]!
+  flags: [IntelPilotFlag!]!
+
+  """Kill ISK / (kill ISK + loss ISK), 0..1; null without either."""
+  iskEfficiency30d: Float
+  kills30d: Int!
+
+  """The pilot's latest killmail in the last 30 days, ISO 8601, UTC."""
+  lastActivity: String
+  losses30d: Int!
+  name: String!
+
+  """Solo kills / kills, 0..1; null without kills."""
+  soloRatio30d: Float
+  status: IntelPilotStatus!
+
+  """The three ships flown most."""
+  topShips: [IntelShipUse!]!
+}
+
+enum IntelPilotFlag {
+  """Flew a Black Ops battleship in the last 30 days."""
+  BLACK_OPS
+
+  """Flew a capital ship in the last 30 days."""
+  CAPITAL
+
+  """Lost a ship fitted with a cyno in the last 30 days."""
+  CYNO
+}
+
+enum IntelPilotStatus {
+  """Killreport has a record of the pilot."""
+  FOUND
+
+  """Killreport has no record of the name."""
+  UNKNOWN
+}
+
+type IntelReport {
+  """ISO 8601, UTC."""
+  createdAt: String!
+
+  """ISO 8601, UTC."""
+  expiresAt: String!
+  id: ID!
+  result: IntelResult!
+}
+
+enum IntelReportTtl {
+  ONE_DAY
+  ONE_HOUR
+  ONE_WEEK
+}
+
+type IntelResult {
+  """null when the text had no D-scan line."""
+  dscan: IntelDscan
+
+  """null when the text had no Local name."""
+  local: IntelLocal
+
+  """Lines that were neither a D-scan line nor a pilot name."""
+  unrecognizedLines: Int!
+}
+
+type IntelShip {
+  """null when off grid."""
+  distanceMeters: Float
+
+  """A local pilot whose name is in the ship's name: a hint, not a fact."""
+  possiblePilot: String
+  type: Type!
+}
+
+type IntelShipGroup {
+  count: Int!
+  groupId: Int!
+  groupName: String!
+  types: [IntelTypeCount!]!
+}
+
+type IntelShipUse {
+  count: Int!
+  type: Type!
+}
+
+type IntelTypeCount {
+  count: Int!
+  onGrid: Int!
+  possiblePilots: [String!]!
+  type: Type!
+}
+
 """ISK destroyed and lost, each killmail at its full value"""
 type IskTotals {
   iskDestroyed: Float!
@@ -1072,6 +1216,12 @@ type Mutation {
   """Ends another of the user's sessions"""
   revokeSession(id: ID!): Boolean!
   setDiscordWebhook(id: Int!, type: TrackedEntityType!, url: String!): DiscordWebhook!
+
+  """
+  Analyses the text again on the server and stores the result, frozen, for
+  the chosen time.
+  """
+  shareIntelReport(text: String!, ttl: IntelReportTtl = ONE_DAY): IntelReport!
   startAllianceSync(input: StartAllianceSyncInput!): StartAllianceSyncPayload!
   startCategorySync(input: StartCategorySyncInput!): StartCategorySyncPayload!
   startConstellationSync(input: StartConstellationSyncInput!): StartConstellationSyncPayload!
@@ -1181,6 +1331,16 @@ type Query {
   factionTopShipTargets(factionId: Int!, filter: TopTargetFilter): [ShipTopKill!]!
   factionTopShips(factionId: Int!, filter: TopTargetFilter): [ShipTopKill!]!
   factions: [Faction!]!
+
+  """
+  Reads a pasted D-scan, Local list or both and returns the intel report.
+  Stateless: nothing is stored. Fails with BAD_USER_INPUT past the size
+  limits (200 KB, 2000 D-scan lines, 1500 names).
+  """
+  intelAnalysis(text: String!): IntelResult!
+
+  """A shared report, or null when it expired or never existed."""
+  intelReport(id: ID!): IntelReport
   itemGroup(id: Int!): ItemGroup
   itemGroups(filter: ItemGroupFilter): ItemGroupsResponse!
 

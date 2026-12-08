@@ -17,6 +17,24 @@ const config: CodegenConfig = {
         mappers: {
           CharacterCorporationHistory:
             '@services/character/character-corporation-history.service#CorporationHistoryRow',
+          IntelReport:
+            '@services/intel/intel-share.service#StoredIntelReport as StoredIntelReportModel',
+          IntelResult: '@services/intel/types#IntelResult as IntelResultModel',
+          IntelDscan:
+            '@services/intel/types#IntelDscanResult as IntelDscanResultModel',
+          IntelShip: '@services/intel/types#IntelShip as IntelShipModel',
+          IntelShipGroup:
+            '@services/intel/types#IntelShipGroup as IntelShipGroupModel',
+          IntelTypeCount:
+            '@services/intel/types#IntelTypeCount as IntelTypeCountModel',
+          IntelLocal:
+            '@services/intel/types#IntelLocalResult as IntelLocalResultModel',
+          IntelLocalGroup:
+            '@services/intel/types#IntelLocalGroup as IntelLocalGroupModel',
+          IntelPilot:
+            '@services/intel/types#IntelPilotResult as IntelPilotResultModel',
+          IntelShipUse:
+            '@services/intel/types#IntelShipUse as IntelShipUseModel',
         },
       },
     },
