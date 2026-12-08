@@ -12,8 +12,8 @@ import prismaWorker from '@services/prisma-worker';
 
 /** This stream's row. */
 export const STREAM = 'r2z2';
-/** 404s in a row, with the head ahead, before a number is skipped. */
-export const TRIES = 3;
+/** 404s in a row at the same number before sequence.json is asked. */
+export const HEAD_EVERY = 10;
 /** Skips in a row before jumping to the head. */
 export const SKIPS = 10;
 
@@ -36,7 +36,7 @@ export async function saveCursor(sequence: number, now: Date): Promise<void> {
 
 /** The run of misses so far. A found killmail resets it. */
 export interface Gap {
-  tries: number;
+  misses: number;
   skipped: number;
 }
 
@@ -46,24 +46,33 @@ export type Step =
   | { kind: 'jump'; next: number };
 
 export function emptyGap(): Gap {
-  return { tries: 0, skipped: 0 };
+  return { misses: 0, skipped: 0 };
 }
 
 /**
- * A 404 at `current`, with `head` as sequence.json gave it. A missing file
- * may be a gap, an expired file, or one not readable yet; a skipped number
- * leaves no trace, so it is skipped only after `TRIES` answers with the head
- * ahead. `SKIPS` skips in a row mean the saved number has fallen out of what
- * R2Z2 keeps: jump to the head.
+ * A 404 at our number; `true` when it is time to ask sequence.json and pass
+ * the head to `onHead`, otherwise wait. Most 404s only mean nothing new yet,
+ * and R2Z2 temporarily blocks an IP for excessive 404s or sequence.json
+ * requests, so the head is asked once per `HEAD_EVERY` 404s — about a minute
+ * at the 6 s idle wait. The count restarts here, so a sequence.json that
+ * fails is not asked again on the very next 404.
  */
-export function onNotFound(gap: Gap, current: number, head: number): Step {
-  if (head <= current) {
-    gap.tries = 0;
-    return { kind: 'wait' };
-  }
-  gap.tries += 1;
-  if (gap.tries < TRIES) return { kind: 'wait' };
-  gap.tries = 0;
+export function onNotFound(gap: Gap): boolean {
+  gap.misses += 1;
+  if (gap.misses < HEAD_EVERY) return false;
+  gap.misses = 0;
+  return true;
+}
+
+/**
+ * The head after `HEAD_EVERY` 404s at `current`. A missing file may be a
+ * gap, an expired file, or one not readable yet; a skipped number leaves no
+ * trace, so it is skipped only when the head is ahead after that minute.
+ * `SKIPS` skips in a row mean the saved number has fallen out of what R2Z2
+ * keeps: jump to the head.
+ */
+export function onHead(gap: Gap, current: number, head: number): Step {
+  if (head <= current) return { kind: 'wait' };
   gap.skipped += 1;
   if (gap.skipped === SKIPS) {
     gap.skipped = 0;
@@ -74,6 +83,6 @@ export function onNotFound(gap: Gap, current: number, head: number): Step {
 
 /** A file was there: the misses are over. */
 export function onFound(gap: Gap): void {
-  gap.tries = 0;
+  gap.misses = 0;
   gap.skipped = 0;
 }

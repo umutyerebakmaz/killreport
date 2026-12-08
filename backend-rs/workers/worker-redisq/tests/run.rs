@@ -189,10 +189,11 @@ stream_test!(
 );
 
 stream_test!(
-    a_404_with_the_head_behind_waits_six_seconds,
+    a_404_waits_six_seconds_without_asking_the_head,
     |pool: PgPool| async move {
+        // No sequence.json mock: asking it would 404 and fail the step.
         let (r2z2, esi) = (MockServer::start().await, MockServer::start().await);
-        head(&r2z2, SEQ).await;
+        cursor::save(&pool, SEQ, noon()).await.unwrap();
         file(&r2z2, SEQ, ResponseTemplate::new(404), 1).await;
         let mut stream = start(&pool, &r2z2, &esi).await;
 
@@ -204,22 +205,25 @@ stream_test!(
 );
 
 stream_test!(
-    a_404_with_the_head_ahead_skips_on_the_third_try_and_saves,
+    a_404_with_the_head_ahead_skips_on_the_tenth_try_and_saves,
     |pool: PgPool| async move {
         let (r2z2, esi) = (MockServer::start().await, MockServer::start().await);
-        head(&r2z2, SEQ + 5).await;
+        Mock::given(method("GET"))
+            .and(path("/sequence.json"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "sequence": SEQ + 5 })))
+            .expect(1)
+            .mount(&r2z2)
+            .await;
         cursor::save(&pool, SEQ, noon()).await.unwrap();
-        file(&r2z2, SEQ, ResponseTemplate::new(404), 3).await;
+        file(&r2z2, SEQ, ResponseTemplate::new(404), 10).await;
         let mut stream = start(&pool, &r2z2, &esi).await;
 
-        assert_eq!(
-            stream.step(&Recorder::default(), noon()).await.unwrap(),
-            Tick::Empty
-        );
-        assert_eq!(
-            stream.step(&Recorder::default(), noon()).await.unwrap(),
-            Tick::Empty
-        );
+        for _ in 0..9 {
+            assert_eq!(
+                stream.step(&Recorder::default(), noon()).await.unwrap(),
+                Tick::Empty
+            );
+        }
         let tick = stream.step(&Recorder::default(), noon()).await.unwrap();
 
         assert_eq!(tick, Tick::Skipped);
@@ -254,8 +258,26 @@ stream_test!(rate_limited_waits_five_seconds, |pool: PgPool| async move {
     let mut stream = start(&pool, &r2z2, &esi).await;
 
     let tick = stream.step(&Recorder::default(), noon()).await.unwrap();
-    assert_eq!(tick, Tick::RateLimited);
+    assert_eq!(
+        tick,
+        Tick::RateLimited {
+            wait: Duration::from_secs(5)
+        }
+    );
     assert_eq!(tick.delay(), Duration::from_secs(5));
+    assert_eq!(stream.sequence(), SEQ);
+});
+
+stream_test!(a_temporary_block_waits_an_hour, |pool: PgPool| async move {
+    let (r2z2, esi) = (MockServer::start().await, MockServer::start().await);
+    head(&r2z2, SEQ).await;
+    let blocked =
+        ResponseTemplate::new(429).set_body_json(json!({ "error": "temporarily_blocked" }));
+    file(&r2z2, SEQ, blocked, 1).await;
+    let mut stream = start(&pool, &r2z2, &esi).await;
+
+    let tick = stream.step(&Recorder::default(), noon()).await.unwrap();
+    assert_eq!(tick.delay(), Duration::from_secs(3600));
     assert_eq!(stream.sequence(), SEQ);
 });
 

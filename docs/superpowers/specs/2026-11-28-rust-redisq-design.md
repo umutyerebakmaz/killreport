@@ -74,23 +74,33 @@ Migration `backend/prisma/CLAUDE.md`'deki diff-and-deploy yöntemiyle yazılır.
 
 ### 2. 404 ve kayıp dosyalar
 
-404'te `sequence.json` okunur:
+> **2026-12-08 güncellemesi:** İlk sürüm her 404'te `sequence.json` okuyordu.
+> Akış başa yetişince bu, saatte ~600 adet 404 ve ~600 adet `sequence.json`
+> demek; R2Z2 IP'yi "excessive 404 responses or sequence.json requests"
+> gerekçesiyle bir saat engelledi (`429`, `"error": "temporarily_blocked"`).
+> Kural aşağıdaki hâline getirildi; 403/429 bekleme süresi de değişti.
 
-- Baş (head) ≤ bizim numara: yeni killmail yok, 6 sn bekle, aynı numarayı dene
-  (bugünkü gibi).
+404'te 6 sn beklenir ve aynı numara yeniden denenir. `sequence.json` yalnızca
+aynı numarada art arda **10** 404'ten sonra (yaklaşık 1 dakika) bir kez okunur;
+sayaç okumadan önce sıfırlanır, böylece başarısız bir `sequence.json` bir
+sonraki 404'te hemen tekrar istenmez:
+
+- Baş (head) ≤ bizim numara: yeni killmail yok, beklemeye devam.
 - Baş > bizim numara: dosya ya numarada boşluk, ya R2Z2 artık tutmuyor, ya da
   henüz her yerde okunur hâle gelmemiş (R2Z2 statik dosya sunuyor, baş dosyadan
   önce ilerleyebilir). Atlanmış bir numara hiçbir iz bırakmaz (ID yok, refs'e
-  yazılamaz), bu yüzden hemen atlanmaz: aynı numara 6 sn arayla **3 kez** 404
-  verir ve baş her seferinde ileride kalırsa atlanır (uyarı loglanır), 100 ms
-  sonra devam.
+  yazılamaz), bu yüzden hemen atlanmaz: aynı numara 1 dakika boyunca 404
+  verdikten sonra baş hâlâ ileride ise atlanır (uyarı loglanır), 100 ms sonra
+  devam.
 - Art arda 10 numara bu yolla atlandıysa kayıtlı numara R2Z2'nin tuttuğu
   aralığın dışında kalmıştır: başa atlanır (uyarı loglanır). Böylece günlerce
   eski bir numara binlerce istekle tek tek yürümez. Arada bir 200 sayacı
   sıfırlar. (Benim kararım; R2Z2'nin ne kadar süre tuttuğu belgede yazmıyor, bu
   kural iki durumda da doğru davranır.)
 
-403/429 bugünkü gibi: 5 sn bekler, ilerlemez. Ağ/5xx hataları da bugünkü gibi:
+403/429'da ilerlemez ve R2Z2'nin istediği kadar bekler: `Retry-After` varsa o
+kadar, gövde `"error": "temporarily_blocked"` ise 1 saat, ikisi de yoksa 5 sn.
+Log satırı durum kodunu ve bekleme süresini yazar. Ağ/5xx hataları da bugünkü gibi:
 ilerlemez, her hatadan sonra 100 ms, art arda her 5. hatada 5 sn bekler
 (`worker-redisq-stream.ts:146-165`).
 
@@ -201,8 +211,10 @@ redisq için geçerli.
 - `pubsub`: Redis koptuktan sonra yayın yeniden bağlanır (ignored, gerçek Redis).
 - `worker-redisq` (wiremock R2Z2 + ESI, `#[sqlx::test]` fixture'ları):
   satır yoksa `sequence.json`'dan başlar; satır varsa oradan; 200'de yazar ve
-  sırayı ilerletir; 404 + baş gerideyse bekler; 404 + baş ilerideyse ilk iki
-  denemede beklemeye devam eder, üçüncüde bir atlar; 10 atlamada başa geçer;
+  sırayı ilerletir; 404'te `sequence.json` okumadan bekler; onuncu 404'te
+  başı bir kez okur, baş gerideyse beklemeye devam eder, ilerideyse atlar; 10
+  atlamada başa geçer; 403/429 `Retry-After`'a, `temporarily_blocked`'da 1
+  saate, yoksa 5 sn'ye uyar;
   okunamayan 200 gövdesi ID varsa refs'e düşer, yoksa atlanır; bozuk ESI
   kopyası ESI'a düşer; ESI de başarısızsa
   `killmail_refs`'e yazar ve ilerler; refs yazılamazsa ilerlemez; eksik

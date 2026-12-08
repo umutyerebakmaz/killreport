@@ -14,7 +14,8 @@
  * 2. Poll /ephemeral/{sequence}.json, incrementing sequence on each hit
  *    - 200 → killmail payload (killmail_id + hash + esi + zkb), advance sequence
  *    - 404 → no killmail at this sequence yet, wait >= 6s and retry same sequence;
- *      a number the head has passed is skipped after three tries (stream-cursor.ts)
+ *      sequence.json is asked once per ten 404s in a row, and a number the head
+ *      has passed is skipped then (stream-cursor.ts)
  *    The sequence is saved after every settled killmail, so a restart loses none.
  * 3. Use the ESI killmail already embedded in the payload; fall back to fetching
  *    it from ESI by ID+hash only if that embedded copy is missing or malformed
@@ -24,7 +25,8 @@
  * 5. Repeat indefinitely
  *
  * Rate Limits:
- * - R2Z2: 15 requests per second per IP (aggressive polling risks HTTP 403)
+ * - R2Z2: 15 requests per second per IP (aggressive polling risks HTTP 403);
+ *   excessive 404s or sequence.json requests get the IP blocked for an hour
  * - ESI: no fixed ceiling; esiClient and the limiter pace requests from its headers
  *
  * Usage:
@@ -50,6 +52,7 @@ import {
   emptyGap,
   loadCursor,
   onFound,
+  onHead,
   onNotFound,
   saveCursor,
 } from '@services/redisq/stream-cursor';
@@ -71,6 +74,10 @@ const BACKLOG_DELAY = 100; // 100ms between hits while draining backlog (~10 req
 const EMPTY_DELAY = 6000; // >= 6s wait on 404 (no new killmail yet), per R2Z2 docs
 const MAX_RETRIES = 3;
 const RETRY_DELAY = 5000; // 5 seconds
+// A 403/429 with neither Retry-After nor a block in the body
+const THROTTLE_WAIT = 5000;
+// `temporarily_blocked`: R2Z2 says to retry in one hour
+const BLOCK_WAIT = 3_600_000;
 
 interface RedisQPackage {
   killID: number;
@@ -248,13 +255,30 @@ async function moveTo(sequence: number): Promise<void> {
 }
 
 /**
+ * How long a 403 or 429 asks us to stay away: Retry-After when given, an
+ * hour for a `temporarily_blocked` body (asking sooner only hits the block
+ * again), otherwise `THROTTLE_WAIT`.
+ */
+async function throttleWait(response: Response): Promise<number> {
+  const retryAfter = Number(response.headers.get('retry-after') ?? NaN);
+  if (Number.isInteger(retryAfter) && retryAfter >= 0) return retryAfter * 1000;
+  const body = await response.text().catch(() => '');
+  try {
+    if (JSON.parse(body)?.error === 'temporarily_blocked') return BLOCK_WAIT;
+  } catch {
+    // Not JSON: an ordinary throttle.
+  }
+  return THROTTLE_WAIT;
+}
+
+/**
  * Read the file at the current sequence and settle it; returns how long to
  * wait before the next step. A transport error, a 5xx, or a killmail written
  * nowhere throws, and the sequence stays where it is.
  * - 200 → process, then advance and save
  * - 200 without a killmail ID or hash → log, advance and save
  * - 404 → wait, or skip a number the head has passed (stream-cursor.ts)
- * - 403/429 → back off, do not advance
+ * - 403/429 → back off as long as R2Z2 asks (`throttleWait`), do not advance
  */
 export async function step(): Promise<number> {
   if (currentSequence === null) {
@@ -266,8 +290,9 @@ export async function step(): Promise<number> {
   });
 
   if (response.status === 404) {
+    if (!onNotFound(gap)) return EMPTY_DELAY;
     const head = await fetchHead();
-    const next = onNotFound(gap, current, head);
+    const next = onHead(gap, current, head);
     if (next.kind === 'wait') return EMPTY_DELAY;
     logger.warn(
       next.kind === 'skip'
@@ -278,10 +303,11 @@ export async function step(): Promise<number> {
     return BACKLOG_DELAY;
   }
   if (response.status === 429 || response.status === 403) {
+    const wait = await throttleWait(response);
     logger.warn(
-      `⚠️  rate limited by R2Z2 (${response.status}), backing off...`,
+      `⚠️  rate limited by R2Z2 (${response.status}); waiting ${wait / 1000} s`,
     );
-    return RETRY_DELAY;
+    return wait;
   }
   if (!response.ok) {
     throw new Error(`R2Z2 error: ${response.status} ${response.statusText}`);

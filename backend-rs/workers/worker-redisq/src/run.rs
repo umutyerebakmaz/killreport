@@ -17,14 +17,15 @@ use crate::cursor;
 use crate::outbox::Outbox;
 use crate::process::{Processor, Settled};
 use crate::r2z2::{Poll, R2z2};
-use crate::stream::{on_found, on_not_found, Gap, Step};
+use crate::stream::{on_found, on_head, on_not_found, Gap, Step};
 
 /// After a file was there: drain a backlog at ~10 requests a second, under
 /// R2Z2's 15.
 pub const BACKLOG_DELAY: Duration = Duration::from_millis(100);
 /// After a 404: R2Z2 asks for at least 6 s.
 pub const EMPTY_DELAY: Duration = Duration::from_secs(6);
-/// After a 403 or 429, and after every fifth error in a row.
+/// After every fifth error in a row. A 403 or 429 waits as long as R2Z2
+/// asks (`r2z2::Poll::RateLimited`).
 pub const RETRY_DELAY: Duration = Duration::from_secs(5);
 
 /// What one step did.
@@ -39,7 +40,10 @@ pub enum Tick {
     Skipped,
     /// The saved number was out of R2Z2's range; now at the head.
     Jumped,
-    RateLimited,
+    /// A 403 or 429: stay away for `wait`.
+    RateLimited {
+        wait: Duration,
+    },
 }
 
 impl Tick {
@@ -47,7 +51,7 @@ impl Tick {
     pub fn delay(&self) -> Duration {
         match self {
             Self::Empty => EMPTY_DELAY,
-            Self::RateLimited => RETRY_DELAY,
+            Self::RateLimited { wait } => *wait,
             _ => BACKLOG_DELAY,
         }
     }
@@ -125,13 +129,19 @@ impl Stream {
                 self.move_to(current + 1, now).await?;
                 Ok(Tick::Unreadable)
             }
-            Poll::RateLimited => {
-                warn!("⚠️  rate limited by R2Z2, backing off");
-                Ok(Tick::RateLimited)
+            Poll::RateLimited { status, wait } => {
+                warn!(
+                    "⚠️  rate limited by R2Z2 ({status}); waiting {} s",
+                    wait.as_secs()
+                );
+                Ok(Tick::RateLimited { wait })
             }
             Poll::NotFound => {
+                if !on_not_found(&mut self.gap) {
+                    return Ok(Tick::Empty);
+                }
                 let head = self.r2z2.head().await?;
-                match on_not_found(&mut self.gap, current, head) {
+                match on_head(&mut self.gap, current, head) {
                     Step::Wait => Ok(Tick::Empty),
                     Step::Skip(next) => {
                         warn!("⚠️  sequence {current} missing with the head at {head}; skipped");

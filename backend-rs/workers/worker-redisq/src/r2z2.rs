@@ -36,9 +36,18 @@ pub enum Poll {
     Unreadable(String),
     /// No file at this sequence (yet).
     NotFound,
-    /// 403 or 429: back off without advancing.
-    RateLimited,
+    /// 403 or 429: back off for `wait` without advancing.
+    RateLimited {
+        status: u16,
+        wait: Duration,
+    },
 }
+
+/// A 403 or 429 with neither `Retry-After` nor a block in the body.
+pub const THROTTLE_WAIT: Duration = Duration::from_secs(5);
+/// `temporarily_blocked`: R2Z2 says to retry in one hour, and asking sooner
+/// only hits the block again.
+pub const BLOCK_WAIT: Duration = Duration::from_secs(3600);
 
 pub struct R2z2 {
     http: reqwest::Client,
@@ -82,12 +91,39 @@ impl R2z2 {
         let response = self.http.get(&url).send().await?;
         match response.status() {
             StatusCode::NOT_FOUND => return Ok(Poll::NotFound),
-            StatusCode::FORBIDDEN | StatusCode::TOO_MANY_REQUESTS => return Ok(Poll::RateLimited),
+            status @ (StatusCode::FORBIDDEN | StatusCode::TOO_MANY_REQUESTS) => {
+                let retry_after = response
+                    .headers()
+                    .get(reqwest::header::RETRY_AFTER)
+                    .and_then(|v| v.to_str().ok())
+                    .and_then(|v| v.trim().parse::<u64>().ok());
+                // A body that cannot be read is treated as no body.
+                let body = response.bytes().await.unwrap_or_default();
+                return Ok(Poll::RateLimited {
+                    status: status.as_u16(),
+                    wait: throttle_wait(retry_after, &body),
+                });
+            }
             status if !status.is_success() => bail!("R2Z2 {sequence}: {status}"),
             _ => {}
         }
         let body = response.bytes().await?;
         Ok(parse(&body))
+    }
+}
+
+/// How long a 403 or 429 asks us to stay away: `Retry-After` when given,
+/// an hour for a `temporarily_blocked` body, otherwise [`THROTTLE_WAIT`].
+fn throttle_wait(retry_after: Option<u64>, body: &[u8]) -> Duration {
+    if let Some(seconds) = retry_after {
+        return Duration::from_secs(seconds);
+    }
+    let blocked = serde_json::from_slice::<Value>(body)
+        .is_ok_and(|v| v["error"].as_str() == Some("temporarily_blocked"));
+    if blocked {
+        BLOCK_WAIT
+    } else {
+        THROTTLE_WAIT
     }
 }
 

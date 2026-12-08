@@ -128,4 +128,61 @@ describe('step', () => {
     expect(mocks.saveKillmail).toHaveBeenCalledWith(esi, HASH);
     expect(mocks.recordRefs).not.toHaveBeenCalled();
   });
+
+  it('waits six seconds on a 404 without asking sequence.json', async () => {
+    const fetch = vi.fn(async () => new Response('', { status: 404 }));
+    vi.stubGlobal('fetch', fetch);
+    const step = await freshStep();
+
+    expect(await step()).toBe(6000);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(mocks.saveCursor).not.toHaveBeenCalled();
+  });
+
+  it('asks sequence.json on the tenth 404 and skips when the head is ahead', async () => {
+    const fetch = vi.fn(async (url: string) =>
+      url.endsWith('/sequence.json')
+        ? new Response(JSON.stringify({ sequence: SEQ + 5 }), { status: 200 })
+        : new Response('', { status: 404 }),
+    );
+    vi.stubGlobal('fetch', fetch);
+    const step = await freshStep();
+
+    for (let n = 0; n < 9; n++) expect(await step()).toBe(6000);
+    expect(await step()).toBe(100);
+
+    const heads = fetch.mock.calls.filter(([url]) =>
+      url.endsWith('/sequence.json'),
+    );
+    expect(heads).toHaveLength(1);
+    expect(mocks.saveCursor).toHaveBeenLastCalledWith(
+      SEQ + 1,
+      expect.any(Date),
+    );
+  });
+
+  it.each([
+    ['a 429 waits five seconds', new Response('', { status: 429 }), 5000],
+    [
+      'Retry-After sets the wait',
+      new Response('', { status: 429, headers: { 'Retry-After': '120' } }),
+      120_000,
+    ],
+    [
+      'a temporary block waits an hour',
+      new Response(JSON.stringify({ error: 'temporarily_blocked' }), {
+        status: 429,
+      }),
+      3_600_000,
+    ],
+  ])('%s', async (_name, response, wait) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => response),
+    );
+    const step = await freshStep();
+
+    expect(await step()).toBe(wait);
+    expect(mocks.saveCursor).not.toHaveBeenCalled();
+  });
 });
