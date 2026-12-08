@@ -33,12 +33,15 @@ doküman yalnızca Intel Report'u kapsar.
   güçlü istihbarat olur, ama büyük bir local'de pahalı bir sorgu. İkinci aşama.
 - Rapor geçmişi, kullanıcıya bağlı rapor listesi, rapor düzenleme.
 - Yeni veritabanı tablosu (Yaklaşımlar'a bakın).
+- **Bilinmeyen isimleri ESI'dan çözmek** (kuyruk + worker, `POST
+/universe/ids/`). 2026-12-08'de çıkarıldı, aşağıda "Kaydı olmayan pilotlar"a
+  bakın. Grup dökümünün eksik kalması sorun olursa sonra eklenir.
 
 ## Anti-hedefler
 
 - **Ücretli katman ya da para ile ilgili hiçbir özellik.** CCP lisansı (CLAUDE.md).
-- **Resolver'dan ESI çağrısı.** Tanınmayan isimler kuyruk ve worker üzerinden
-  çözülür (CLAUDE.md, "Never call ESI directly from a resolver").
+- **Resolver'dan ESI çağrısı** (CLAUDE.md, "Never call ESI directly from a
+  resolver"). Rapor yalnızca veritabanımızdaki veriyi kullanır.
 - **dscan.icu'nun görünümünü ya da markasını kopyalamak.** Fikir aynı, tasarım
   Killreport'un kendi düz (flat) tasarım dili: `rounded-*` yok.
 - **Ham killmail tablolarını sınırsız taramak.** Pilot istatistikleri her zaman
@@ -162,32 +165,30 @@ uymayan satır "tanınmadı" olarak sayılır ve sonuçta adedi gösterilir.
   `backend/prisma/CLAUDE.md` prosedürüyle oluşturulur. (Benim kararım:
   `lower(name)` ifade indeksini Prisma tanımlayamaz. O indeks kalıcı bir drift
   olur ve her gelecekteki migration'a bir `DROP INDEX` ayıklama adımı ekler.)
-- Pilot durumları üç tanedir:
-  - **Bulundu:** `characters`'ta var, istatistikler hesaplanır. Killmail'i
-    yoksa "kayıt yok" yazar.
-  - **Çözümleniyor:** `characters`'ta yok, ESI'a soruluyor.
-  - **Bulunamadı:** ESI de tanımadı. Bir yazım hatası ya da karışık
-    yapıştırmada isim sanılan bir metin olabilir ("Fleet up in 5" gibi).
-- Bulunamayan isimler bir kuyruğa yazılır. Bir worker ESI `POST
-/universe/ids/` ile isimleri ID'ye çevirir ve ID'leri mevcut karakter
-  bilgisi kuyruğuna verir. O worker karakteri `characters`'a yazar. ESI'ın
-  tanımadığı isimler Redis'e **olumsuz sonuç** olarak yazılır
-  (`intel:unknown-name:{isim}`, 24 saat TTL). Bu süre içinde yeniden
-  kuyruğa yazılmazlar ve "bulunamadı" gösterilir. `esiClient` bugün yalnızca
-  `get` destekliyor (`esi-client.ts:90`), bu yüzden ortak istemciye bir `post`
-  metodu eklenir. Kuyruk/worker adı ve tam akış builder'ın işi. Projenin
-  kuralları geçerli: `esi_*` öneki, `x-max-priority: 10`, her ESI isteği
-  `esiClient` üzerinden.
-- `/intel` sayfasında "çözümleniyor" pilot varken analiz 5 saniyede bir
-  otomatik tekrarlanır, en fazla 1 dakika boyunca. (Benim kararım.)
-- Paylaşılmış bir rapor açıldığında "çözümleniyor" durumundaki pilotlar
-  veritabanında yeniden aranır. Artık bulunanlar hesaplanır ve Redis'teki
-  kayıt **kalan süresi korunarak** (`KEEPTTL`) güncellenir. (Benim kararım:
-  aksi hâlde paylaşılan rapor ilk saniyedeki eksiklerle donup kalır.)
+- Pilot durumları iki tanedir:
+  - **Bulundu (`FOUND`):** `characters`'ta var, istatistikler hesaplanır.
+    Son 30 günde killmail'i yoksa "son 30 günde aktivite yok" yazar.
+  - **Kaydı yok (`UNKNOWN`):** `characters`'ta yok. "Killreport'ta kaydı yok"
+    yazar. Bir yazım hatası ya da karışık yapıştırmada isim sanılan bir metin
+    ("Fleet up in 5" gibi) de bu durumda görünür.
 - **Response cache:** `response-cache.plugin.ts` her query'yi varsayılan
   olarak 2 dakika cache'liyor (`config/cache.ts:44`). `intelAnalysis` ve
-  `intelReport` cache dışı bırakılır, yoksa çözümlenen pilotlar ve süre dolması
-  görünmez.
+  `intelReport` cache dışı bırakılır. Aksi hâlde süresi dolan bir rapor 2
+  dakika daha görünür ve aynı metin taze veriyle yeniden analiz edilemez.
+
+### Kaydı olmayan pilotlar
+
+`characters` tablosu killmail'lerdeki pilotların neredeyse hepsini kapsar
+(2026-12-08: saldırgan olarak görünen 92 290 pilottan yalnızca 163'ü tabloda
+yok). Bu yüzden `characters`'ta olmayan bir pilotun bizde killmail'i de yoktur.
+ESI'dan çözülse bile istatistikleri boş kalırdı. Çözmenin tek getirisi o
+pilotun corp/alliance bilgisi, yani daha eksiksiz bir grup dökümü olurdu. İlk
+sürümde bu yapılmaz:
+
+- Kaydı olmayan pilotlar gruplara girmez. Grup dökümünün altında
+  **"N pilot Killreport'ta kayıtlı olmadığı için gruplara dahil edilmedi"**
+  notu gösterilir.
+- Ek B'de 230 ismin 45'i bu durumdaydı.
 
 ### Pilotun güncel alliance/corp'u
 
@@ -222,10 +223,8 @@ tablolarından okunur. Ham tablolar taranmaz.
   da tek bir birleşik sorgu, pilot başına sorgu yok). `attackers` ve
   `victims`'ta `(character_id, killmail_id)` indeksleri var. Sorgu biçimi
   builder'ın işi.
-- Killmail'i olmayan pilot "kayıt yok" olarak gösterilir. Bu, "çözümleniyor"
-  durumundan farklıdır.
 - Pilotlar varsayılan olarak tehlikeye göre sıralanır: önce bayraklılar, sonra
-  son 30 gündeki kill sayısı.
+  son 30 gündeki kill sayısı. Kaydı olmayanlar en sonda.
 
 ## D-scan ↔ Local eşleştirmesi
 
@@ -260,8 +259,8 @@ local'deki bir pilotun ismi geçiyorsa, o gemi **olası pilotuyla** eşleştiril
 - **Değer:** analiz sonucunun JSON'u, oluşturulma zamanı ve seçilen süre. Ham
   metin saklanmaz, sonuç yeterli.
 - **TTL:** 3600 / 86400 / 604800 sn, varsayılan 86400.
-- **Anlık görüntü:** sonuç paylaşım anında hesaplanır ve donar. Tek istisna
-  yukarıdaki "çözümleniyor" pilotları.
+- **Anlık görüntü:** sonuç paylaşım anında hesaplanır ve donar. Redis'teki
+  kayıt bir daha yazılmaz.
 - Süresi dolmuş ya da hiç var olmamış bir ID için sayfa "Bu raporun süresi
   dolmuş" mesajı gösterir.
 - Kötüye kullanıma karşı: mevcut GraphQL rate-limit eklentisi (IP başına
@@ -272,8 +271,7 @@ local'deki bir pilotun ismi geçiyorsa, o gemi **olası pilotuyla** eşleştiril
 `backend/src/schemas/Intel.graphql`, `extend type Query` / `extend type Mutation`:
 
 - `intelAnalysis(text: String!): IntelResult!` — **query**: durumsuz, yan
-  etkisiz. Tanınmayan isimleri kuyruğa yazması, cache'e benzer bir yan etki
-  sayılır ve kabul edilir.
+  etkisiz.
 - `shareIntelReport(text: String!, ttl: IntelReportTtl!): IntelReport!` —
   **mutation**: sunucuda yeniden analiz eder, Redis'e yazar.
 - `intelReport(id: ID!): IntelReport` — süresi dolmuşsa `null`.
@@ -289,7 +287,6 @@ local'deki bir pilotun ismi geçiyorsa, o gemi **olası pilotuyla** eşleştiril
   ile paylaşım (Redis okuma/yazma). Düz `async function` biçimi (CLAUDE.md,
   "the service layer").
 - `resolvers/intel/`: yalnızca servisleri çağırır.
-- Kuyruk ve worker: tanınmayan isimler için, mevcut ingest deseninde.
 
 ## Frontend
 
@@ -323,19 +320,17 @@ local'deki bir pilotun ismi geçiyorsa, o gemi **olası pilotuyla** eşleştiril
   karışık metin: 53 D-scan + 230 local satırı.
 - D-scan ↔ Local: Ek A + Ek B ile tam olarak üç eşleşme (yukarıda). Kısa isim
   ve kelime sınırı kuralları için ayrı vakalar.
-- Servis: eşleştirme, pilot istatistikleri ve "çözümleniyor" akışı. Bilgi
+- Servis: eşleştirme, pilot istatistikleri ve kaydı olmayan pilotlar. Bilgi
   için: 2026-12-08'de Ek B'deki 230 ismin 185'i `characters` tablosunda
   birebir bulunuyordu (harf duyarsız arama da 185). Bu sayı veri değiştikçe
   değişir, testler sabit fixture veriyle yazılır.
-- Paylaşım: TTL, süresi dolmuş ID ve `KEEPTTL` ile güncelleme.
+- Paylaşım: TTL ve süresi dolmuş ID.
 
 ## Builder'a bırakılanlar
 
 - Mesafe sayısının tam ayrıştırılması.
 - Capital grup ID listesinin kesin hâli.
 - Pilot istatistik sorgularının biçimi.
-- Tanınmayan isimler için kuyruk/worker adı ve Rust karşılığının gerekip
-  gerekmediği.
 - GraphQL tip ayrıntıları.
 - Sayfa düzeninin ayrıntıları.
 
