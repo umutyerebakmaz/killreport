@@ -1,0 +1,122 @@
+fragment IntelTypeCountFields on IntelTypeCount {
+  type {
+    id
+    name
+  }
+  count
+  onGrid
+  possiblePilots
+}
+
+fragment IntelResultFields on IntelResult {
+  unrecognizedLines
+  dscan {
+    total
+    onGrid
+    offGrid
+    shipCount
+    capitalCount
+    structureCount
+    otherCount
+    unknownTypeCount
+    solarSystem {
+      id
+      name
+      securityStatus
+    }
+    capitals {
+      type {
+        id
+        name
+      }
+      distanceMeters
+      possiblePilot
+    }
+    shipGroups {
+      groupId
+      groupName
+      count
+      types {
+        ...IntelTypeCountFields
+      }
+    }
+    structures {
+      ...IntelTypeCountFields
+    }
+  }
+  local {
+    pilotCount
+    unknownCount
+    groups {
+      alliance {
+        id
+        name
+        ticker
+      }
+      corporation {
+        id
+        name
+        ticker
+      }
+      pilotCount
+      kills30d
+    }
+    pilots {
+      name
+      status
+      character {
+        id
+      }
+      corporation {
+        id
+        ticker
+      }
+      alliance {
+        id
+        ticker
+      }
+      lastActivity
+      kills30d
+      losses30d
+      iskEfficiency30d
+      soloRatio30d
+      topShips {
+        type {
+          id
+          name
+        }
+        count
+      }
+      flags
+      dscanShips {
+        id
+        name
+      }
+    }
+  }
+}
+
+query IntelAnalysis($text: String!) {
+  intelAnalysis(text: $text) {
+    ...IntelResultFields
+  }
+}
+
+query IntelReport($id: ID!) {
+  intelReport(id: $id) {
+    id
+    createdAt
+    expiresAt
+    result {
+      ...IntelResultFields
+    }
+  }
+}
+
+mutation ShareIntelReport($text: String!, $ttl: IntelReportTtl) {
+  shareIntelReport(text: $text, ttl: $ttl) {
+    id
+    createdAt
+    expiresAt
+  }
+}
