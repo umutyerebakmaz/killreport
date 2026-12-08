@@ -17,5 +17,6 @@ model Character {
   updated_at         DateTime @updatedAt
 
   @@index([faction_id])
+  @@index([name])
   @@map("characters")
 }
