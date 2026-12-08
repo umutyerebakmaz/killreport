@@ -4,9 +4,9 @@ import { analyzeOrReject } from './analyze';
 
 export const intelMutations: MutationResolvers = {
   // The client's own result is never trusted: the text is analysed again here.
-  shareIntelReport: async (_, { text, ttl }) =>
+  shareIntelReport: async (_, { text, ttl }, context) =>
     saveIntelReport(
-      await analyzeOrReject(text),
+      await analyzeOrReject(text, context),
       `${ttl ?? IntelReportTtl.OneDay}`,
       new Date(),
     ),

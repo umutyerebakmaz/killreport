@@ -100,6 +100,22 @@ describe('analyzeDscan', () => {
     expect(result.solarSystemId).toBe(30000142);
   });
 
+  it('counts a command carrier as a capital', async () => {
+    prisma.$queryRaw.mockResolvedValueOnce([
+      {
+        type_id: 1,
+        group_id: 5120,
+        group_name: 'Command Carrier',
+        category_id: 6,
+      },
+    ]);
+    const { dscan } = parseIntel('1\tA\tSalvation\t40 km');
+
+    const result = await analyzeDscan(dscan, [null]);
+
+    expect(result.capitalCount).toBe(1);
+  });
+
   it('counts unknown types apart', async () => {
     prisma.$queryRaw.mockResolvedValueOnce([]);
     const { dscan } = parseIntel('999999\tA\tMystery\t-');

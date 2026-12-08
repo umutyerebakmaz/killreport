@@ -1,5 +1,7 @@
-/** Titan, Dreadnought, Carrier, Supercarrier, Capital Industrial Ship, Jump Freighter, Force Auxiliary, Lancer Dreadnought. */
-export const CAPITAL_GROUP_IDS = [30, 485, 547, 659, 883, 902, 1538, 4594];
+/** Titan, Dreadnought, Carrier, Supercarrier, Capital Industrial Ship, Jump Freighter, Force Auxiliary, Lancer Dreadnought, Command Carrier. */
+export const CAPITAL_GROUP_IDS = [
+  30, 485, 547, 659, 883, 902, 1538, 4594, 5120,
+];
 export const BLACK_OPS_GROUP_ID = 898;
 /** Cynosural Field Generator I, Covert Cynosural Field Generator I, Industrial Cynosural Field Generator. */
 export const CYNO_TYPE_IDS = [21096, 28646, 52694];

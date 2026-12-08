@@ -66,6 +66,15 @@ export const intelPilotFields: IntelPilotResolvers = {
     loadCorporation(context.loaders, parent.corporationId),
   alliance: (parent, _, context) =>
     loadAlliance(context.loaders, parent.allianceId),
+  // IntelShipUse.type is non-null: a hull the entity scan has not fetched yet
+  // would otherwise null every pilot and with them the whole Local half. The
+  // type loader caches, so IntelShipUse.type reads the same rows again free.
+  topShips: async (parent, _, context) => {
+    const types = await Promise.all(
+      parent.topShips.map((ship) => context.loaders.type.load(ship.typeId)),
+    );
+    return parent.topShips.filter((_ship, i) => types[i] != null);
+  },
   // A type Killreport does not know has no page to show; leave it out.
   dscanShips: async (parent, _, context) =>
     (

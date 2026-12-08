@@ -3,6 +3,6 @@ import { loadIntelReport } from '@services/intel/intel-share.service';
 import { analyzeOrReject } from './analyze';
 
 export const intelQueries: QueryResolvers = {
-  intelAnalysis: (_, { text }) => analyzeOrReject(text),
+  intelAnalysis: (_, { text }, context) => analyzeOrReject(text, context),
   intelReport: (_, { id }) => loadIntelReport(id),
 };
