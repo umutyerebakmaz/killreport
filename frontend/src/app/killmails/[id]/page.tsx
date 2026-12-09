@@ -9,7 +9,8 @@ import TrackDialog from '@/components/Tracker/TrackDialog';
 import { useTracker } from '@/hooks/useTracker';
 import { killmailTrackEntries } from '@/utils/trackDialogEntries';
 import SummaryRow from '@/components/ui/SummaryRow';
-import { useKillmailQuery } from '@/generated/graphql';
+import PilotFlagBadges from '@/components/PilotFlagBadges/PilotFlagBadges';
+import { useCharacterFlagsQuery, useKillmailQuery } from '@/generated/graphql';
 import { formatEveDateTime, formatTimeAgo } from '@/utils/date';
 import { celestialName } from '@/utils/celestialName';
 import { formatDistance } from '@/utils/formatDistance';
@@ -34,6 +35,13 @@ export default function KillmailDetailPage({
   const { signedIn } = useTracker();
   const { data, loading, error } = useKillmailQuery({
     variables: { id },
+  });
+  // The victim's Intel flags as of today, on their own query: the killmail is
+  // cached for months, the flags move with every kill.
+  const victimCharacterId = data?.killmail?.victim?.character?.id;
+  const { data: flagsData } = useCharacterFlagsQuery({
+    variables: { characterId: victimCharacterId ?? 0 },
+    skip: !victimCharacterId,
   });
 
   const handleShare = async () => {
@@ -192,8 +200,12 @@ export default function KillmailDetailPage({
                 )
               )}
               {/* The menu's scrim, at its height, so the text reads over
-                  any portrait. */}
-              <div className="absolute inset-x-0 bottom-0 h-24 pointer-events-none bg-linear-to-t from-black/95 via-black/70 to-transparent" />
+                  any portrait; taller when the flag badges add a line. */}
+              <div
+                className={`absolute inset-x-0 bottom-0 pointer-events-none bg-linear-to-t from-black/95 via-black/70 to-transparent ${
+                  flagsData?.characterFlags.length ? 'h-36' : 'h-24'
+                }`}
+              />
               <div className="absolute inset-x-0 bottom-0 p-3 space-y-1.5">
                 {victim?.character?.id && (
                   <Link
@@ -227,6 +239,7 @@ export default function KillmailDetailPage({
                     )}
                   </div>
                 )}
+                <PilotFlagBadges flags={flagsData?.characterFlags ?? []} />
               </div>
             </div>
           )}

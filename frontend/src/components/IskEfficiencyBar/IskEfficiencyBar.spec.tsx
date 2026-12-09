@@ -46,4 +46,23 @@ describe('IskEfficiencyBar', () => {
     const bar = screen.getByRole('img', { name: 'ISK efficiency 100%' });
     expect(bar.children).toHaveLength(1);
   });
+
+  it('adds the solo share of kills when given', () => {
+    render(
+      <IskEfficiencyBar
+        iskDestroyed={12_400_000_000}
+        iskLost={1_800_000_000}
+        solo={{ soloKills: 4, kills: 40 }}
+      />,
+    );
+
+    expect(screen.getByText('Solo')).toBeTruthy();
+    expect(screen.getByText('4 · 10%')).toBeTruthy();
+  });
+
+  it('leaves solo out when not given', () => {
+    render(<IskEfficiencyBar iskDestroyed={1} iskLost={1} />);
+
+    expect(screen.queryByText('Solo')).toBeNull();
+  });
 });

@@ -70,3 +70,34 @@ describe('CharacterCorporationHistory.iskTotals', () => {
     ).toEqual({ iskDestroyed: 0, iskLost: 0 });
   });
 });
+
+describe('CharacterCorporationHistory.soloKills', () => {
+  it('picks the solo kills of its own record', async () => {
+    load.mockResolvedValue(
+      new Map([
+        [
+          7,
+          {
+            kills: 12,
+            soloKills: 4,
+            losses: 3,
+            iskDestroyed: 12.4e9,
+            iskLost: 1.8e9,
+          },
+        ],
+      ]),
+    );
+
+    expect(
+      await fields.soloKills({ recordId: 7, characterId: 42 }, {}, ctx, {}),
+    ).toBe(4);
+  });
+
+  it('gives 0 to a record with no killmails', async () => {
+    load.mockResolvedValue(new Map());
+
+    expect(
+      await fields.soloKills({ recordId: 9, characterId: 42 }, {}, ctx, {}),
+    ).toBe(0);
+  });
+});

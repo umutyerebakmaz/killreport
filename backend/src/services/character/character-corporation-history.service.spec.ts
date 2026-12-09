@@ -135,6 +135,7 @@ describe('getCorporationHistoryStintStats', () => {
       {
         record_id: BigInt(2),
         kills: BigInt(12),
+        solo_kills: BigInt(4),
         losses: BigInt(3),
         isk_destroyed: 12_400_000_000,
         isk_lost: 1_800_000_000,
@@ -142,6 +143,7 @@ describe('getCorporationHistoryStintStats', () => {
       {
         record_id: BigInt(1),
         kills: BigInt(0),
+        solo_kills: BigInt(0),
         losses: BigInt(1),
         isk_destroyed: 0,
         isk_lost: 25_000_000,
@@ -152,21 +154,23 @@ describe('getCorporationHistoryStintStats', () => {
 
     expect(totals.get(2)).toEqual({
       kills: 12,
+      soloKills: 4,
       losses: 3,
       iskDestroyed: 12_400_000_000,
       iskLost: 1_800_000_000,
     });
     expect(totals.get(1)).toEqual({
       kills: 0,
+      soloKills: 0,
       losses: 1,
       iskDestroyed: 0,
       iskLost: 25_000_000,
     });
     expect(redis.get).toHaveBeenCalledWith(
-      'character:corporation-history-stint-stats:42',
+      'character:corporation-history-stint-stats:v2:42',
     );
     expect(redis.setex).toHaveBeenCalledWith(
-      'character:corporation-history-stint-stats:42',
+      'character:corporation-history-stint-stats:v2:42',
       300,
       expect.any(String),
     );
@@ -177,6 +181,7 @@ describe('getCorporationHistoryStintStats', () => {
       {
         record_id: BigInt(2),
         kills: BigInt(12),
+        solo_kills: BigInt(4),
         losses: BigInt(3),
         isk_destroyed: 12_400_000_000,
         isk_lost: 1_800_000_000,
@@ -190,6 +195,7 @@ describe('getCorporationHistoryStintStats', () => {
 
     expect(cached.get(2)).toEqual({
       kills: 12,
+      soloKills: 4,
       losses: 3,
       iskDestroyed: 12_400_000_000,
       iskLost: 1_800_000_000,

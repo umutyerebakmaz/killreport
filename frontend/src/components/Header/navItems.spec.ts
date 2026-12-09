@@ -8,14 +8,22 @@ import { NAV, isNavGroup } from './navItems';
 const pathOf = (href: string) => href.split(/[?#]/)[0];
 
 describe('NAV', () => {
-  it('is five entries, the entity pages gathered under one menu', () => {
+  it('is six entries, the entity pages gathered under one menu', () => {
     expect(NAV.map((entry) => entry.label)).toEqual([
       'UNIVERSE',
       'KILLMAILS',
       'ENTITIES',
       'LEADERBOARDS',
       'SOVEREIGNTY',
+      'INTEL',
     ]);
+  });
+
+  it('links INTEL to the intel report page', () => {
+    expect(NAV.find((entry) => entry.label === 'INTEL')).toEqual({
+      label: 'INTEL',
+      href: '/intel',
+    });
   });
 
   it('opens KILLMAILS on the unfiltered list', () => {

@@ -1,0 +1,6 @@
+query CharacterFlags($characterId: Int!) {
+  characterFlags(characterId: $characterId) {
+    flag
+    count
+  }
+}

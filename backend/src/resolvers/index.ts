@@ -49,6 +49,16 @@ import {
   killmailSubscriptions,
   victimFields,
 } from './killmail';
+import {
+  intelDscanFields,
+  intelLocalGroupFields,
+  intelMutations,
+  intelPilotFields,
+  intelQueries,
+  intelShipFields,
+  intelShipUseFields,
+  intelTypeCountFields,
+} from './intel';
 import { leaderboardQueries } from './leaderboard';
 import { raceQueries } from './race';
 import { regionFields, regionMutations, regionQueries } from './region';
@@ -109,6 +119,7 @@ export const resolvers: Resolvers = {
     ...analyticsQueries,
     ...leaderboardQueries,
     ...universeMapQueries,
+    ...intelQueries,
   },
   Mutation: {
     ...authMutations,
@@ -126,6 +137,7 @@ export const resolvers: Resolvers = {
     ...constellationMutations,
     ...regionMutations,
     ...cacheMutations,
+    ...intelMutations,
   },
   Subscription: {
     ...workerSubscriptions,
@@ -158,4 +170,10 @@ export const resolvers: Resolvers = {
   Attacker: attackerFields,
   KillmailItem: killmailItemFields,
   FittingModule: fittingModuleFields,
+  IntelDscan: intelDscanFields,
+  IntelShip: intelShipFields,
+  IntelTypeCount: intelTypeCountFields,
+  IntelShipUse: intelShipUseFields,
+  IntelLocalGroup: intelLocalGroupFields,
+  IntelPilot: intelPilotFields,
 };

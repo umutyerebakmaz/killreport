@@ -167,6 +167,12 @@ export const TTL_PER_SCHEMA_COORDINATE: Record<string, number> = {
   'Query.me': 0,
   'Query.myTracker': 0,
   'Query.mySessions': 0,
+
+  // Never cached: an analysis must use today's data, and a shared report must
+  // vanish the moment its Redis record expires, not two minutes later.
+  'Query.intelAnalysis': 0,
+  'Query.intelReport': 0,
+  'Query.characterFlags': 0,
 };
 
 /**

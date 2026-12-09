@@ -140,4 +140,5 @@ export const NAV: readonly NavEntry[] = [
       },
     ],
   },
+  { label: 'INTEL', href: '/intel' },
 ];
