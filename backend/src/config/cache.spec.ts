@@ -1,4 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+// The real config validates the environment and exits when EVE_* is missing, as in CI.
+vi.mock('@config/config', () => ({
+  config: { redis: { url: 'redis://localhost:6379' } },
+}));
+
 import { TTL_PER_SCHEMA_COORDINATE } from './cache';
 
 describe('TTL_PER_SCHEMA_COORDINATE', () => {
