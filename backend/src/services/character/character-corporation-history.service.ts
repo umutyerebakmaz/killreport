@@ -64,6 +64,8 @@ export async function getCorporationHistory(
 
 export interface StintStats {
   kills: number;
+  /** Kills where the character was the only attacker. */
+  soloKills: number;
   losses: number;
   iskDestroyed: number;
   iskLost: number;
@@ -80,7 +82,8 @@ export interface StintStats {
 export async function getCorporationHistoryStintStats(
   characterId: number,
 ): Promise<Map<number, StintStats>> {
-  const cacheKey = `character:corporation-history-stint-stats:${characterId}`;
+  // v2: entries carry soloKills; v1 entries cached before it would lack it.
+  const cacheKey = `character:corporation-history-stint-stats:v2:${characterId}`;
   const cached = await redis.get(cacheKey);
   if (cached) {
     const entries: Array<[number, StintStats]> = JSON.parse(cached);
@@ -93,6 +96,7 @@ export async function getCorporationHistoryStintStats(
     Array<{
       record_id: bigint;
       kills: bigint;
+      solo_kills: bigint;
       losses: bigint;
       isk_destroyed: number;
       isk_lost: number;
@@ -105,7 +109,8 @@ export async function getCorporationHistoryStintStats(
       WHERE character_id = ${characterId}
     ),
     kills AS MATERIALIZED (
-      SELECT DISTINCT a.killmail_id, a.corporation_id, k.killmail_time, k.total_value
+      SELECT DISTINCT a.killmail_id, a.corporation_id, k.killmail_time, k.total_value,
+             k.attacker_count
       FROM attackers a
       JOIN killmails k ON k.killmail_id = a.killmail_id
       WHERE a.character_id = ${characterId}
@@ -117,11 +122,13 @@ export async function getCorporationHistoryStintStats(
       WHERE v.character_id = ${characterId}
     )
     SELECT s.record_id,
-      kx.n AS kills, lx.n AS losses,
+      kx.n AS kills, kx.solo AS solo_kills, lx.n AS losses,
       kx.isk AS isk_destroyed, lx.isk AS isk_lost
     FROM stints s
     CROSS JOIN LATERAL (
-      SELECT COUNT(*)::BIGINT AS n, COALESCE(SUM(x.total_value), 0)::FLOAT8 AS isk
+      SELECT COUNT(*)::BIGINT AS n,
+             COUNT(*) FILTER (WHERE x.attacker_count = 1)::BIGINT AS solo,
+             COALESCE(SUM(x.total_value), 0)::FLOAT8 AS isk
       FROM kills x
       WHERE x.corporation_id = s.corporation_id
         AND x.killmail_time >= s.start_date
@@ -141,6 +148,7 @@ export async function getCorporationHistoryStintStats(
     Number(row.record_id),
     {
       kills: Number(row.kills),
+      soloKills: Number(row.solo_kills),
       losses: Number(row.losses),
       iskDestroyed: Number(row.isk_destroyed),
       iskLost: Number(row.isk_lost),

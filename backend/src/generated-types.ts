@@ -1,7 +1,7 @@
 import type { GraphQLResolveInfo } from 'graphql';
 import type { CorporationHistoryRow } from '@services/character/character-corporation-history.service';
 import type { StoredIntelReport as StoredIntelReportModel } from '@services/intel/intel-share.service';
-import type { IntelResult as IntelResultModel, IntelDscanResult as IntelDscanResultModel, IntelShip as IntelShipModel, IntelShipGroup as IntelShipGroupModel, IntelTypeCount as IntelTypeCountModel, IntelLocalResult as IntelLocalResultModel, IntelLocalGroup as IntelLocalGroupModel, IntelPilotResult as IntelPilotResultModel, IntelShipUse as IntelShipUseModel } from '@services/intel/types';
+import type { IntelResult as IntelResultModel, IntelDscanResult as IntelDscanResultModel, IntelShip as IntelShipModel, IntelShipGroup as IntelShipGroupModel, IntelTypeCount as IntelTypeCountModel, IntelLocalResult as IntelLocalResultModel, IntelLocalGroup as IntelLocalGroupModel, IntelPilotResult as IntelPilotResultModel, IntelShipUse as IntelShipUseModel, IntelFlagCount as IntelFlagCountModel } from '@services/intel/types';
 export type Maybe<T> = T | null;
 export type InputMaybe<T> = Maybe<T>;
 export type Exact<T extends { [key: string]: unknown }> = { [K in keyof T]: T[K] };
@@ -312,6 +312,11 @@ export type CharacterCorporationHistory = {
    */
   killLossTotals?: Maybe<KillLossTotals>;
   recordId: Scalars['Float']['output'];
+  /**
+   * Kills in killLossTotals where the character was the only attacker. Null
+   * only when the counts could not be loaded.
+   */
+  soloKills?: Maybe<Scalars['Int']['output']>;
   startDate: Scalars['String']['output'];
 };
 
@@ -665,6 +670,13 @@ export type IntelDscan = {
   unknownTypeCount: Scalars['Int']['output'];
 };
 
+export type IntelFlagCount = {
+  __typename?: 'IntelFlagCount';
+  /** Ships of the flag's kind seen, or for CYNO, losses with a cyno. */
+  count: Scalars['Int']['output'];
+  flag: IntelPilotFlag;
+};
+
 export type IntelLocal = {
   __typename?: 'IntelLocal';
   groups: Array<IntelLocalGroup>;
@@ -682,6 +694,8 @@ export type IntelLocalGroup = {
   corporation?: Maybe<Corporation>;
   /** The group's kills in the last 30 days. */
   kills30d: Scalars['Int']['output'];
+  /** The group's losses in the last 30 days. null on reports shared before it existed. */
+  losses30d?: Maybe<Scalars['Int']['output']>;
   pilotCount: Scalars['Int']['output'];
 };
 
@@ -692,9 +706,15 @@ export type IntelPilot = {
   corporation?: Maybe<Corporation>;
   /** D-scan ships whose name holds this pilot's name. */
   dscanShips: Array<Type>;
+  /** Each flag with how often it was seen in the window. */
+  flagCounts: Array<IntelFlagCount>;
   flags: Array<IntelPilotFlag>;
+  /** ISK destroyed in the window. null on reports shared before it existed. */
+  iskDestroyed30d?: Maybe<Scalars['Float']['output']>;
   /** Kill ISK / (kill ISK + loss ISK), 0..1; null without either. */
   iskEfficiency30d?: Maybe<Scalars['Float']['output']>;
+  /** ISK lost in the window. null on reports shared before it existed. */
+  iskLost30d?: Maybe<Scalars['Float']['output']>;
   kills30d: Scalars['Int']['output'];
   /** The pilot's latest killmail in the last 30 days, ISO 8601, UTC. */
   lastActivity?: Maybe<Scalars['String']['output']>;
@@ -713,7 +733,13 @@ export enum IntelPilotFlag {
   /** Flew a capital ship in the last 30 days. */
   Capital = 'CAPITAL',
   /** Lost a ship fitted with a cyno in the last 30 days. */
-  Cyno = 'CYNO'
+  Cyno = 'CYNO',
+  /** Flew a flag cruiser (Monitor) in the last 30 days: likely a fleet commander. */
+  Fc = 'FC',
+  /** Flew a Command Ship or Command Destroyer in the last 30 days: runs links (command bursts), may command the fleet. */
+  Links = 'LINKS',
+  /** Flew a logistics ship, T1, T2 or Force Auxiliary, in the last 30 days. */
+  Logistics = 'LOGISTICS'
 }
 
 export enum IntelPilotStatus {
@@ -1434,6 +1460,11 @@ export type Query = {
   character?: Maybe<Character>;
   /** Newest first; empty until the worker has fetched the character */
   characterCorporationHistory: Array<CharacterCorporationHistory>;
+  /**
+   * A character's Intel flags over the last 30 days, the rules the Intel
+   * Report's Local applies. Empty for a character Killreport has no record of.
+   */
+  characterFlags: Array<IntelFlagCount>;
   characterKillLossTotals: KillLossTotals;
   characterTopAllianceTargets: Array<AllianceTopTarget>;
   characterTopCorporationTargets: Array<CorporationTopTarget>;
@@ -1660,6 +1691,11 @@ export type QueryCharacterArgs = {
 
 
 export type QueryCharacterCorporationHistoryArgs = {
+  characterId: Scalars['Int']['input'];
+};
+
+
+export type QueryCharacterFlagsArgs = {
   characterId: Scalars['Int']['input'];
 };
 
@@ -2986,6 +3022,7 @@ export type ResolversTypes = {
   ID: ResolverTypeWrapper<Scalars['ID']['output']>;
   Int: ResolverTypeWrapper<Scalars['Int']['output']>;
   IntelDscan: ResolverTypeWrapper<IntelDscanResultModel>;
+  IntelFlagCount: ResolverTypeWrapper<IntelFlagCountModel>;
   IntelLocal: ResolverTypeWrapper<IntelLocalResultModel>;
   IntelLocalGroup: ResolverTypeWrapper<IntelLocalGroupModel>;
   IntelPilot: ResolverTypeWrapper<IntelPilotResultModel>;
@@ -3178,6 +3215,7 @@ export type ResolversParentTypes = {
   ID: Scalars['ID']['output'];
   Int: Scalars['Int']['output'];
   IntelDscan: IntelDscanResultModel;
+  IntelFlagCount: IntelFlagCountModel;
   IntelLocal: IntelLocalResultModel;
   IntelLocalGroup: IntelLocalGroupModel;
   IntelPilot: IntelPilotResultModel;
@@ -3488,6 +3526,7 @@ export type CharacterCorporationHistoryResolvers<ContextType = any, ParentType e
   iskTotals?: Resolver<Maybe<ResolversTypes['IskTotals']>, ParentType, ContextType>;
   killLossTotals?: Resolver<Maybe<ResolversTypes['KillLossTotals']>, ParentType, ContextType>;
   recordId?: Resolver<ResolversTypes['Float'], ParentType, ContextType>;
+  soloKills?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   startDate?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
 };
 
@@ -3701,6 +3740,11 @@ export type IntelDscanResolvers<ContextType = any, ParentType extends ResolversP
   unknownTypeCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
 };
 
+export type IntelFlagCountResolvers<ContextType = any, ParentType extends ResolversParentTypes['IntelFlagCount'] = ResolversParentTypes['IntelFlagCount']> = {
+  count?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  flag?: Resolver<ResolversTypes['IntelPilotFlag'], ParentType, ContextType>;
+};
+
 export type IntelLocalResolvers<ContextType = any, ParentType extends ResolversParentTypes['IntelLocal'] = ResolversParentTypes['IntelLocal']> = {
   groups?: Resolver<Array<ResolversTypes['IntelLocalGroup']>, ParentType, ContextType>;
   pilotCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
@@ -3712,6 +3756,7 @@ export type IntelLocalGroupResolvers<ContextType = any, ParentType extends Resol
   alliance?: Resolver<Maybe<ResolversTypes['Alliance']>, ParentType, ContextType>;
   corporation?: Resolver<Maybe<ResolversTypes['Corporation']>, ParentType, ContextType>;
   kills30d?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  losses30d?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   pilotCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
 };
 
@@ -3720,8 +3765,11 @@ export type IntelPilotResolvers<ContextType = any, ParentType extends ResolversP
   character?: Resolver<Maybe<ResolversTypes['Character']>, ParentType, ContextType>;
   corporation?: Resolver<Maybe<ResolversTypes['Corporation']>, ParentType, ContextType>;
   dscanShips?: Resolver<Array<ResolversTypes['Type']>, ParentType, ContextType>;
+  flagCounts?: Resolver<Array<ResolversTypes['IntelFlagCount']>, ParentType, ContextType>;
   flags?: Resolver<Array<ResolversTypes['IntelPilotFlag']>, ParentType, ContextType>;
+  iskDestroyed30d?: Resolver<Maybe<ResolversTypes['Float']>, ParentType, ContextType>;
   iskEfficiency30d?: Resolver<Maybe<ResolversTypes['Float']>, ParentType, ContextType>;
+  iskLost30d?: Resolver<Maybe<ResolversTypes['Float']>, ParentType, ContextType>;
   kills30d?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   lastActivity?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   losses30d?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
@@ -4038,6 +4086,7 @@ export type QueryResolvers<ContextType = any, ParentType extends ResolversParent
   category?: Resolver<Maybe<ResolversTypes['Category']>, ParentType, ContextType, RequireFields<QueryCategoryArgs, 'id'>>;
   character?: Resolver<Maybe<ResolversTypes['Character']>, ParentType, ContextType, RequireFields<QueryCharacterArgs, 'id'>>;
   characterCorporationHistory?: Resolver<Array<ResolversTypes['CharacterCorporationHistory']>, ParentType, ContextType, RequireFields<QueryCharacterCorporationHistoryArgs, 'characterId'>>;
+  characterFlags?: Resolver<Array<ResolversTypes['IntelFlagCount']>, ParentType, ContextType, RequireFields<QueryCharacterFlagsArgs, 'characterId'>>;
   characterKillLossTotals?: Resolver<ResolversTypes['KillLossTotals'], ParentType, ContextType, RequireFields<QueryCharacterKillLossTotalsArgs, 'characterId'>>;
   characterTopAllianceTargets?: Resolver<Array<ResolversTypes['AllianceTopTarget']>, ParentType, ContextType, RequireFields<QueryCharacterTopAllianceTargetsArgs, 'characterId'>>;
   characterTopCorporationTargets?: Resolver<Array<ResolversTypes['CorporationTopTarget']>, ParentType, ContextType, RequireFields<QueryCharacterTopCorporationTargetsArgs, 'characterId'>>;
@@ -4656,6 +4705,7 @@ export type Resolvers<ContextType = any> = {
   FittingModule?: FittingModuleResolvers<ContextType>;
   FittingSlot?: FittingSlotResolvers<ContextType>;
   IntelDscan?: IntelDscanResolvers<ContextType>;
+  IntelFlagCount?: IntelFlagCountResolvers<ContextType>;
   IntelLocal?: IntelLocalResolvers<ContextType>;
   IntelLocalGroup?: IntelLocalGroupResolvers<ContextType>;
   IntelPilot?: IntelPilotResolvers<ContextType>;

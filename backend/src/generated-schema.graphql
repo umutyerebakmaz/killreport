@@ -269,6 +269,12 @@ type CharacterCorporationHistory {
   """
   killLossTotals: KillLossTotals
   recordId: Float!
+
+  """
+  Kills in killLossTotals where the character was the only attacker. Null
+  only when the counts could not be loaded.
+  """
+  soloKills: Int
   startDate: String!
 }
 
@@ -595,6 +601,12 @@ type IntelDscan {
   unknownTypeCount: Int!
 }
 
+type IntelFlagCount {
+  """Ships of the flag's kind seen, or for CYNO, losses with a cyno."""
+  count: Int!
+  flag: IntelPilotFlag!
+}
+
 type IntelLocal {
   groups: [IntelLocalGroup!]!
   pilotCount: Int!
@@ -613,6 +625,11 @@ type IntelLocalGroup {
 
   """The group's kills in the last 30 days."""
   kills30d: Int!
+
+  """
+  The group's losses in the last 30 days. null on reports shared before it existed.
+  """
+  losses30d: Int
   pilotCount: Int!
 }
 
@@ -623,10 +640,19 @@ type IntelPilot {
 
   """D-scan ships whose name holds this pilot's name."""
   dscanShips: [Type!]!
+
+  """Each flag with how often it was seen in the window."""
+  flagCounts: [IntelFlagCount!]!
   flags: [IntelPilotFlag!]!
+
+  """ISK destroyed in the window. null on reports shared before it existed."""
+  iskDestroyed30d: Float
 
   """Kill ISK / (kill ISK + loss ISK), 0..1; null without either."""
   iskEfficiency30d: Float
+
+  """ISK lost in the window. null on reports shared before it existed."""
+  iskLost30d: Float
   kills30d: Int!
 
   """The pilot's latest killmail in the last 30 days, ISO 8601, UTC."""
@@ -651,6 +677,19 @@ enum IntelPilotFlag {
 
   """Lost a ship fitted with a cyno in the last 30 days."""
   CYNO
+
+  """
+  Flew a flag cruiser (Monitor) in the last 30 days: likely a fleet commander.
+  """
+  FC
+
+  """
+  Flew a Command Ship or Command Destroyer in the last 30 days: runs links (command bursts), may command the fleet.
+  """
+  LINKS
+
+  """Flew a logistics ship, T1, T2 or Force Auxiliary, in the last 30 days."""
+  LOGISTICS
 }
 
 enum IntelPilotStatus {
@@ -1301,6 +1340,12 @@ type Query {
 
   """Newest first; empty until the worker has fetched the character"""
   characterCorporationHistory(characterId: Int!): [CharacterCorporationHistory!]!
+
+  """
+  A character's Intel flags over the last 30 days, the rules the Intel
+  Report's Local applies. Empty for a character Killreport has no record of.
+  """
+  characterFlags(characterId: Int!): [IntelFlagCount!]!
   characterKillLossTotals(characterId: Int!): KillLossTotals!
   characterTopAllianceTargets(characterId: Int!, filter: TopTargetFilter): [AllianceTopTarget!]!
   characterTopCorporationTargets(characterId: Int!, filter: TopTargetFilter): [CorporationTopTarget!]!

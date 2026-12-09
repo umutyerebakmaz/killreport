@@ -19,6 +19,11 @@ type CharacterCorporationHistory {
   """
   killLossTotals: KillLossTotals
   """
+  Kills in killLossTotals where the character was the only attacker. Null
+  only when the counts could not be loaded.
+  """
+  soloKills: Int
+  """
   The value of the killmails counted in killLossTotals: a kill adds its whole
   value to iskDestroyed, not a share per attacker. Killmails whose kill-day
   prices are not loaded yet are valued at today's prices. Null only when the

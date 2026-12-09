@@ -15,6 +15,7 @@ const entry = (overrides: Partial<Entry> = {}): Entry => ({
   endDate: '2026-01-17T18:13:00.000Z',
   isDeleted: false,
   killLossTotals: { kills: 12, losses: 3 },
+  soloKills: 3,
   iskTotals: { iskDestroyed: 12_400_000_000, iskLost: 1_800_000_000 },
   corporation: { id: 98148202, name: 'Kenshin.', ticker: '300M' },
   ...overrides,
@@ -81,6 +82,15 @@ describe('EmploymentHistoryList', () => {
 
     expect(await screen.findByText('ISK Efficiency')).toBeTruthy();
     expect(screen.getByText('87.3%')).toBeTruthy();
+  });
+
+  it("adds the stint's solo kills to the hover", async () => {
+    renderList([entry()]);
+
+    fireEvent.mouseEnter(screen.getByText('12 Kills'));
+
+    expect(await screen.findByText('Solo')).toBeTruthy();
+    expect(screen.getByText('3 · 25%')).toBeTruthy();
   });
 
   it('has no efficiency to show when the stint has no ISK either way', () => {

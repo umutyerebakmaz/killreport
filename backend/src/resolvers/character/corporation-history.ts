@@ -43,6 +43,9 @@ export const characterCorporationHistoryFields: CharacterCorporationHistoryResol
       return { kills, losses };
     },
 
+    soloKills: async (parent, _args, context) =>
+      (await stintStats(parent, context)).soloKills,
+
     iskTotals: async (parent, _args, context) => {
       const { iskDestroyed, iskLost } = await stintStats(parent, context);
       return { iskDestroyed, iskLost };
@@ -65,6 +68,7 @@ async function stintStats(
   return (
     stats.get(parent.recordId) ?? {
       kills: 0,
+      soloKills: 0,
       losses: 0,
       iskDestroyed: 0,
       iskLost: 0,

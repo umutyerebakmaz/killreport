@@ -310,6 +310,11 @@ export type CharacterCorporationHistory = {
    */
   killLossTotals?: Maybe<KillLossTotals>;
   recordId: Scalars['Float']['output'];
+  /**
+   * Kills in killLossTotals where the character was the only attacker. Null
+   * only when the counts could not be loaded.
+   */
+  soloKills?: Maybe<Scalars['Int']['output']>;
   startDate: Scalars['String']['output'];
 };
 
@@ -663,6 +668,13 @@ export type IntelDscan = {
   unknownTypeCount: Scalars['Int']['output'];
 };
 
+export type IntelFlagCount = {
+  __typename?: 'IntelFlagCount';
+  /** Ships of the flag's kind seen, or for CYNO, losses with a cyno. */
+  count: Scalars['Int']['output'];
+  flag: IntelPilotFlag;
+};
+
 export type IntelLocal = {
   __typename?: 'IntelLocal';
   groups: Array<IntelLocalGroup>;
@@ -680,6 +692,8 @@ export type IntelLocalGroup = {
   corporation?: Maybe<Corporation>;
   /** The group's kills in the last 30 days. */
   kills30d: Scalars['Int']['output'];
+  /** The group's losses in the last 30 days. null on reports shared before it existed. */
+  losses30d?: Maybe<Scalars['Int']['output']>;
   pilotCount: Scalars['Int']['output'];
 };
 
@@ -690,9 +704,15 @@ export type IntelPilot = {
   corporation?: Maybe<Corporation>;
   /** D-scan ships whose name holds this pilot's name. */
   dscanShips: Array<Type>;
+  /** Each flag with how often it was seen in the window. */
+  flagCounts: Array<IntelFlagCount>;
   flags: Array<IntelPilotFlag>;
+  /** ISK destroyed in the window. null on reports shared before it existed. */
+  iskDestroyed30d?: Maybe<Scalars['Float']['output']>;
   /** Kill ISK / (kill ISK + loss ISK), 0..1; null without either. */
   iskEfficiency30d?: Maybe<Scalars['Float']['output']>;
+  /** ISK lost in the window. null on reports shared before it existed. */
+  iskLost30d?: Maybe<Scalars['Float']['output']>;
   kills30d: Scalars['Int']['output'];
   /** The pilot's latest killmail in the last 30 days, ISO 8601, UTC. */
   lastActivity?: Maybe<Scalars['String']['output']>;
@@ -711,7 +731,13 @@ export enum IntelPilotFlag {
   /** Flew a capital ship in the last 30 days. */
   Capital = 'CAPITAL',
   /** Lost a ship fitted with a cyno in the last 30 days. */
-  Cyno = 'CYNO'
+  Cyno = 'CYNO',
+  /** Flew a flag cruiser (Monitor) in the last 30 days: likely a fleet commander. */
+  Fc = 'FC',
+  /** Flew a Command Ship or Command Destroyer in the last 30 days: runs links (command bursts), may command the fleet. */
+  Links = 'LINKS',
+  /** Flew a logistics ship, T1, T2 or Force Auxiliary, in the last 30 days. */
+  Logistics = 'LOGISTICS'
 }
 
 export enum IntelPilotStatus {
@@ -1432,6 +1458,11 @@ export type Query = {
   character?: Maybe<Character>;
   /** Newest first; empty until the worker has fetched the character */
   characterCorporationHistory: Array<CharacterCorporationHistory>;
+  /**
+   * A character's Intel flags over the last 30 days, the rules the Intel
+   * Report's Local applies. Empty for a character Killreport has no record of.
+   */
+  characterFlags: Array<IntelFlagCount>;
   characterKillLossTotals: KillLossTotals;
   characterTopAllianceTargets: Array<AllianceTopTarget>;
   characterTopCorporationTargets: Array<CorporationTopTarget>;
@@ -1658,6 +1689,11 @@ export type QueryCharacterArgs = {
 
 
 export type QueryCharacterCorporationHistoryArgs = {
+  characterId: Scalars['Int']['input'];
+};
+
+
+export type QueryCharacterFlagsArgs = {
   characterId: Scalars['Int']['input'];
 };
 
@@ -2979,7 +3015,14 @@ export type CharacterCorporationHistoryQueryVariables = Exact<{
 }>;
 
 
-export type CharacterCorporationHistoryQuery = { __typename?: 'Query', characterCorporationHistory: Array<{ __typename?: 'CharacterCorporationHistory', recordId: number, corporationId: number, startDate: string, endDate?: string | null, isDeleted: boolean, killLossTotals?: { __typename?: 'KillLossTotals', kills: number, losses: number } | null, iskTotals?: { __typename?: 'IskTotals', iskDestroyed: number, iskLost: number } | null, corporation?: { __typename?: 'Corporation', id: number, name: string, ticker: string } | null }> };
+export type CharacterCorporationHistoryQuery = { __typename?: 'Query', characterCorporationHistory: Array<{ __typename?: 'CharacterCorporationHistory', recordId: number, corporationId: number, startDate: string, endDate?: string | null, isDeleted: boolean, soloKills?: number | null, killLossTotals?: { __typename?: 'KillLossTotals', kills: number, losses: number } | null, iskTotals?: { __typename?: 'IskTotals', iskDestroyed: number, iskLost: number } | null, corporation?: { __typename?: 'Corporation', id: number, name: string, ticker: string } | null }> };
+
+export type CharacterFlagsQueryVariables = Exact<{
+  characterId: Scalars['Int']['input'];
+}>;
+
+
+export type CharacterFlagsQuery = { __typename?: 'Query', characterFlags: Array<{ __typename?: 'IntelFlagCount', flag: IntelPilotFlag, count: number }> };
 
 export type CharacterKillmailsQueryVariables = Exact<{
   filter?: InputMaybe<KillmailFilter>;
@@ -3213,14 +3256,14 @@ export type FactionTopShipTargetsQuery = { __typename?: 'Query', factionTopShipT
 
 export type IntelTypeCountFieldsFragment = { __typename?: 'IntelTypeCount', count: number, onGrid: number, possiblePilots: Array<string>, type: { __typename?: 'Type', id: number, name: string, metaGroupId?: number | null } };
 
-export type IntelResultFieldsFragment = { __typename?: 'IntelResult', unrecognizedLines: number, dscan?: { __typename?: 'IntelDscan', total: number, onGrid: number, offGrid: number, shipCount: number, capitalCount: number, structureCount: number, otherCount: number, unknownTypeCount: number, solarSystem?: { __typename?: 'SolarSystem', id: number, name: string, securityStatus?: number | null } | null, capitals: Array<{ __typename?: 'IntelShip', distanceMeters?: number | null, possiblePilot?: string | null, type: { __typename?: 'Type', id: number, name: string, metaGroupId?: number | null, group?: { __typename?: 'ItemGroup', name: string } | null } }>, shipGroups: Array<{ __typename?: 'IntelShipGroup', groupId: number, groupName: string, count: number, types: Array<{ __typename?: 'IntelTypeCount', count: number, onGrid: number, possiblePilots: Array<string>, type: { __typename?: 'Type', id: number, name: string, metaGroupId?: number | null } }> }>, structures: Array<{ __typename?: 'IntelTypeCount', count: number, onGrid: number, possiblePilots: Array<string>, type: { __typename?: 'Type', id: number, name: string, metaGroupId?: number | null } }> } | null, local?: { __typename?: 'IntelLocal', pilotCount: number, unknownCount: number, groups: Array<{ __typename?: 'IntelLocalGroup', pilotCount: number, kills30d: number, alliance?: { __typename?: 'Alliance', id: number, name: string, ticker: string } | null, corporation?: { __typename?: 'Corporation', id: number, name: string, ticker: string } | null }>, pilots: Array<{ __typename?: 'IntelPilot', name: string, status: IntelPilotStatus, lastActivity?: string | null, kills30d: number, losses30d: number, iskEfficiency30d?: number | null, soloRatio30d?: number | null, flags: Array<IntelPilotFlag>, character?: { __typename?: 'Character', id: number } | null, corporation?: { __typename?: 'Corporation', id: number, name: string, ticker: string } | null, alliance?: { __typename?: 'Alliance', id: number, name: string, ticker: string } | null, topShips: Array<{ __typename?: 'IntelShipUse', count: number, type: { __typename?: 'Type', id: number, name: string, metaGroupId?: number | null } }>, dscanShips: Array<{ __typename?: 'Type', id: number, name: string, metaGroupId?: number | null }> }> } | null };
+export type IntelResultFieldsFragment = { __typename?: 'IntelResult', unrecognizedLines: number, dscan?: { __typename?: 'IntelDscan', total: number, onGrid: number, offGrid: number, shipCount: number, capitalCount: number, structureCount: number, otherCount: number, unknownTypeCount: number, solarSystem?: { __typename?: 'SolarSystem', id: number, name: string, securityStatus?: number | null } | null, capitals: Array<{ __typename?: 'IntelShip', distanceMeters?: number | null, possiblePilot?: string | null, type: { __typename?: 'Type', id: number, name: string, metaGroupId?: number | null, group?: { __typename?: 'ItemGroup', name: string } | null } }>, shipGroups: Array<{ __typename?: 'IntelShipGroup', groupId: number, groupName: string, count: number, types: Array<{ __typename?: 'IntelTypeCount', count: number, onGrid: number, possiblePilots: Array<string>, type: { __typename?: 'Type', id: number, name: string, metaGroupId?: number | null } }> }>, structures: Array<{ __typename?: 'IntelTypeCount', count: number, onGrid: number, possiblePilots: Array<string>, type: { __typename?: 'Type', id: number, name: string, metaGroupId?: number | null } }> } | null, local?: { __typename?: 'IntelLocal', pilotCount: number, unknownCount: number, groups: Array<{ __typename?: 'IntelLocalGroup', pilotCount: number, kills30d: number, losses30d?: number | null, alliance?: { __typename?: 'Alliance', id: number, name: string, ticker: string } | null, corporation?: { __typename?: 'Corporation', id: number, name: string, ticker: string } | null }>, pilots: Array<{ __typename?: 'IntelPilot', name: string, status: IntelPilotStatus, lastActivity?: string | null, kills30d: number, losses30d: number, iskEfficiency30d?: number | null, iskDestroyed30d?: number | null, iskLost30d?: number | null, soloRatio30d?: number | null, flags: Array<IntelPilotFlag>, character?: { __typename?: 'Character', id: number } | null, corporation?: { __typename?: 'Corporation', id: number, name: string, ticker: string } | null, alliance?: { __typename?: 'Alliance', id: number, name: string, ticker: string } | null, topShips: Array<{ __typename?: 'IntelShipUse', count: number, type: { __typename?: 'Type', id: number, name: string, metaGroupId?: number | null } }>, flagCounts: Array<{ __typename?: 'IntelFlagCount', flag: IntelPilotFlag, count: number }>, dscanShips: Array<{ __typename?: 'Type', id: number, name: string, metaGroupId?: number | null }> }> } | null };
 
 export type IntelReportQueryVariables = Exact<{
   id: Scalars['ID']['input'];
 }>;
 
 
-export type IntelReportQuery = { __typename?: 'Query', intelReport?: { __typename?: 'IntelReport', id: string, createdAt: string, expiresAt: string, result: { __typename?: 'IntelResult', unrecognizedLines: number, dscan?: { __typename?: 'IntelDscan', total: number, onGrid: number, offGrid: number, shipCount: number, capitalCount: number, structureCount: number, otherCount: number, unknownTypeCount: number, solarSystem?: { __typename?: 'SolarSystem', id: number, name: string, securityStatus?: number | null } | null, capitals: Array<{ __typename?: 'IntelShip', distanceMeters?: number | null, possiblePilot?: string | null, type: { __typename?: 'Type', id: number, name: string, metaGroupId?: number | null, group?: { __typename?: 'ItemGroup', name: string } | null } }>, shipGroups: Array<{ __typename?: 'IntelShipGroup', groupId: number, groupName: string, count: number, types: Array<{ __typename?: 'IntelTypeCount', count: number, onGrid: number, possiblePilots: Array<string>, type: { __typename?: 'Type', id: number, name: string, metaGroupId?: number | null } }> }>, structures: Array<{ __typename?: 'IntelTypeCount', count: number, onGrid: number, possiblePilots: Array<string>, type: { __typename?: 'Type', id: number, name: string, metaGroupId?: number | null } }> } | null, local?: { __typename?: 'IntelLocal', pilotCount: number, unknownCount: number, groups: Array<{ __typename?: 'IntelLocalGroup', pilotCount: number, kills30d: number, alliance?: { __typename?: 'Alliance', id: number, name: string, ticker: string } | null, corporation?: { __typename?: 'Corporation', id: number, name: string, ticker: string } | null }>, pilots: Array<{ __typename?: 'IntelPilot', name: string, status: IntelPilotStatus, lastActivity?: string | null, kills30d: number, losses30d: number, iskEfficiency30d?: number | null, soloRatio30d?: number | null, flags: Array<IntelPilotFlag>, character?: { __typename?: 'Character', id: number } | null, corporation?: { __typename?: 'Corporation', id: number, name: string, ticker: string } | null, alliance?: { __typename?: 'Alliance', id: number, name: string, ticker: string } | null, topShips: Array<{ __typename?: 'IntelShipUse', count: number, type: { __typename?: 'Type', id: number, name: string, metaGroupId?: number | null } }>, dscanShips: Array<{ __typename?: 'Type', id: number, name: string, metaGroupId?: number | null }> }> } | null } } | null };
+export type IntelReportQuery = { __typename?: 'Query', intelReport?: { __typename?: 'IntelReport', id: string, createdAt: string, expiresAt: string, result: { __typename?: 'IntelResult', unrecognizedLines: number, dscan?: { __typename?: 'IntelDscan', total: number, onGrid: number, offGrid: number, shipCount: number, capitalCount: number, structureCount: number, otherCount: number, unknownTypeCount: number, solarSystem?: { __typename?: 'SolarSystem', id: number, name: string, securityStatus?: number | null } | null, capitals: Array<{ __typename?: 'IntelShip', distanceMeters?: number | null, possiblePilot?: string | null, type: { __typename?: 'Type', id: number, name: string, metaGroupId?: number | null, group?: { __typename?: 'ItemGroup', name: string } | null } }>, shipGroups: Array<{ __typename?: 'IntelShipGroup', groupId: number, groupName: string, count: number, types: Array<{ __typename?: 'IntelTypeCount', count: number, onGrid: number, possiblePilots: Array<string>, type: { __typename?: 'Type', id: number, name: string, metaGroupId?: number | null } }> }>, structures: Array<{ __typename?: 'IntelTypeCount', count: number, onGrid: number, possiblePilots: Array<string>, type: { __typename?: 'Type', id: number, name: string, metaGroupId?: number | null } }> } | null, local?: { __typename?: 'IntelLocal', pilotCount: number, unknownCount: number, groups: Array<{ __typename?: 'IntelLocalGroup', pilotCount: number, kills30d: number, losses30d?: number | null, alliance?: { __typename?: 'Alliance', id: number, name: string, ticker: string } | null, corporation?: { __typename?: 'Corporation', id: number, name: string, ticker: string } | null }>, pilots: Array<{ __typename?: 'IntelPilot', name: string, status: IntelPilotStatus, lastActivity?: string | null, kills30d: number, losses30d: number, iskEfficiency30d?: number | null, iskDestroyed30d?: number | null, iskLost30d?: number | null, soloRatio30d?: number | null, flags: Array<IntelPilotFlag>, character?: { __typename?: 'Character', id: number } | null, corporation?: { __typename?: 'Corporation', id: number, name: string, ticker: string } | null, alliance?: { __typename?: 'Alliance', id: number, name: string, ticker: string } | null, topShips: Array<{ __typename?: 'IntelShipUse', count: number, type: { __typename?: 'Type', id: number, name: string, metaGroupId?: number | null } }>, flagCounts: Array<{ __typename?: 'IntelFlagCount', flag: IntelPilotFlag, count: number }>, dscanShips: Array<{ __typename?: 'Type', id: number, name: string, metaGroupId?: number | null }> }> } | null } } | null };
 
 export type ShareIntelReportMutationVariables = Exact<{
   text: Scalars['String']['input'];
@@ -3709,6 +3752,7 @@ export const IntelResultFieldsFragmentDoc = gql`
       }
       pilotCount
       kills30d
+      losses30d
     }
     pilots {
       name
@@ -3730,6 +3774,8 @@ export const IntelResultFieldsFragmentDoc = gql`
       kills30d
       losses30d
       iskEfficiency30d
+      iskDestroyed30d
+      iskLost30d
       soloRatio30d
       topShips {
         type {
@@ -3740,6 +3786,10 @@ export const IntelResultFieldsFragmentDoc = gql`
         count
       }
       flags
+      flagCounts {
+        flag
+        count
+      }
       dscanShips {
         id
         name
@@ -4699,6 +4749,7 @@ export const CharacterCorporationHistoryDocument = gql`
       kills
       losses
     }
+    soloKills
     iskTotals {
       iskDestroyed
       iskLost
@@ -4747,6 +4798,50 @@ export type CharacterCorporationHistoryQueryHookResult = ReturnType<typeof useCh
 export type CharacterCorporationHistoryLazyQueryHookResult = ReturnType<typeof useCharacterCorporationHistoryLazyQuery>;
 export type CharacterCorporationHistorySuspenseQueryHookResult = ReturnType<typeof useCharacterCorporationHistorySuspenseQuery>;
 export type CharacterCorporationHistoryQueryResult = Apollo.QueryResult<CharacterCorporationHistoryQuery, CharacterCorporationHistoryQueryVariables>;
+export const CharacterFlagsDocument = gql`
+    query CharacterFlags($characterId: Int!) {
+  characterFlags(characterId: $characterId) {
+    flag
+    count
+  }
+}
+    `;
+
+/**
+ * __useCharacterFlagsQuery__
+ *
+ * To run a query within a React component, call `useCharacterFlagsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useCharacterFlagsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useCharacterFlagsQuery({
+ *   variables: {
+ *      characterId: // value for 'characterId'
+ *   },
+ * });
+ */
+export function useCharacterFlagsQuery(baseOptions: Apollo.QueryHookOptions<CharacterFlagsQuery, CharacterFlagsQueryVariables> & ({ variables: CharacterFlagsQueryVariables; skip?: boolean; } | { skip: boolean; }) ) {
+        const options = {...defaultOptions, ...baseOptions}
+        return Apollo.useQuery<CharacterFlagsQuery, CharacterFlagsQueryVariables>(CharacterFlagsDocument, options);
+      }
+export function useCharacterFlagsLazyQuery(baseOptions?: Apollo.LazyQueryHookOptions<CharacterFlagsQuery, CharacterFlagsQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return Apollo.useLazyQuery<CharacterFlagsQuery, CharacterFlagsQueryVariables>(CharacterFlagsDocument, options);
+        }
+// @ts-ignore
+export function useCharacterFlagsSuspenseQuery(baseOptions?: Apollo.SuspenseQueryHookOptions<CharacterFlagsQuery, CharacterFlagsQueryVariables>): Apollo.UseSuspenseQueryResult<CharacterFlagsQuery, CharacterFlagsQueryVariables>;
+export function useCharacterFlagsSuspenseQuery(baseOptions?: Apollo.SkipToken | Apollo.SuspenseQueryHookOptions<CharacterFlagsQuery, CharacterFlagsQueryVariables>): Apollo.UseSuspenseQueryResult<CharacterFlagsQuery | undefined, CharacterFlagsQueryVariables>;
+export function useCharacterFlagsSuspenseQuery(baseOptions?: Apollo.SkipToken | Apollo.SuspenseQueryHookOptions<CharacterFlagsQuery, CharacterFlagsQueryVariables>) {
+          const options = baseOptions === Apollo.skipToken ? baseOptions : {...defaultOptions, ...baseOptions}
+          return Apollo.useSuspenseQuery<CharacterFlagsQuery, CharacterFlagsQueryVariables>(CharacterFlagsDocument, options);
+        }
+export type CharacterFlagsQueryHookResult = ReturnType<typeof useCharacterFlagsQuery>;
+export type CharacterFlagsLazyQueryHookResult = ReturnType<typeof useCharacterFlagsLazyQuery>;
+export type CharacterFlagsSuspenseQueryHookResult = ReturnType<typeof useCharacterFlagsSuspenseQuery>;
+export type CharacterFlagsQueryResult = Apollo.QueryResult<CharacterFlagsQuery, CharacterFlagsQueryVariables>;
 export const CharacterKillmailsDocument = gql`
     query CharacterKillmails($filter: KillmailFilter) {
   killmails(filter: $filter) {

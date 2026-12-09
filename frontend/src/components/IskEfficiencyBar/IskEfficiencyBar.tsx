@@ -4,6 +4,8 @@ import { formatPercent } from '@/utils/formatPercent';
 interface IskEfficiencyBarProps {
   iskDestroyed: number;
   iskLost: number;
+  /** Kills with the character as the only attacker, out of all kills. */
+  solo?: { soloKills: number; kills: number };
 }
 
 /**
@@ -12,11 +14,13 @@ interface IskEfficiencyBarProps {
  * swatch. The loss side uses the darker destroyed-fill red, not the danger
  * red: next to the success green, danger is indistinguishable under
  * deuteranopia (ΔE 4.2), destroyed-fill is not (ΔE 19.7). Text stays in the
- * text inks; the swatches carry the colour.
+ * text inks; the swatches carry the colour. Given `solo`, a last line adds
+ * the solo kills and their share of all kills.
  */
 export default function IskEfficiencyBar({
   iskDestroyed,
   iskLost,
+  solo,
 }: IskEfficiencyBarProps) {
   const efficiency = formatPercent(iskDestroyed, iskDestroyed + iskLost);
 
@@ -48,6 +52,14 @@ export default function IskEfficiencyBar({
           {`${formatISK(iskLost)} lost`}
         </span>
       </div>
+      {solo && (
+        <div className="flex items-baseline justify-between pt-1.5 border-t border-white/10">
+          <span>Solo</span>
+          <span className="tabular-nums">
+            {`${solo.soloKills} · ${formatPercent(solo.soloKills, solo.kills)}`}
+          </span>
+        </div>
+      )}
     </div>
   );
 }

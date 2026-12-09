@@ -23,12 +23,13 @@ type Entry = Entries[number];
 
 /**
  * The stint's kills and losses; over them, when the stint has any ISK either
- * way, a tooltip with its ISK efficiency.
+ * way, a tooltip with its ISK efficiency and its solo kills.
  */
 function StintCounts({
   killLossTotals,
+  soloKills,
   iskTotals,
-}: Pick<Entry, 'killLossTotals' | 'iskTotals'>) {
+}: Pick<Entry, 'killLossTotals' | 'soloKills' | 'iskTotals'>) {
   if (!killLossTotals) return null;
 
   const counts = (
@@ -46,6 +47,11 @@ function StintCounts({
         <IskEfficiencyBar
           iskDestroyed={iskTotals.iskDestroyed}
           iskLost={iskTotals.iskLost}
+          solo={
+            soloKills == null
+              ? undefined
+              : { soloKills, kills: killLossTotals.kills }
+          }
         />
       }
       position="top-right"
@@ -136,6 +142,7 @@ export default function EmploymentHistoryList({
               </div>
               <StintCounts
                 killLossTotals={entry.killLossTotals}
+                soloKills={entry.soloKills}
                 iskTotals={entry.iskTotals}
               />
             </li>
