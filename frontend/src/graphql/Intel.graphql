@@ -2,6 +2,7 @@ fragment IntelTypeCountFields on IntelTypeCount {
   type {
     id
     name
+    metaGroupId
   }
   count
   onGrid
@@ -28,6 +29,10 @@ fragment IntelResultFields on IntelResult {
       type {
         id
         name
+        metaGroupId
+        group {
+          name
+        }
       }
       distanceMeters
       possiblePilot
@@ -69,10 +74,12 @@ fragment IntelResultFields on IntelResult {
       }
       corporation {
         id
+        name
         ticker
       }
       alliance {
         id
+        name
         ticker
       }
       lastActivity
@@ -84,6 +91,7 @@ fragment IntelResultFields on IntelResult {
         type {
           id
           name
+          metaGroupId
         }
         count
       }
@@ -91,14 +99,9 @@ fragment IntelResultFields on IntelResult {
       dscanShips {
         id
         name
+        metaGroupId
       }
     }
-  }
-}
-
-query IntelAnalysis($text: String!) {
-  intelAnalysis(text: $text) {
-    ...IntelResultFields
   }
 }
 

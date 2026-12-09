@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { IntelPilotFlag, IntelPilotStatus } from '@/generated/graphql';
@@ -10,7 +10,7 @@ function pilot(overrides: Partial<IntelPilotData>): IntelPilotData {
     name: 'Pilot',
     status: IntelPilotStatus.Found,
     character: { id: 1 },
-    corporation: { id: 10, ticker: 'CORP' },
+    corporation: { id: 10, name: 'Corp', ticker: 'CORP' },
     alliance: null,
     lastActivity: null,
     kills30d: 0,
@@ -87,7 +87,7 @@ describe('IntelLocalPanel', () => {
           pilots: [
             pilot({
               name: 'Crystal Matilda',
-              dscanShips: [{ id: 671, name: 'Erebus' }],
+              dscanShips: [{ id: 671, name: 'Erebus', metaGroupId: null }],
             }),
           ],
         })}
@@ -95,5 +95,43 @@ describe('IntelLocalPanel', () => {
     );
 
     expect(screen.getByText('on D-scan: Erebus')).toBeTruthy();
+  });
+
+  it('shows ten pilots, then the rest on request', () => {
+    const pilots = Array.from({ length: 12 }, (_, i) =>
+      pilot({ name: `Pilot ${i + 1}`, character: { id: i + 1 } }),
+    );
+    render(<IntelLocalPanel local={local({ pilotCount: 12, pilots })} />);
+
+    expect(screen.queryByText('Pilot 11')).toBeNull();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Show other 2 pilots' }),
+    );
+    expect(screen.getByText('Pilot 11')).toBeTruthy();
+  });
+
+  it("lists an alliance's corporations when it is opened", () => {
+    render(
+      <IntelLocalPanel
+        local={local({
+          pilots: [
+            pilot({
+              name: 'Member',
+              alliance: { id: 99, name: 'Fraternity.', ticker: 'FRT' },
+            }),
+          ],
+        })}
+      />,
+    );
+    const corpLinks = () =>
+      screen
+        .getAllByRole('link')
+        .filter((a) => a.getAttribute('href') === '/corporations/10');
+    const before = corpLinks().length;
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Show corporations of Fraternity.' }),
+    );
+    expect(corpLinks().length).toBe(before + 1);
   });
 });

@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import IntelDscanPanel from './IntelDscanPanel';
 import type { IntelDscanData } from './types';
 
-const type = (id: number, name: string) => ({ id, name });
+const type = (id: number, name: string) => ({ id, name, metaGroupId: null });
 
 const DSCAN: IntelDscanData = {
   total: 53,
@@ -18,7 +18,7 @@ const DSCAN: IntelDscanData = {
   solarSystem: null,
   capitals: [
     {
-      type: type(671, 'Erebus'),
+      type: { ...type(671, 'Erebus'), group: { name: 'Titan' } },
       distanceMeters: 31_000,
       possiblePilot: 'Crystal Matilda',
     },
