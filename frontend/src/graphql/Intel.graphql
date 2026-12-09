@@ -65,6 +65,7 @@ fragment IntelResultFields on IntelResult {
       }
       pilotCount
       kills30d
+      losses30d
     }
     pilots {
       name
@@ -86,6 +87,8 @@ fragment IntelResultFields on IntelResult {
       kills30d
       losses30d
       iskEfficiency30d
+      iskDestroyed30d
+      iskLost30d
       soloRatio30d
       topShips {
         type {
@@ -96,6 +99,10 @@ fragment IntelResultFields on IntelResult {
         count
       }
       flags
+      flagCounts {
+        flag
+        count
+      }
       dscanShips {
         id
         name

@@ -47,4 +47,10 @@ describe('intelPilotFields', () => {
 
     expect(result).toEqual([{ id: 671, name: 'Type 671' }]);
   });
+
+  // A report shared before flag counts existed is stored without them.
+  it('gives no flag counts for a report stored without them', () => {
+    const counts = (intelPilotFields.flagCounts as any)({}, {}, {}, {});
+    expect(counts).toEqual([]);
+  });
 });

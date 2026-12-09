@@ -35,6 +35,8 @@ const config: CodegenConfig = {
             '@services/intel/types#IntelPilotResult as IntelPilotResultModel',
           IntelShipUse:
             '@services/intel/types#IntelShipUse as IntelShipUseModel',
+          IntelFlagCount:
+            '@services/intel/types#IntelFlagCount as IntelFlagCountModel',
         },
       },
     },

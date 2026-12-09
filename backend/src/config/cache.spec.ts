@@ -7,4 +7,10 @@ describe('TTL_PER_SCHEMA_COORDINATE', () => {
     expect(TTL_PER_SCHEMA_COORDINATE['Query.intelAnalysis']).toBe(0);
     expect(TTL_PER_SCHEMA_COORDINATE['Query.intelReport']).toBe(0);
   });
+
+  // The service caches flags in Redis; while Intel is in development the
+  // response cache stays off for every Intel query.
+  it('never caches character flags in the response cache', () => {
+    expect(TTL_PER_SCHEMA_COORDINATE['Query.characterFlags']).toBe(0);
+  });
 });

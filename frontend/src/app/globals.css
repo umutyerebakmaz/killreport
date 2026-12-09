@@ -298,6 +298,50 @@ body {
   }
 }
 
+/* Intel D-scan: a class's ship tiles while its name is hovered. The border
+   breathes between its resting colour and orange-400, the ship names'
+   colour, slowly and ease-in-out both ways. */
+@keyframes border-pulse {
+  0%,
+  100% {
+    border-color: rgb(255 255 255 / 0.1);
+  }
+  50% {
+    border-color: var(--color-orange-400);
+  }
+}
+
+.animate-border-pulse {
+  animation: border-pulse 1.6s ease-in-out infinite;
+}
+
+/* The same pulse on an outline, for rows whose border is a list divider
+   (Intel Local's pilots while their alliance or corporation is hovered). */
+@keyframes outline-pulse {
+  0%,
+  100% {
+    outline-color: rgb(255 255 255 / 0.1);
+  }
+  50% {
+    outline-color: var(--color-orange-400);
+  }
+}
+
+.animate-outline-pulse {
+  animation: outline-pulse 1.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-border-pulse {
+    animation: none;
+    border-color: var(--color-orange-400);
+  }
+  .animate-outline-pulse {
+    animation: none;
+    outline-color: var(--color-orange-400);
+  }
+}
+
 /*
  * The fit screen is drawn at 800px, the size at which the module icons are
  * 64px — the slot offsets in Slot.tsx are pixels at that scale. It never

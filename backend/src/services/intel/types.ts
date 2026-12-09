@@ -5,7 +5,13 @@
  */
 
 export type IntelPilotStatus = 'FOUND' | 'UNKNOWN';
-export type IntelPilotFlag = 'CAPITAL' | 'BLACK_OPS' | 'CYNO';
+export type IntelPilotFlag =
+  'FC' | 'LINKS' | 'CAPITAL' | 'BLACK_OPS' | 'LOGISTICS' | 'CYNO';
+
+export interface IntelFlagCount {
+  flag: IntelPilotFlag;
+  count: number;
+}
 
 export interface IntelTypeCount {
   typeId: number;
@@ -52,9 +58,14 @@ export interface IntelPilotResult {
   kills30d: number;
   losses30d: number;
   iskEfficiency30d: number | null; // 0..1, ISK yoksa null
+  /** Absent from reports shared before these existed. */
+  iskDestroyed30d?: number;
+  iskLost30d?: number;
   soloRatio30d: number | null; // 0..1, kill yoksa null
   topShips: IntelShipUse[]; // en fazla 3
   flags: IntelPilotFlag[];
+  /** Absent from reports shared before counts existed. */
+  flagCounts?: IntelFlagCount[];
   dscanShipTypeIds: number[]; // D-scan ↔ Local eşleşmesi
 }
 export interface IntelLocalGroup {
@@ -62,6 +73,8 @@ export interface IntelLocalGroup {
   corporationId: number | null;
   pilotCount: number;
   kills30d: number;
+  /** Absent from reports shared before group losses existed. */
+  losses30d?: number;
 }
 export interface IntelLocalResult {
   pilotCount: number;

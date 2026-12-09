@@ -10,10 +10,16 @@ import type {
 
 const DAY_MS = 86_400_000;
 
-interface GroupKillsRow {
+interface GroupTotalsRow {
   kind: 'alliance' | 'corporation';
   id: number;
   kills: bigint;
+  losses: bigint;
+}
+
+interface GroupTotals {
+  kills: number;
+  losses: number;
 }
 
 /** A group is the pilot's alliance, or its corporation when it has none. */
@@ -26,11 +32,15 @@ function groupKey(pilot: {
   return null;
 }
 
-/** 30-day kills of each group, from the pre-aggregated daily tables. */
-async function groupKills(
+/**
+ * 30-day kills and losses of each whole group, from the same UTC day on: kills
+ * from the pre-aggregated daily tables, losses counted from the group's
+ * victims (indexed on alliance and corporation with the killmail).
+ */
+async function groupTotals(
   groups: IntelLocalGroup[],
   now: Date,
-): Promise<Map<string, number>> {
+): Promise<Map<string, GroupTotals>> {
   if (groups.length === 0) return new Map();
   const allianceIds = groups.flatMap((g) =>
     g.allianceId === null ? [] : [g.allianceId],
@@ -42,21 +52,33 @@ async function groupKills(
     .toISOString()
     .slice(0, 10);
 
-  const rows = await prisma.$queryRaw<GroupKillsRow[]>`
-    SELECT 'alliance' AS kind, alliance_id AS id, SUM(kill_count)::bigint AS kills
-    FROM alliance_kill_stats
-    WHERE alliance_id = ANY(${allianceIds}::int[]) AND kill_date >= ${sinceDay}::date
-    GROUP BY alliance_id
-    UNION ALL
-    SELECT 'corporation' AS kind, corporation_id AS id, SUM(kill_count)::bigint AS kills
-    FROM corporation_kill_stats
-    WHERE corporation_id = ANY(${corporationIds}::int[]) AND kill_date >= ${sinceDay}::date
-    GROUP BY corporation_id
+  const rows = await prisma.$queryRaw<GroupTotalsRow[]>`
+    SELECT kind, id, SUM(kills)::bigint AS kills, SUM(losses)::bigint AS losses
+    FROM (
+      SELECT 'alliance' AS kind, alliance_id AS id, kill_count AS kills, 0 AS losses
+      FROM alliance_kill_stats
+      WHERE alliance_id = ANY(${allianceIds}::int[]) AND kill_date >= ${sinceDay}::date
+      UNION ALL
+      SELECT 'corporation', corporation_id, kill_count, 0
+      FROM corporation_kill_stats
+      WHERE corporation_id = ANY(${corporationIds}::int[]) AND kill_date >= ${sinceDay}::date
+      UNION ALL
+      SELECT 'alliance', v.alliance_id, 0, 1
+      FROM victims v
+      JOIN killmails k ON k.killmail_id = v.killmail_id
+      WHERE v.alliance_id = ANY(${allianceIds}::int[]) AND k.killmail_time >= ${sinceDay}::date
+      UNION ALL
+      SELECT 'corporation', v.corporation_id, 0, 1
+      FROM victims v
+      JOIN killmails k ON k.killmail_id = v.killmail_id
+      WHERE v.corporation_id = ANY(${corporationIds}::int[]) AND k.killmail_time >= ${sinceDay}::date
+    ) totals
+    GROUP BY kind, id
   `;
   return new Map(
     rows.map((row) => [
       `${row.kind === 'alliance' ? 'a' : 'c'}:${row.id}`,
-      Number(row.kills),
+      { kills: Number(row.kills), losses: Number(row.losses) },
     ]),
   );
 }
@@ -83,9 +105,12 @@ function unknownPilot(
     kills30d: 0,
     losses30d: 0,
     iskEfficiency30d: null,
+    iskDestroyed30d: 0,
+    iskLost30d: 0,
     soloRatio30d: null,
     topShips: [],
     flags: [],
+    flagCounts: [],
     dscanShipTypeIds,
   };
 }
@@ -128,13 +153,17 @@ export async function analyzeLocal(
       corporationId: pilot.allianceId === null ? pilot.corporationId : null,
       pilotCount: 0,
       kills30d: 0,
+      losses30d: 0,
     };
     group.pilotCount++;
     byKey.set(key, group);
   }
 
-  const kills = await groupKills([...byKey.values()], now);
-  for (const [key, group] of byKey) group.kills30d = kills.get(key) ?? 0;
+  const totals = await groupTotals([...byKey.values()], now);
+  for (const [key, group] of byKey) {
+    group.kills30d = totals.get(key)?.kills ?? 0;
+    group.losses30d = totals.get(key)?.losses ?? 0;
+  }
 
   return {
     pilotCount: names.length,

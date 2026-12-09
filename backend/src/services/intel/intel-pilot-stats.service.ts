@@ -3,9 +3,13 @@ import {
   BLACK_OPS_GROUP_ID,
   CAPITAL_GROUP_IDS,
   CYNO_TYPE_IDS,
+  COMMAND_GROUP_IDS,
+  FLAG_CRUISER_GROUP_ID,
+  LOGISTICS_GROUP_IDS,
+  LOGISTICS_TYPE_IDS,
   INTEL_WINDOW_DAYS,
 } from './constants';
-import type { IntelPilotFlag, IntelShipUse } from './types';
+import type { IntelFlagCount, IntelPilotFlag, IntelShipUse } from './types';
 
 export interface PilotStats {
   characterId: number;
@@ -15,9 +19,13 @@ export interface PilotStats {
   kills30d: number;
   losses30d: number;
   iskEfficiency30d: number | null;
+  iskDestroyed30d: number;
+  iskLost30d: number;
   soloRatio30d: number | null;
   topShips: IntelShipUse[];
   flags: IntelPilotFlag[];
+  /** The same flags with how often each was seen; old snapshots lack it. */
+  flagCounts: IntelFlagCount[];
 }
 
 interface PilotStatsRow {
@@ -34,9 +42,12 @@ interface PilotStatsRow {
   last_corporation_id: number | null;
   last_alliance_id: number | null;
   top_ships: { type_id: number; count: number }[] | null;
-  is_capital: boolean | null;
-  is_black_ops: boolean | null;
-  is_cyno: boolean | null;
+  fc_count: bigint | null;
+  links_count: bigint | null;
+  capital_count: bigint | null;
+  black_ops_count: bigint | null;
+  logistics_count: bigint | null;
+  cyno_count: bigint | null;
 }
 
 const DAY_MS = 86_400_000;
@@ -81,8 +92,12 @@ function queryStats(characterIds: number[], since: Date) {
         MAX(e.killmail_time) AS last_activity,
         (array_agg(e.corporation_id ORDER BY e.killmail_time DESC))[1] AS last_corporation_id,
         (array_agg(e.alliance_id ORDER BY e.killmail_time DESC))[1] AS last_alliance_id,
-        BOOL_OR(t.group_id = ANY(${CAPITAL_GROUP_IDS}::int[])) AS is_capital,
-        BOOL_OR(t.group_id = ${BLACK_OPS_GROUP_ID}) AS is_black_ops
+        COUNT(*) FILTER (WHERE t.group_id = ANY(${CAPITAL_GROUP_IDS}::int[]))::bigint AS capital_count,
+        COUNT(*) FILTER (WHERE t.group_id = ${BLACK_OPS_GROUP_ID})::bigint AS black_ops_count,
+        COUNT(*) FILTER (WHERE t.group_id = ANY(${LOGISTICS_GROUP_IDS}::int[])
+                OR e.ship_type_id = ANY(${LOGISTICS_TYPE_IDS}::int[]))::bigint AS logistics_count,
+        COUNT(*) FILTER (WHERE t.group_id = ${FLAG_CRUISER_GROUP_ID})::bigint AS fc_count,
+        COUNT(*) FILTER (WHERE t.group_id = ANY(${COMMAND_GROUP_IDS}::int[]))::bigint AS links_count
       FROM events e
       LEFT JOIN types t ON t.id = e.ship_type_id
       GROUP BY e.character_id
@@ -102,11 +117,12 @@ function queryStats(characterIds: number[], since: Date) {
       GROUP BY character_id
     ),
     cyno AS (
-      SELECT DISTINCT e.character_id
+      SELECT e.character_id, COUNT(DISTINCT e.killmail_id)::bigint AS cyno_count
       FROM events e
       JOIN killmail_items i ON i.killmail_id = e.killmail_id
       WHERE NOT e.is_kill
         AND i.item_type_id = ANY(${CYNO_TYPE_IDS}::int[])
+      GROUP BY e.character_id
     )
     SELECT
       c.id AS character_id,
@@ -116,8 +132,8 @@ function queryStats(characterIds: number[], since: Date) {
       t.kills, t.losses, t.kill_isk, t.loss_isk, t.solo_kills,
       t.last_activity, t.last_corporation_id, t.last_alliance_id,
       s.top_ships,
-      t.is_capital, t.is_black_ops,
-      (y.character_id IS NOT NULL) AS is_cyno
+      t.fc_count, t.links_count, t.capital_count, t.black_ops_count,
+      t.logistics_count, y.cyno_count
     FROM characters c
     LEFT JOIN totals t ON t.character_id = c.id
     LEFT JOIN ships s ON s.character_id = c.id
@@ -138,10 +154,21 @@ function toStats(row: PilotStatsRow): PilotStats {
     row.last_activity !== null &&
     row.last_activity.getTime() > row.character_updated_at.getTime();
 
-  const flags: IntelPilotFlag[] = [];
-  if (row.is_capital) flags.push('CAPITAL');
-  if (row.is_black_ops) flags.push('BLACK_OPS');
-  if (row.is_cyno) flags.push('CYNO');
+  // How often each flag's ship (or, for CYNO, a cyno loss) was seen; a flag
+  // with no sighting is left out.
+  const flagCounts: IntelFlagCount[] = (
+    [
+      ['FC', row.fc_count],
+      ['LINKS', row.links_count],
+      ['CAPITAL', row.capital_count],
+      ['BLACK_OPS', row.black_ops_count],
+      ['LOGISTICS', row.logistics_count],
+      ['CYNO', row.cyno_count],
+    ] as const
+  )
+    .map(([flag, count]) => ({ flag, count: Number(count ?? 0) }))
+    .filter((f) => f.count > 0);
+  const flags = flagCounts.map((f) => f.flag);
 
   return {
     characterId: row.character_id,
@@ -156,12 +183,15 @@ function toStats(row: PilotStatsRow): PilotStats {
     losses30d: losses,
     iskEfficiency30d:
       killIsk + lossIsk === 0 ? null : killIsk / (killIsk + lossIsk),
+    iskDestroyed30d: killIsk,
+    iskLost30d: lossIsk,
     soloRatio30d: kills === 0 ? null : Number(row.solo_kills ?? 0) / kills,
     topShips: (row.top_ships ?? []).map((ship) => ({
       typeId: ship.type_id,
       count: ship.count,
     })),
     flags,
+    flagCounts,
   };
 }
 

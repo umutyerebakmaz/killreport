@@ -26,9 +26,12 @@ function row(overrides: Record<string, unknown> = {}) {
     last_corporation_id: null,
     last_alliance_id: null,
     top_ships: null,
-    is_capital: false,
-    is_black_ops: false,
-    is_cyno: false,
+    capital_count: 0n,
+    black_ops_count: 0n,
+    logistics_count: 0n,
+    fc_count: 0n,
+    links_count: 0n,
+    cyno_count: 0n,
     ...overrides,
   };
 }
@@ -62,8 +65,8 @@ describe('getPilotStats', () => {
           { type_id: 22456, count: 14 },
           { type_id: 671, count: 2 },
         ],
-        is_capital: true,
-        is_cyno: true,
+        capital_count: 3n,
+        cyno_count: 1n,
       }),
     ]);
 
@@ -77,13 +80,37 @@ describe('getPilotStats', () => {
       kills30d: 41,
       losses30d: 3,
       iskEfficiency30d: expect.closeTo(0.93, 10),
+      iskDestroyed30d: 9.3e9,
+      iskLost30d: 0.7e9,
       soloRatio30d: 4 / 41,
       topShips: [
         { typeId: 22456, count: 14 },
         { typeId: 671, count: 2 },
       ],
       flags: ['CAPITAL', 'CYNO'],
+      flagCounts: [
+        { flag: 'CAPITAL', count: 3 },
+        { flag: 'CYNO', count: 1 },
+      ],
     });
+  });
+
+  it('flags a pilot who flew logistics', async () => {
+    prisma.$queryRaw.mockResolvedValueOnce([row({ logistics_count: 4n })]);
+
+    const stats = (await getPilotStats([2113983724], NOW)).get(2113983724);
+
+    expect(stats?.flags).toEqual(['LOGISTICS']);
+  });
+
+  it('passes the logistics groups and hulls to the query', async () => {
+    prisma.$queryRaw.mockResolvedValueOnce([row()]);
+
+    await getPilotStats([2113983724], NOW);
+
+    const values = queryValues(0);
+    expect(values).toContainEqual([832, 1527, 1538]);
+    expect(values).toContainEqual([582, 590, 592, 599, 620, 625, 631, 634]);
   });
 
   it('returns null ratios without data', async () => {
@@ -141,5 +168,59 @@ describe('getPilotStats', () => {
 
     const since = queryValues(0).find((value) => value instanceof Date) as Date;
     expect(since.toISOString()).toBe('2026-11-08T12:00:00.000Z');
+  });
+
+  it('flags a pilot who flew a flag cruiser', async () => {
+    prisma.$queryRaw.mockResolvedValueOnce([row({ fc_count: 2n })]);
+
+    const stats = (await getPilotStats([2113983724], NOW)).get(2113983724);
+
+    expect(stats?.flags).toEqual(['FC']);
+  });
+
+  it('gives FC alongside the other flags, not instead of them', async () => {
+    prisma.$queryRaw.mockResolvedValueOnce([
+      row({
+        capital_count: 1n,
+        fc_count: 1n,
+        black_ops_count: 1n,
+        cyno_count: 1n,
+      }),
+    ]);
+
+    const stats = (await getPilotStats([2113983724], NOW)).get(2113983724);
+
+    expect(stats?.flags).toEqual(['FC', 'CAPITAL', 'BLACK_OPS', 'CYNO']);
+  });
+
+  it('reads FC and LINKS over the same 30 days as every other flag', async () => {
+    prisma.$queryRaw.mockResolvedValueOnce([]);
+
+    await getPilotStats([1], NOW);
+
+    const values = queryValues(0);
+    expect(values).toContainEqual(1972);
+    const dates = values
+      .filter((value) => value instanceof Date)
+      .map((d) => (d as Date).toISOString());
+    expect(new Set(dates)).toEqual(new Set(['2026-11-08T12:00:00.000Z']));
+  });
+
+  it('flags links after FC and before the rest', async () => {
+    prisma.$queryRaw.mockResolvedValueOnce([
+      row({ fc_count: 1n, links_count: 5n, capital_count: 1n }),
+    ]);
+
+    const stats = (await getPilotStats([2113983724], NOW)).get(2113983724);
+
+    expect(stats?.flags).toEqual(['FC', 'LINKS', 'CAPITAL']);
+  });
+
+  it('looks for command ships and destroyers', async () => {
+    prisma.$queryRaw.mockResolvedValueOnce([]);
+
+    await getPilotStats([1], NOW);
+
+    expect(queryValues(0)).toContainEqual([540, 1534]);
   });
 });

@@ -5,7 +5,8 @@ import IntelLocalPanel from './IntelLocalPanel';
 
 /** One column per section the paste produced: D-scan, Local pilots, Local groups. */
 function columns(result: IntelResultFieldsFragment): string {
-  if (result.dscan && result.local) return 'lg:grid-cols-2 2xl:grid-cols-3';
+  if (result.dscan && result.local)
+    return 'lg:grid-cols-2 2xl:grid-cols-[3fr_2fr_2fr]';
   if (result.local) return 'lg:grid-cols-2';
   return '';
 }

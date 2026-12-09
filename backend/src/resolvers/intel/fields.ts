@@ -75,6 +75,8 @@ export const intelPilotFields: IntelPilotResolvers = {
     );
     return parent.topShips.filter((_ship, i) => types[i] != null);
   },
+  // Reports shared before flag counts existed have none stored.
+  flagCounts: (parent) => parent.flagCounts ?? [],
   // A type Killreport does not know has no page to show; leave it out.
   dscanShips: async (parent, _, context) =>
     (

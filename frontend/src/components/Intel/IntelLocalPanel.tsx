@@ -1,8 +1,10 @@
 'use client';
 
+import IskEfficiencyBar from '@/components/IskEfficiencyBar/IskEfficiencyBar';
 import ShipTierBadge from '@/components/ShipTierBadge/ShipTierBadge';
 import Tooltip from '@/components/Tooltip/Tooltip';
 import EveImage from '@/components/ui/EveImage';
+import PilotFlagBadges from '@/components/PilotFlagBadges/PilotFlagBadges';
 import { IntelPilotStatus } from '@/generated/graphql';
 import { formatTimeAgo } from '@/utils/date';
 import { getShipTier } from '@/utils/shipTier';
@@ -18,11 +20,32 @@ import { useMemo, useState } from 'react';
 import { corporationsByAlliance } from './localCorporations';
 import type { IntelLocalData, IntelPilotData } from './types';
 
+/** How the pilot list is ordered: A to Z, or the report's threat order. */
+type PilotOrder = 'name' | 'threat';
+
+/** The sort buttons in the pilot card's corner. */
+const SORTS = [
+  { value: 'name', label: 'Name' },
+  { value: 'threat', label: 'Threat' },
+] as const;
+
+const byName = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
+
+/**
+ * A to Z, ignoring case, with pilots Killreport has no record of last; the
+ * report already holds the threat order (flagged, then busiest).
+ */
+function orderPilots(pilots: IntelPilotData[], order: PilotOrder) {
+  if (order === 'threat') return pilots;
+  const unknown = (p: IntelPilotData) =>
+    Number(p.status === IntelPilotStatus.Unknown);
+  return [...pilots].sort(
+    (a, b) => unknown(a) - unknown(b) || byName.compare(a.name, b.name),
+  );
+}
+
 /** As many rows as the killmail's attackers card shows before "Show other". */
 const INITIAL_PILOTS = 10;
-
-const percent = (ratio: number | null | undefined) =>
-  ratio == null ? '–' : `${Math.round(ratio * 100)}%`;
 
 type ShipType = IntelPilotData['dscanShips'][number];
 
@@ -56,10 +79,80 @@ function ShipSlot({ ship, label }: { ship: ShipType | null; label: string }) {
  * is the ship the pilot is on D-scan with, when there is one, otherwise the
  * ship they fly most; the second is their next most flown.
  */
-function PilotRow({ pilot }: { pilot: IntelPilotData }) {
+/** The alliance or corporation under the pointer in the groups card. */
+type HoveredGroup = { kind: 'alliance' | 'corporation'; id: number } | null;
+
+function inGroup(pilot: IntelPilotData, group: HoveredGroup): boolean {
+  if (!group) return false;
+  const entity = group.kind === 'alliance' ? pilot.alliance : pilot.corporation;
+  return entity?.id === group.id;
+}
+
+/**
+ * A pilot row's frame while its alliance or corporation is hovered in the
+ * groups card: a pulsing outline, not a border, so the list's dividers stay.
+ */
+const rowFrame = (highlighted: boolean) =>
+  highlighted
+    ? 'outline outline-1 -outline-offset-1 animate-outline-pulse'
+    : '';
+
+/**
+ * The pilot's kills and losses; over them, when there is ISK either way, the
+ * ISK efficiency bar, with the solo share, the character page's employment
+ * history shows.
+ */
+function KillLoss({ pilot }: { pilot: IntelPilotData }) {
+  // Worded and coloured as the employment history's stint counts.
+  const counts = (
+    <span
+      aria-label={`${pilot.kills30d} kills, ${pilot.losses30d} losses`}
+      className="flex gap-3 tabular-nums"
+    >
+      <span className="text-success">{`${pilot.kills30d} Kills`}</span>
+      <span className="text-danger">{`${pilot.losses30d} Losses`}</span>
+    </span>
+  );
+  const destroyed = pilot.iskDestroyed30d ?? 0;
+  const lost = pilot.iskLost30d ?? 0;
+  if (destroyed + lost === 0) return counts;
+  return (
+    <Tooltip
+      content={
+        <IskEfficiencyBar
+          iskDestroyed={destroyed}
+          iskLost={lost}
+          solo={{
+            // The report keeps the ratio; the count is what it was made of.
+            soloKills: Math.round((pilot.soloRatio30d ?? 0) * pilot.kills30d),
+            kills: pilot.kills30d,
+          }}
+        />
+      }
+      position="top-right"
+    >
+      {counts}
+    </Tooltip>
+  );
+}
+
+function PilotRow({
+  pilot,
+  highlighted = false,
+}: {
+  pilot: IntelPilotData;
+  highlighted?: boolean;
+}) {
+  const marks = {
+    'data-pilot-row': true,
+    'data-highlighted': highlighted || undefined,
+  };
   if (pilot.status === IntelPilotStatus.Unknown) {
     return (
-      <div className="flex items-center gap-3 p-3 bg-surface text-ink-faint">
+      <div
+        {...marks}
+        className="flex items-center gap-3 p-3 bg-surface text-ink-faint"
+      >
         <div className="flex items-center justify-center size-16 shrink-0">
           <QuestionMarkCircleIcon className="size-8" />
         </div>
@@ -76,7 +169,10 @@ function PilotRow({ pilot }: { pilot: IntelPilotData }) {
       : [flown[0] ?? null, flown[1] ?? null];
 
   return (
-    <div className="p-3 transition-colors duration-100 bg-surface hover:bg-surface-inset">
+    <div
+      {...marks}
+      className={`p-3 transition-colors duration-100 bg-surface hover:bg-surface-inset ${rowFrame(highlighted)}`}
+    >
       <div className="flex">
         <div className="shrink-0">
           {pilot.character ? (
@@ -146,32 +242,19 @@ function PilotRow({ pilot }: { pilot: IntelPilotData }) {
           </div>
 
           <div className="flex flex-col items-end text-sm gap-y-1 shrink-0 tabular-nums">
-            <span>
-              <span className="text-dropped">{pilot.kills30d}</span>
-              <span className="text-ink-faint"> / </span>
-              <span className="text-destroyed">{pilot.losses30d}</span>
-            </span>
-            <span className="text-xs text-ink-muted">
-              {`ISK ${percent(pilot.iskEfficiency30d)} · solo ${percent(pilot.soloRatio30d)}`}
-            </span>
+            <KillLoss pilot={pilot} />
             <span className="text-xs text-ink-faint">
               {pilot.lastActivity
                 ? formatTimeAgo(pilot.lastActivity, true)
                 : 'no activity in 30 days'}
             </span>
-            {/* Plain text, like FINAL BLOW on an attacker row. */}
-            {pilot.flags.length > 0 && (
-              <div className="flex gap-2">
-                {pilot.flags.map((flag) => (
-                  <span
-                    key={flag}
-                    className="text-xs font-light text-destroyed whitespace-nowrap"
-                  >
-                    {flag.replace('_', ' ')}
-                  </span>
-                ))}
-              </div>
-            )}
+            <PilotFlagBadges
+              flags={pilot.flags.map((flag) => ({
+                flag,
+                count: pilot.flagCounts.find((c) => c.flag === flag)?.count,
+              }))}
+              className="justify-end"
+            />
           </div>
         </div>
       </div>
@@ -186,18 +269,29 @@ interface IntelLocalPanelProps {
 /**
  * The Local half of an intel report, laid out like a killmail's attackers
  * card, as two cards so a wide screen can set them side by side: the pilots,
- * flagged and busiest first, then the alliances and corporations in Local
- * with each alliance's corporations folded inside it.
+ * A to Z or in threat order (flagged, then busiest), then the alliances and
+ * corporations in Local with each alliance's corporations folded inside it.
  */
 export default function IntelLocalPanel({ local }: IntelLocalPanelProps) {
   const [showAll, setShowAll] = useState(false);
+  const [order, setOrder] = useState<PilotOrder>('name');
+  const ordered = useMemo(
+    () => orderPilots(local.pilots, order),
+    [local.pilots, order],
+  );
   const [open, setOpen] = useState<Set<number>>(new Set());
+  const [hovered, setHovered] = useState<HoveredGroup>(null);
+  const hover = (group: HoveredGroup) => ({
+    'data-local-group': true,
+    onMouseEnter: () => setHovered(group),
+    onMouseLeave: () => setHovered(null),
+  });
   const corporations = useMemo(
     () => corporationsByAlliance(local.pilots),
     [local.pilots],
   );
 
-  const pilots = showAll ? local.pilots : local.pilots.slice(0, INITIAL_PILOTS);
+  const pilots = showAll ? ordered : ordered.slice(0, INITIAL_PILOTS);
   const hidden = local.pilots.length - INITIAL_PILOTS;
 
   const toggle = (allianceId: number) =>
@@ -210,13 +304,31 @@ export default function IntelLocalPanel({ local }: IntelLocalPanelProps) {
   return (
     <>
       <div className="card">
-        <div className="card-header">
+        {/* flex-row: .card-header stacks its children by default. */}
+        <div className="flex-row items-center justify-between gap-2 card-header">
           <span>{`Local · ${local.pilotCount} pilots`}</span>
+          <div className="flex gap-1" role="group" aria-label="Sort pilots">
+            {SORTS.map(({ value, label }) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={order === value}
+                onClick={() => setOrder(value)}
+                className="button button-secondary button-sm"
+              >
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
 
         <div className="flex flex-col divide-y divide-white/5">
           {pilots.map((pilot) => (
-            <PilotRow key={pilot.name} pilot={pilot} />
+            <PilotRow
+              key={pilot.name}
+              pilot={pilot}
+              highlighted={inGroup(pilot, hovered)}
+            />
           ))}
         </div>
 
@@ -244,7 +356,7 @@ export default function IntelLocalPanel({ local }: IntelLocalPanelProps) {
       {(local.groups.length > 0 || local.unknownCount > 0) && (
         <div className="card self-start">
           <div className="card-header">
-            <span>{`Alliances and Corps · ${local.groups.length}`}</span>
+            <span>Alliances and Corps</span>
           </div>
           {local.groups.length > 0 && (
             <div className="divide-y divide-white/5">
@@ -260,7 +372,10 @@ export default function IntelLocalPanel({ local }: IntelLocalPanelProps) {
 
                 return (
                   <div key={`${kind}-${entity.id}`}>
-                    <div className="flex items-center gap-2 card-row bg-surface">
+                    <div
+                      {...hover({ kind, id: entity.id })}
+                      className="flex items-center gap-2 card-row bg-surface"
+                    >
                       {alliance && corps.length > 0 ? (
                         <button
                           type="button"
@@ -294,37 +409,64 @@ export default function IntelLocalPanel({ local }: IntelLocalPanelProps) {
                           [{entity.ticker}]
                         </span>
                       </Link>
-                      <span className="text-xs text-ink-faint tabular-nums whitespace-nowrap">
-                        {`${group.kills30d.toLocaleString('en-US')} kills / 30d`}
+                      {/* The whole group's last 30 days, worded like a
+                          pilot's; a report shared before group losses
+                          existed shows its kills alone. */}
+                      <span className="flex gap-3 text-xs tabular-nums whitespace-nowrap">
+                        <span className="text-success">
+                          {`${group.kills30d.toLocaleString('en-US')} Kills`}
+                        </span>
+                        {group.losses30d != null && (
+                          <span className="text-danger">
+                            {`${group.losses30d.toLocaleString('en-US')} Losses`}
+                          </span>
+                        )}
                       </span>
                       <span className="px-2 py-0.5 text-xs font-medium text-ink-muted tabular-nums">
                         {group.pilotCount}
                       </span>
                     </div>
 
-                    {isOpen && (
-                      <div className="mt-1 ml-6 space-y-1">
-                        {corps.map((corp) => (
-                          <Link
-                            key={corp.id}
-                            href={`/corporations/${corp.id}`}
-                            className="flex items-center gap-2 py-1.5 card-row bg-surface"
-                            prefetch={false}
-                          >
-                            <EveImage
-                              kind="corporation"
-                              id={corp.id}
-                              name={corp.name}
-                              size={32}
-                            />
-                            <span className="flex-1 text-base text-gray-100">
-                              {corp.name}
-                            </span>
-                            <span className="px-1.5 py-0.5 text-xs font-medium text-ink-faint">
-                              {corp.count}
-                            </span>
-                          </Link>
-                        ))}
+                    {corps.length > 0 && (
+                      /* Always rendered, so opening can slide down: the grid
+                         row grows from 0fr to 1fr, ease-in-out, and the inner
+                         box clips what has not yet come into view. Closed, it
+                         is inert and hidden from assistive technology. */
+                      <div
+                        aria-hidden={!isOpen}
+                        inert={!isOpen}
+                        className={`grid transition-[grid-template-rows,opacity] duration-300 ease-in-out motion-reduce:transition-none ${
+                          isOpen
+                            ? 'grid-rows-[1fr] opacity-100'
+                            : 'grid-rows-[0fr] opacity-0'
+                        }`}
+                      >
+                        <div className="min-h-0 overflow-hidden">
+                          <div className="pt-1 ml-6 space-y-1">
+                            {corps.map((corp) => (
+                              <Link
+                                key={corp.id}
+                                {...hover({ kind: 'corporation', id: corp.id })}
+                                href={`/corporations/${corp.id}`}
+                                className="flex items-center gap-2 py-1.5 card-row bg-surface"
+                                prefetch={false}
+                              >
+                                <EveImage
+                                  kind="corporation"
+                                  id={corp.id}
+                                  name={corp.name}
+                                  size={32}
+                                />
+                                <span className="flex-1 text-base text-gray-100">
+                                  {corp.name}
+                                </span>
+                                <span className="px-1.5 py-0.5 text-xs font-medium text-ink-faint">
+                                  {corp.count}
+                                </span>
+                              </Link>
+                            ))}
+                          </div>
+                        </div>
                       </div>
                     )}
                   </div>

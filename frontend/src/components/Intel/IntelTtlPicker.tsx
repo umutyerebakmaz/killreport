@@ -19,14 +19,14 @@ export default function IntelTtlPicker({
   onChange,
 }: IntelTtlPickerProps) {
   return (
-    <div className="flex" role="group" aria-label="Report lifetime">
+    <div className="flex gap-1" role="group" aria-label="Report lifetime">
       {DURATIONS.map((d) => (
         <button
           key={d.ttl}
           type="button"
           aria-pressed={value === d.ttl}
           onClick={() => onChange(d.ttl)}
-          className={`button button-sm ${value === d.ttl ? 'button-primary' : 'button-ghost'}`}
+          className="button button-secondary button-sm"
         >
           {d.label}
         </button>

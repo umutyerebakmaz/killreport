@@ -24,9 +24,12 @@ function stats(characterId: number, overrides: Partial<PilotStats> = {}) {
     kills30d: 0,
     losses30d: 0,
     iskEfficiency30d: null,
+    iskDestroyed30d: 0,
+    iskLost30d: 0,
     soloRatio30d: null,
     topShips: [],
     flags: [],
+    flagCounts: [],
     ...overrides,
   } satisfies PilotStats;
 }
@@ -55,8 +58,8 @@ describe('analyzeLocal', () => {
       ['C One', stats(3, { allianceId: null, corporationId: 20 })],
     ]);
     prisma.$queryRaw.mockResolvedValueOnce([
-      { kind: 'alliance', id: 99, kills: 120n },
-      { kind: 'corporation', id: 20, kills: 7n },
+      { kind: 'alliance', id: 99, kills: 120n, losses: 15n },
+      { kind: 'corporation', id: 20, kills: 7n, losses: 0n },
     ]);
 
     const result = await analyzeLocal(
@@ -66,8 +69,20 @@ describe('analyzeLocal', () => {
     );
 
     expect(result.groups).toEqual([
-      { allianceId: 99, corporationId: null, pilotCount: 2, kills30d: 120 },
-      { allianceId: null, corporationId: 20, pilotCount: 1, kills30d: 7 },
+      {
+        allianceId: 99,
+        corporationId: null,
+        pilotCount: 2,
+        kills30d: 120,
+        losses30d: 15,
+      },
+      {
+        allianceId: null,
+        corporationId: 20,
+        pilotCount: 1,
+        kills30d: 7,
+        losses30d: 0,
+      },
     ]);
     expect(result.pilotCount).toBe(3);
   });
@@ -98,6 +113,7 @@ describe('analyzeLocal', () => {
       corporationId: null,
       kills30d: 0,
       flags: [],
+      flagCounts: [],
     });
   });
 
@@ -126,7 +142,16 @@ describe('analyzeLocal', () => {
     expect(result.pilots[0].dscanShipTypeIds).toEqual([671]);
   });
 
-  it('reads group kills from the UTC day 30 days back', async () => {
+  it('gives a group with no killmails 0 kills and 0 losses', async () => {
+    pilots([['A One', stats(1, { allianceId: 99 })]]);
+    prisma.$queryRaw.mockResolvedValueOnce([]);
+
+    const result = await analyzeLocal(['A One'], new Map(), NOW);
+
+    expect(result.groups[0]).toMatchObject({ kills30d: 0, losses30d: 0 });
+  });
+
+  it('reads group kills and losses from the UTC day 30 days back', async () => {
     pilots([['A One', stats(1, { allianceId: 99 })]]);
     prisma.$queryRaw.mockResolvedValueOnce([]);
 

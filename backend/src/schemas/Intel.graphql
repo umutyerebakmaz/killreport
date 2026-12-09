@@ -1,5 +1,11 @@
 extend type Query {
   """
+  A character's Intel flags over the last 30 days, the rules the Intel
+  Report's Local applies. Empty for a character Killreport has no record of.
+  """
+  characterFlags(characterId: Int!): [IntelFlagCount!]!
+
+  """
   Reads a pasted D-scan, Local list or both and returns the intel report.
   Stateless: nothing is stored. Fails with BAD_USER_INPUT past the size
   limits (200 KB, 2000 D-scan lines, 1500 names).
@@ -32,10 +38,16 @@ enum IntelPilotStatus {
 }
 
 enum IntelPilotFlag {
+  "Flew a flag cruiser (Monitor) in the last 30 days: likely a fleet commander."
+  FC
+  "Flew a Command Ship or Command Destroyer in the last 30 days: runs links (command bursts), may command the fleet."
+  LINKS
   "Flew a capital ship in the last 30 days."
   CAPITAL
   "Flew a Black Ops battleship in the last 30 days."
   BLACK_OPS
+  "Flew a logistics ship, T1, T2 or Force Auxiliary, in the last 30 days."
+  LOGISTICS
   "Lost a ship fitted with a cyno in the last 30 days."
   CYNO
 }
@@ -115,6 +127,8 @@ type IntelLocalGroup {
   pilotCount: Int!
   "The group's kills in the last 30 days."
   kills30d: Int!
+  "The group's losses in the last 30 days. null on reports shared before it existed."
+  losses30d: Int
 }
 
 type IntelPilot {
@@ -129,13 +143,25 @@ type IntelPilot {
   losses30d: Int!
   "Kill ISK / (kill ISK + loss ISK), 0..1; null without either."
   iskEfficiency30d: Float
+  "ISK destroyed in the window. null on reports shared before it existed."
+  iskDestroyed30d: Float
+  "ISK lost in the window. null on reports shared before it existed."
+  iskLost30d: Float
   "Solo kills / kills, 0..1; null without kills."
   soloRatio30d: Float
   "The three ships flown most."
   topShips: [IntelShipUse!]!
   flags: [IntelPilotFlag!]!
+  "Each flag with how often it was seen in the window."
+  flagCounts: [IntelFlagCount!]!
   "D-scan ships whose name holds this pilot's name."
   dscanShips: [Type!]!
+}
+
+type IntelFlagCount {
+  flag: IntelPilotFlag!
+  "Ships of the flag's kind seen, or for CYNO, losses with a cyno."
+  count: Int!
 }
 
 type IntelShipUse {
