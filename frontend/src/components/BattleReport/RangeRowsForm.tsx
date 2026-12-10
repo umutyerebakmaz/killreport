@@ -12,6 +12,11 @@ const MAX_ROWS = 5;
 let rowKeyCounter = 0;
 const newKey = () => rowKeyCounter++;
 
+// A datetime-local value is a bare `YYYY-MM-DDTHH:mm` with no zone attached:
+// the browser shows it as typed and never converts it, so the form reads and
+// writes it as UTC.
+const isoToPickerValue = (iso: string) => isoToDisplay(iso).replace(' ', 'T');
+
 export interface RangeRowInitial {
   systemId: number | null;
   systemName?: string;
@@ -126,8 +131,8 @@ export default function RangeRowsForm({
       key: newKey(),
       systemId: row.systemId,
       systemName: row.systemName ?? '',
-      start: row.start ? isoToDisplay(row.start) : '',
-      end: row.end ? isoToDisplay(row.end) : '',
+      start: row.start ? isoToPickerValue(row.start) : '',
+      end: row.end ? isoToPickerValue(row.end) : '',
     })),
   );
   const [validationError, setValidationError] = useState<string | null>(null);
@@ -159,7 +164,7 @@ export default function RangeRowsForm({
       const end = displayToIso(row.end);
       if (!start || !end) {
         setValidationError(
-          `${label}: enter start and end as YYYY-MM-DD HH:mm (UTC).`,
+          `${label}: enter a start and end date and time (UTC).`,
         );
         return;
       }
@@ -204,9 +209,8 @@ export default function RangeRowsForm({
               Start (UTC)
             </label>
             <input
-              type="text"
+              type="datetime-local"
               id={`range-start-${row.key}`}
-              placeholder="YYYY-MM-DD HH:mm"
               value={row.start}
               onChange={(e) => update(row.key, { start: e.target.value })}
               className="input"
@@ -220,9 +224,8 @@ export default function RangeRowsForm({
               End (UTC)
             </label>
             <input
-              type="text"
+              type="datetime-local"
               id={`range-end-${row.key}`}
-              placeholder="YYYY-MM-DD HH:mm"
               value={row.end}
               onChange={(e) => update(row.key, { end: e.target.value })}
               className="input"

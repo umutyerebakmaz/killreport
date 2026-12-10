@@ -29,15 +29,15 @@ const rows = () => screen.getAllByRole('group');
 const addButton = () => screen.getByRole('button', { name: /add row/i });
 
 describe('RangeRowsForm', () => {
-  it('opens prefilled from initial, times shown as YYYY-MM-DD HH:mm UTC', () => {
+  it('opens prefilled from initial, times shown in the pickers as UTC', () => {
     renderForm();
     expect(screen.getByText('Jita')).toBeTruthy();
     expect(
       (screen.getByLabelText(/start \(utc\)/i) as HTMLInputElement).value,
-    ).toBe('2026-12-08 12:00');
+    ).toBe('2026-12-08T12:00');
     expect(
       (screen.getByLabelText(/end \(utc\)/i) as HTMLInputElement).value,
-    ).toBe('2026-12-08 13:30');
+    ).toBe('2026-12-08T13:30');
   });
 
   it('adds rows with + and disables it at 5 rows', () => {
@@ -68,7 +68,7 @@ describe('RangeRowsForm', () => {
     const onSubmit = vi.fn();
     renderForm({ onSubmit });
     fireEvent.change(screen.getByLabelText(/start \(utc\)/i), {
-      target: { value: '2026-12-08 12:05' },
+      target: { value: '2026-12-08T12:05' },
     });
     fireEvent.click(screen.getByRole('button', { name: /create/i }));
     expect(onSubmit).toHaveBeenCalledWith([
@@ -88,7 +88,9 @@ describe('RangeRowsForm', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: /create/i }));
     expect(onSubmit).not.toHaveBeenCalled();
-    expect(screen.getByRole('alert').textContent).toMatch(/YYYY-MM-DD HH:mm/);
+    expect(screen.getByRole('alert').textContent).toMatch(
+      /date and time \(UTC\)/,
+    );
   });
 
   it('does not submit a row without a system', () => {
