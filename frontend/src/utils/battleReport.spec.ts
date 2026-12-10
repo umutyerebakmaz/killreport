@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import {
   battleReportNewUrl,
   bySide,
+  displayToIso,
+  isoToDisplay,
   moveUnit,
   rangeFromSearchParams,
   sideOf,
@@ -130,5 +132,39 @@ describe('rangeFromSearchParams', () => {
         new URLSearchParams({ system: 'abc', start: 'a', end: 'b' }),
       ),
     ).toBeNull();
+  });
+});
+
+describe('isoToDisplay', () => {
+  it('shows an ISO UTC time as YYYY-MM-DD HH:mm', () => {
+    expect(isoToDisplay('2026-12-08T12:05:00Z')).toBe('2026-12-08 12:05');
+  });
+
+  it('converts an offset time to UTC', () => {
+    expect(isoToDisplay('2026-12-08T14:05:00+02:00')).toBe('2026-12-08 12:05');
+  });
+});
+
+describe('displayToIso', () => {
+  it('turns YYYY-MM-DD HH:mm into a Z-terminated ISO string', () => {
+    expect(displayToIso('2026-12-08 12:05')).toBe('2026-12-08T12:05:00Z');
+  });
+
+  it('tolerates surrounding whitespace', () => {
+    expect(displayToIso(' 2026-12-08 12:05 ')).toBe('2026-12-08T12:05:00Z');
+  });
+
+  it('rejects text that is not the expected format', () => {
+    expect(displayToIso('2026-12-08')).toBeNull();
+    expect(displayToIso('2026-12-08T12:05')).toBeNull();
+    expect(displayToIso('08/12/2026 12:05')).toBeNull();
+    expect(displayToIso('')).toBeNull();
+  });
+
+  it('rejects dates that do not exist', () => {
+    expect(displayToIso('2026-13-01 00:00')).toBeNull();
+    expect(displayToIso('2026-02-30 00:00')).toBeNull();
+    expect(displayToIso('2026-12-08 24:00')).toBeNull();
+    expect(displayToIso('2026-12-08 12:60')).toBeNull();
   });
 });
