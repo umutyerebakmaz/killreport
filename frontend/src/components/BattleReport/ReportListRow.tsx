@@ -173,11 +173,13 @@ function Total({ label, value }: { label: string; value: string }) {
 }
 
 /**
- * A system and its region read as one place, in one type: the killmail
- * row's orange system link, given to the region too.
+ * The place a fight was in, coloured as on the most valuable killmail card:
+ * the system orange, as the killmail row links it, and its region blue.
  */
-const PLACE =
+const SYSTEM_LINK =
   'font-medium text-orange-400 transition-colors hover:text-orange-500';
+const REGION_LINK =
+  'font-medium text-blue-400 transition-colors hover:text-blue-500';
 
 const count = (n: number | null | undefined) =>
   n === null || n === undefined ? '—' : n.toLocaleString('en-US');
@@ -212,7 +214,7 @@ export default function ReportListRow({ item }: { item: ReportListRowItem }) {
                   <Tooltip content="Show Solar System Info" position="top">
                     <Link
                       href={`/solar-systems/${system.id}`}
-                      className={PLACE}
+                      className={SYSTEM_LINK}
                       prefetch={false}
                     >
                       {system.name}
@@ -220,13 +222,13 @@ export default function ReportListRow({ item }: { item: ReportListRowItem }) {
                   </Tooltip>
                   {region && (
                     <>
-                      <span aria-hidden className="text-ink-faint">
+                      <span aria-hidden className="text-ink-muted">
                         ·
                       </span>
                       <Tooltip content="Show Region Info" position="top">
                         <Link
                           href={`/regions/${region.id}`}
-                          className={PLACE}
+                          className={REGION_LINK}
                           prefetch={false}
                         >
                           {region.name}

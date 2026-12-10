@@ -95,8 +95,9 @@ describe('ReportListRow', () => {
     render(<ReportListRow item={item} />);
     const system = screen.getByText('G-M4GK');
     const region = screen.getByText('Pure Blind');
-    // The region reads in the system's own type, after a dot.
-    expect(region.className).toBe(system.className);
+    // Orange system, blue region, as on the most valuable killmail card.
+    expect(system.className).toMatch(/font-medium text-orange-400/);
+    expect(region.className).toMatch(/font-medium text-blue-400/);
     expect(screen.getByText('The Forge')).toBeTruthy();
     expect(screen.getAllByText('·')).toHaveLength(2);
     expect(screen.getByText('Dec 5, 15:00–17:00 UTC (2h 00m)')).toBeTruthy();
