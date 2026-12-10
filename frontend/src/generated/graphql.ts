@@ -377,6 +377,8 @@ export type BattleReportTeamUnit = {
   corporation?: Maybe<Corporation>;
   /** alliance:{id}, corporation:{id} or character:{id}. */
   key: Scalars['String']['output'];
+  /** Hulls the unit flew, most flown first; empty until the report is read once. */
+  ships: Array<BattleReportUnitShip>;
 };
 
 /** The two teams of a Battle Report, as unit keys. */
@@ -410,6 +412,15 @@ export type BattleReportUnit = {
   pilots: Scalars['Int']['output'];
   /** Ships and structures the unit lost. */
   shipsLost: Scalars['Int']['output'];
+};
+
+/** A hull a unit flew in a saved Battle Report. */
+export type BattleReportUnitShip = {
+  __typename?: 'BattleReportUnitShip';
+  /** Pilots of the unit that flew it. */
+  count: Scalars['Int']['output'];
+  /** The hull; null if the type is not fetched. */
+  shipType?: Maybe<Type>;
 };
 
 export type Bloodline = {
@@ -3265,9 +3276,9 @@ export type BattleReportsQueryVariables = Exact<{
 }>;
 
 
-export type BattleReportsQuery = { __typename?: 'Query', battleReports: { __typename?: 'BattleReportList', items: Array<{ __typename?: 'BattleReportListItem', id: string, createdAt: string, start: string, end: string, kills?: number | null, pilots?: number | null, iskDestroyed?: number | null, solarSystems: Array<{ __typename?: 'SolarSystem', id: number, name: string }>, teamA: Array<{ __typename?: 'BattleReportTeamUnit', key: string, alliance?: { __typename?: 'Alliance', id: number, name: string, ticker: string } | null, corporation?: { __typename?: 'Corporation', id: number, name: string, ticker: string } | null, character?: { __typename?: 'Character', id: number, name: string } | null }>, teamB: Array<{ __typename?: 'BattleReportTeamUnit', key: string, alliance?: { __typename?: 'Alliance', id: number, name: string, ticker: string } | null, corporation?: { __typename?: 'Corporation', id: number, name: string, ticker: string } | null, character?: { __typename?: 'Character', id: number, name: string } | null }> }>, pageInfo: { __typename?: 'PageInfo', currentPage: number, totalPages: number, totalCount: number, hasNextPage: boolean, hasPreviousPage: boolean } } };
+export type BattleReportsQuery = { __typename?: 'Query', battleReports: { __typename?: 'BattleReportList', items: Array<{ __typename?: 'BattleReportListItem', id: string, createdAt: string, start: string, end: string, kills?: number | null, pilots?: number | null, iskDestroyed?: number | null, solarSystems: Array<{ __typename?: 'SolarSystem', id: number, name: string }>, teamA: Array<{ __typename?: 'BattleReportTeamUnit', key: string, ships: Array<{ __typename?: 'BattleReportUnitShip', count: number, shipType?: { __typename?: 'Type', id: number, name: string } | null }>, alliance?: { __typename?: 'Alliance', id: number, name: string, ticker: string } | null, corporation?: { __typename?: 'Corporation', id: number, name: string, ticker: string } | null, character?: { __typename?: 'Character', id: number, name: string } | null }>, teamB: Array<{ __typename?: 'BattleReportTeamUnit', key: string, ships: Array<{ __typename?: 'BattleReportUnitShip', count: number, shipType?: { __typename?: 'Type', id: number, name: string } | null }>, alliance?: { __typename?: 'Alliance', id: number, name: string, ticker: string } | null, corporation?: { __typename?: 'Corporation', id: number, name: string, ticker: string } | null, character?: { __typename?: 'Character', id: number, name: string } | null }> }>, pageInfo: { __typename?: 'PageInfo', currentPage: number, totalPages: number, totalCount: number, hasNextPage: boolean, hasPreviousPage: boolean } } };
 
-export type BattleReportTeamUnitFieldsFragment = { __typename?: 'BattleReportTeamUnit', key: string, alliance?: { __typename?: 'Alliance', id: number, name: string, ticker: string } | null, corporation?: { __typename?: 'Corporation', id: number, name: string, ticker: string } | null, character?: { __typename?: 'Character', id: number, name: string } | null };
+export type BattleReportTeamUnitFieldsFragment = { __typename?: 'BattleReportTeamUnit', key: string, ships: Array<{ __typename?: 'BattleReportUnitShip', count: number, shipType?: { __typename?: 'Type', id: number, name: string } | null }>, alliance?: { __typename?: 'Alliance', id: number, name: string, ticker: string } | null, corporation?: { __typename?: 'Corporation', id: number, name: string, ticker: string } | null, character?: { __typename?: 'Character', id: number, name: string } | null };
 
 export type CharacterQueryVariables = Exact<{
   id: Scalars['Int']['input'];
@@ -3952,6 +3963,13 @@ export type WorkerStatusQuery = { __typename?: 'Query', workerStatus: { __typena
 export const BattleReportTeamUnitFieldsFragmentDoc = gql`
     fragment BattleReportTeamUnitFields on BattleReportTeamUnit {
   key
+  ships {
+    count
+    shipType {
+      id
+      name
+    }
+  }
   alliance {
     id
     name

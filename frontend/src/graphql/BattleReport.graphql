@@ -155,6 +155,13 @@ query BattleReports($page: Int) {
 
 fragment BattleReportTeamUnitFields on BattleReportTeamUnit {
   key
+  ships {
+    count
+    shipType {
+      id
+      name
+    }
+  }
   alliance {
     id
     name

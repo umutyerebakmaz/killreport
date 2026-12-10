@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import ReportListRow, { type ReportListRowItem } from './ReportListRow';
@@ -8,6 +8,15 @@ const alliance = (id: number) => ({
   alliance: { id, name: `Alliance ${id}`, ticker: `A${id}` },
   corporation: null,
   character: null,
+  ships: [] as {
+    count: number;
+    shipType: { id: number; name: string } | null;
+  }[],
+});
+
+const hull = (id: number, name: string, count: number) => ({
+  count,
+  shipType: { id, name },
 });
 
 const item: ReportListRowItem = {
@@ -100,5 +109,66 @@ describe('ReportListRow', () => {
       />,
     );
     expect(screen.getAllByText('—')).toHaveLength(3);
+  });
+});
+
+describe('ReportListRow hulls', () => {
+  const withShips = (ships: ReturnType<typeof hull>[]) => ({
+    ...item,
+    teamA: [{ ...alliance(1), ships }],
+    teamB: [],
+  });
+
+  it('draws the hulls of each team under its logos, with the count', () => {
+    render(
+      <ReportListRow
+        item={withShips([
+          hull(12003, 'Zealot', 60),
+          hull(2161, 'Crucifier', 1),
+        ])}
+      />,
+    );
+    const hulls = screen.getByRole('list', { name: 'Team A ships' });
+    expect(within(hulls).getByAltText('Zealot')).toBeTruthy();
+    expect(within(hulls).getByAltText('Crucifier')).toBeTruthy();
+    expect(within(hulls).getByText('60')).toBeTruthy();
+    // A count of 1 is left off, as on the killmail item grid.
+    expect(within(hulls).queryByText('1')).toBeNull();
+  });
+
+  it('sums a hull across the units of a team, the hidden ones too', () => {
+    render(
+      <ReportListRow
+        item={{
+          ...item,
+          teamA: [1, 2, 3, 4, 5].map((id) => ({
+            ...alliance(id),
+            ships: [hull(12003, 'Zealot', 2)],
+          })),
+          teamB: [{ ...alliance(9), ships: [hull(587, 'Rifter', 3)] }],
+        }}
+      />,
+    );
+    const teamA = screen.getByRole('list', { name: 'Team A ships' });
+    expect(within(teamA).getByText('10')).toBeTruthy();
+    expect(within(teamA).queryByAltText('Rifter')).toBeNull();
+    const teamB = screen.getByRole('list', { name: 'Team B ships' });
+    expect(within(teamB).getByAltText('Rifter')).toBeTruthy();
+  });
+
+  it('names the hull and its count in the tooltip', () => {
+    render(<ReportListRow item={withShips([hull(12003, 'Zealot', 60)])} />);
+    fireEvent.mouseEnter(screen.getByAltText('Zealot'));
+    expect(screen.getByText('60 x Zealot')).toBeTruthy();
+  });
+
+  it('shows sixteen hulls and counts the rest', () => {
+    const ships = Array.from({ length: 19 }, (_, i) =>
+      hull(1000 + i, `Hull ${i}`, 19 - i),
+    );
+    render(<ReportListRow item={withShips(ships)} />);
+    const hulls = screen.getByRole('list', { name: 'Team A ships' });
+    expect(within(hulls).getAllByRole('img')).toHaveLength(16);
+    expect(within(hulls).getByLabelText('and 3 more')).toBeTruthy();
   });
 });

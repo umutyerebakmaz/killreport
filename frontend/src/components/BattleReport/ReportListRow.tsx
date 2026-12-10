@@ -1,6 +1,7 @@
 import Link from 'next/link';
 
 import Tooltip from '@/components/Tooltip/Tooltip';
+import EveImage from '@/components/ui/EveImage';
 import {
   reportSpanLabel,
   splitForDisplay,
@@ -11,12 +12,19 @@ import { formatISK } from '@/utils/formatISK';
 import UnitImage from './UnitImage';
 
 const MAX_LOGOS = 4;
+const MAX_SHIPS = 16;
+
+interface ListShip {
+  count: number;
+  shipType?: { id: number; name: string } | null;
+}
 
 interface ListUnit {
   key: string;
   alliance?: { id: number; name: string; ticker: string } | null;
   corporation?: { id: number; name: string; ticker: string } | null;
   character?: { id: number; name: string } | null;
+  ships?: ListShip[];
 }
 
 export interface ReportListRowItem {
@@ -39,39 +47,106 @@ function unitHref(unit: ListUnit): string | null {
   return null;
 }
 
-function TeamLogos({ units }: { units: ListUnit[] }) {
-  const { shown, hidden } = splitForDisplay(units, MAX_LOGOS);
+/**
+ * Every hull a team flew, summed over all its units — the ones past the four
+ * logos too — most flown first.
+ */
+function teamShips(units: ListUnit[]) {
+  const byType = new Map<
+    number,
+    { count: number; shipType: { id: number; name: string } }
+  >();
+  for (const unit of units)
+    for (const { count, shipType } of unit.ships ?? []) {
+      if (!shipType) continue;
+      const entry = byType.get(shipType.id);
+      if (entry) entry.count += count;
+      else byType.set(shipType.id, { count, shipType });
+    }
+  return [...byType.values()].sort(
+    (a, b) => b.count - a.count || a.shipType.id - b.shipType.id,
+  );
+}
+
+/**
+ * A team's hulls, as the killmail page's item grid draws its items: the type
+ * icon on a square tile, the count on solid black in the bottom right, left
+ * off at 1, and the name in the tooltip. Smaller than that grid's 64px, so a
+ * team's fleet fits under its logos.
+ */
+function TeamShips({ label, units }: { label: string; units: ListUnit[] }) {
+  const { shown, hidden } = splitForDisplay(teamShips(units), MAX_SHIPS);
+  if (shown.length === 0) return null;
   return (
-    <span className="flex items-center gap-1">
-      {shown.map((unit) => {
-        const { name, ticker } = unitLabel(unit);
-        const href = unitHref(unit);
-        const image = <UnitImage unit={unit} name={name} size={24} />;
-        return (
-          <Tooltip
-            key={unit.key}
-            content={ticker ? `${name} [${ticker}]` : name}
-            position="top"
-          >
-            {href ? (
-              <Link href={href} prefetch={false} className="block shrink-0">
-                {image}
-              </Link>
-            ) : (
-              <span className="block shrink-0">{image}</span>
-            )}
+    <ul aria-label={`${label} ships`} className="grid grid-cols-8 gap-1 w-max">
+      {shown.map(({ count, shipType }) => (
+        <li key={shipType.id}>
+          <Tooltip content={`${count} x ${shipType.name}`} position="top">
+            <div className="relative size-10 bg-white/5">
+              <EveImage
+                kind="type"
+                id={shipType.id}
+                name={shipType.name}
+                size={40}
+              />
+              {count > 1 && (
+                <span className="absolute bottom-0 right-0 px-1 text-xs font-medium text-white bg-black">
+                  {count}
+                </span>
+              )}
+            </div>
           </Tooltip>
-        );
-      })}
+        </li>
+      ))}
       {hidden > 0 && (
-        <span
+        <li
           aria-label={`and ${hidden} more`}
-          className="text-xs text-ink-muted tabular-nums"
+          className="flex items-center justify-center text-xs size-10 bg-white/5 text-ink-muted tabular-nums"
         >
           +{hidden}
-        </span>
+        </li>
       )}
-    </span>
+    </ul>
+  );
+}
+
+/** A team: its unit logos, and under them the hulls the whole team flew. */
+function Team({ label, units }: { label: string; units: ListUnit[] }) {
+  const { shown, hidden } = splitForDisplay(units, MAX_LOGOS);
+  return (
+    <div className="space-y-1.5">
+      <div className="flex flex-wrap items-center gap-1">
+        {shown.map((unit) => {
+          const { name, ticker } = unitLabel(unit);
+          const href = unitHref(unit);
+          const image = <UnitImage unit={unit} name={name} size={32} />;
+          return (
+            <Tooltip
+              key={unit.key}
+              content={ticker ? `${name} [${ticker}]` : name}
+              position="top"
+            >
+              {href ? (
+                <Link href={href} prefetch={false} className="block shrink-0">
+                  {image}
+                </Link>
+              ) : (
+                <span className="block shrink-0">{image}</span>
+              )}
+            </Tooltip>
+          );
+        })}
+        {hidden > 0 && (
+          <span
+            aria-label={`and ${hidden} more`}
+            className="text-xs text-ink-muted tabular-nums"
+          >
+            +{hidden}
+          </span>
+        )}
+      </div>
+      <TeamShips label={label} units={units} />
+    </div>
   );
 }
 
@@ -107,10 +182,10 @@ export default function ReportListRow({ item }: { item: ReportListRowItem }) {
           <span className="font-medium text-white truncate">{systems}</span>
           <span className="text-xs text-ink-muted tabular-nums">{span}</span>
         </div>
-        <div className="relative z-10 flex flex-wrap items-center gap-2 w-fit">
-          <TeamLogos units={item.teamA} />
-          <span className="text-xs text-ink-faint">vs</span>
-          <TeamLogos units={item.teamB} />
+        <div className="relative z-10 flex flex-wrap items-start gap-4 w-fit">
+          <Team label="Team A" units={item.teamA} />
+          <span className="pt-2 text-xs text-ink-faint">vs</span>
+          <Team label="Team B" units={item.teamB} />
         </div>
       </div>
       <div className="grid grid-cols-3 gap-6">
