@@ -27,7 +27,13 @@ function NewBattleReport() {
     useCreateBattleReportMutation();
 
   const initial: RangeRowInitial[] = prefill
-    ? [{ ...prefill, systemName: data?.solarSystem?.name }]
+    ? [
+        {
+          ...prefill,
+          systemName: data?.solarSystem?.name,
+          systemRegion: data?.solarSystem?.constellation?.region?.name,
+        },
+      ]
     : [{ systemId: null, start: '', end: '' }];
 
   const handleSubmit = async (

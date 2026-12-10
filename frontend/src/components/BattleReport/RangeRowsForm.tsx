@@ -59,6 +59,7 @@ function DateTimeField({
 export interface RangeRowInitial {
   systemId: number | null;
   systemName?: string;
+  systemRegion?: string;
   /** ISO 8601, or empty for a blank row. */
   start: string;
   end: string;
@@ -81,6 +82,7 @@ interface Row {
   key: number;
   systemId: number | null;
   systemName: string;
+  systemRegion: string;
   start: { date: string; time: string };
   end: { date: string; time: string };
 }
@@ -89,12 +91,14 @@ function SystemPicker({
   id,
   systemId,
   systemName,
+  systemRegion,
   onSelect,
 }: {
   id: string;
   systemId: number | null;
   systemName: string;
-  onSelect: (id: number | null, name: string) => void;
+  systemRegion: string;
+  onSelect: (id: number | null, name: string, region: string) => void;
 }) {
   const [search, setSearch] = useState('');
   const debounced = useDebounce(search, 500);
@@ -110,9 +114,14 @@ function SystemPicker({
         <span className="font-medium truncate">
           {systemName || `System ${systemId}`}
         </span>
+        {systemRegion && (
+          <span className="text-sm text-ink-muted truncate">
+            {systemRegion}
+          </span>
+        )}
         <button
           type="button"
-          onClick={() => onSelect(null, '')}
+          onClick={() => onSelect(null, '', '')}
           className="button button-ghost p-1"
           aria-label="Change solar system"
         >
@@ -139,7 +148,13 @@ function SystemPicker({
             <button
               key={system.id}
               type="button"
-              onClick={() => onSelect(system.id, system.name)}
+              onClick={() =>
+                onSelect(
+                  system.id,
+                  system.name,
+                  system.constellation?.region?.name ?? '',
+                )
+              }
               className="menu-row w-full text-left"
             >
               <span className="font-medium text-white">{system.name}</span>
@@ -170,6 +185,7 @@ export default function RangeRowsForm({
       key: newKey(),
       systemId: row.systemId,
       systemName: row.systemName ?? '',
+      systemRegion: row.systemRegion ?? '',
       start: splitIso(row.start),
       end: splitIso(row.end),
     })),
@@ -188,6 +204,7 @@ export default function RangeRowsForm({
         key: newKey(),
         systemId: null,
         systemName: '',
+        systemRegion: '',
         start: splitIso(''),
         end: splitIso(''),
       },
@@ -241,8 +258,9 @@ export default function RangeRowsForm({
               id={`range-system-${row.key}`}
               systemId={row.systemId}
               systemName={row.systemName}
-              onSelect={(systemId, systemName) =>
-                update(row.key, { systemId, systemName })
+              systemRegion={row.systemRegion}
+              onSelect={(systemId, systemName, systemRegion) =>
+                update(row.key, { systemId, systemName, systemRegion })
               }
             />
           </div>

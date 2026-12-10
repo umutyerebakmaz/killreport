@@ -6,6 +6,10 @@ query SearchSolarSystem($id: Int!) {
     constellation {
       id
       name
+      region {
+        id
+        name
+      }
     }
   }
 }

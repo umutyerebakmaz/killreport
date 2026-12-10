@@ -3718,7 +3718,7 @@ export type SearchSolarSystemQueryVariables = Exact<{
 }>;
 
 
-export type SearchSolarSystemQuery = { __typename?: 'Query', solarSystem?: { __typename?: 'SolarSystem', id: number, name: string, securityStatus?: number | null, constellation?: { __typename?: 'Constellation', id: number, name: string } | null } | null };
+export type SearchSolarSystemQuery = { __typename?: 'Query', solarSystem?: { __typename?: 'SolarSystem', id: number, name: string, securityStatus?: number | null, constellation?: { __typename?: 'Constellation', id: number, name: string, region?: { __typename?: 'Region', id: number, name: string } | null } | null } | null };
 
 export type SearchSolarSystemsQueryVariables = Exact<{
   search: Scalars['String']['input'];
@@ -9441,6 +9441,10 @@ export const SearchSolarSystemDocument = gql`
     constellation {
       id
       name
+      region {
+        id
+        name
+      }
     }
   }
 }

@@ -10,6 +10,7 @@ import RangeRowsForm from './RangeRowsForm';
 const initialRow = {
   systemId: 30000142,
   systemName: 'Jita',
+  systemRegion: 'The Forge',
   start: '2026-12-08T12:00:00Z',
   end: '2026-12-08T13:30:00Z',
 };
@@ -32,6 +33,7 @@ describe('RangeRowsForm', () => {
   it('opens prefilled from initial, day and time shown as UTC', () => {
     renderForm();
     expect(screen.getByText('Jita')).toBeTruthy();
+    expect(screen.getByText('The Forge')).toBeTruthy();
     expect(
       screen.getByRole('button', { name: /start \(utc\)/i }).textContent,
     ).toBe('Dec 8, 2026 12:00');
