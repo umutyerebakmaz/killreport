@@ -1,5 +1,6 @@
 import { GraphQLError } from 'graphql';
 import type { Prisma } from '@generated/prisma/client';
+import logger from '@services/logger';
 import prisma from '@services/prisma';
 import { isReportId, newReportId } from '../report-id';
 import { countBattleKills, getBattleRaw } from './battle-report-data.service';
@@ -118,20 +119,26 @@ export function battleStats(raw: BattleRaw): BattleStats {
 /**
  * Brings a saved report's list totals up to date with the killmails read
  * now, so kills that arrived after saving reach the list. A row whose totals
- * have not changed is not written.
+ * have not changed is not written. Called from the summary field, so reading a
+ * report writes; a failed write is logged and never fails the read, because
+ * the report itself was computed and only the list would be stale.
  */
 export async function syncBattleReportStats(
   id: string,
   raw: BattleRaw,
 ): Promise<void> {
   const { kills, pilots, iskDestroyed } = battleStats(raw);
-  await prisma.$executeRaw`
+  try {
+    await prisma.$executeRaw`
     UPDATE battle_reports
     SET kills = ${kills}, pilots = ${pilots}, isk_destroyed = ${iskDestroyed}
     WHERE id = ${id}
       AND (kills IS DISTINCT FROM ${kills}
         OR pilots IS DISTINCT FROM ${pilots}
         OR isk_destroyed IS DISTINCT FROM ${iskDestroyed}::double precision)`;
+  } catch (error) {
+    logger.warn(`Battle report ${id}: list totals not updated`, { error });
+  }
 }
 
 export async function loadBattleReport(

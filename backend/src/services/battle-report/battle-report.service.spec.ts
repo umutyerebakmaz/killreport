@@ -237,4 +237,11 @@ describe('syncBattleReportStats', () => {
     const sql = (prisma.$executeRaw.mock.calls[0][0] as string[]).join('?');
     expect(sql).toMatch(/IS DISTINCT FROM/);
   });
+
+  it('does not fail the read when the write fails', async () => {
+    prisma.$executeRaw.mockRejectedValueOnce(new Error('lock timeout'));
+    await expect(
+      syncBattleReportStats('abcDEF1234', raw([])),
+    ).resolves.toBeUndefined();
+  });
 });
