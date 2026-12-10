@@ -91,19 +91,20 @@ describe('ReportListRow', () => {
     expect(screen.getByLabelText('and 2 more')).toBeTruthy();
   });
 
-  it('names the systems and the UTC span', () => {
+  it('names the first system with its region, and the span', () => {
     render(<ReportListRow item={item} />);
-    const system = screen.getByText('G-M4GK');
-    const region = screen.getByText('Pure Blind');
+    const system = screen.getByRole('link', { name: 'G-M4GK' });
+    const region = screen.getByRole('link', { name: 'Pure Blind' });
     // Orange system, blue region, as on the most valuable killmail card.
     expect(system.className).toMatch(/font-medium text-orange-400/);
     expect(region.className).toMatch(/font-medium text-blue-400/);
-    expect(screen.getByText('The Forge')).toBeTruthy();
-    expect(screen.getAllByText('·')).toHaveLength(2);
+    expect(screen.queryByRole('link', { name: 'Jita' })).toBeNull();
+    expect(screen.queryByText('The Forge')).toBeNull();
+    expect(screen.getAllByText('·')).toHaveLength(1);
     expect(screen.getByText('Dec 5, 15:00–17:00 UTC')).toBeTruthy();
   });
 
-  it('names a region once, after all of its systems', () => {
+  it('counts the other systems and names them in a tooltip', () => {
     const aridia = { region: { id: 10000054, name: 'Aridia' } };
     render(
       <ReportListRow
@@ -132,14 +133,12 @@ describe('ReportListRow', () => {
         }}
       />,
     );
-    expect(screen.getAllByRole('link', { name: 'Aridia' })).toHaveLength(1);
-    const places = screen.getByRole('list', { name: 'Systems' });
-    const lines = within(places).getAllByRole('listitem');
-    expect(lines.map((line) => line.textContent)).toEqual([
-      // Each system carries its security status, as on the killmail row.
-      'Shafrak0.4, Efu0.3·Aridia',
-      '1-SMEB-0.4·Delve',
-    ]);
+    // The first system carries its security status, as on the killmail row.
+    expect(screen.getByText('0.4')).toBeTruthy();
+    const more = screen.getByLabelText('and 2 more systems');
+    expect(more.textContent).toBe('+2');
+    fireEvent.mouseEnter(more);
+    expect(screen.getByText('1-SMEB, Efu')).toBeTruthy();
   });
 
   describe('when it was and how long it took', () => {
