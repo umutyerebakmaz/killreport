@@ -5,6 +5,9 @@ import {
   bySide,
   displayToIso,
   durationLabel,
+  formatLossTime,
+  sortUnits,
+  spansMultipleUtcDays,
   isoToDisplay,
   isoToUtcTime,
   lossesByTeam,
@@ -275,5 +278,33 @@ describe('lossesByTeam and time helpers', () => {
       '42m',
     );
     expect(durationLabel(null, '2026-12-08T12:42:00Z')).toBeNull();
+  });
+});
+
+describe('sortUnits', () => {
+  it('sorts by ISK lost descending without mutating, ties by pilots', () => {
+    const input = [
+      { k: 'a', iskLost: 5, pilots: 1 },
+      { k: 'b', iskLost: 9, pilots: 1 },
+      { k: 'c', iskLost: 5, pilots: 4 },
+    ];
+    expect(sortUnits(input).map((u) => u.k)).toEqual(['b', 'c', 'a']);
+    expect(input[0].k).toBe('a');
+  });
+});
+
+describe('loss time display', () => {
+  it('adds the date only when losses span more than one UTC day', () => {
+    expect(
+      spansMultipleUtcDays(['2026-12-08T12:00:00Z', '2026-12-08T23:59:59Z']),
+    ).toBe(false);
+    expect(
+      spansMultipleUtcDays(['2026-12-08T23:59:59Z', '2026-12-09T00:00:01Z']),
+    ).toBe(true);
+    expect(spansMultipleUtcDays([])).toBe(false);
+    expect(formatLossTime('2026-12-09T00:00:01Z', false)).toBe('00:00:01');
+    expect(formatLossTime('2026-12-09T00:00:01Z', true)).toBe(
+      '2026-12-09 00:00:01',
+    );
   });
 });

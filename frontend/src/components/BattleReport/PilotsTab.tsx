@@ -74,7 +74,9 @@ export default function PilotsTab({ pilots }: { pilots: PilotRow[] }) {
                     prefetch={false}
                     className="text-red-400 hover:underline"
                   >
-                    lost {formatISK(ship.lossValue)}
+                    {ship.lossValue
+                      ? `lost ${formatISK(ship.lossValue)}`
+                      : 'lost'}
                   </Link>
                 ) : (
                   <span>survived</span>

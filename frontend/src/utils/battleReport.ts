@@ -282,3 +282,29 @@ export function durationLabel(
   const m = minutes % 60;
   return h > 0 ? `${h}h ${String(m).padStart(2, '0')}m` : `${m}m`;
 }
+
+/** Largest ISK loss first; ties keep the larger pilot count first. */
+export function sortUnits<T extends { iskLost: number; pilots: number }>(
+  units: T[],
+): T[] {
+  return [...units].sort(
+    (x, y) => y.iskLost - x.iskLost || y.pilots - x.pilots,
+  );
+}
+
+/** True when the ISO times do not all fall on the same UTC day. */
+export function spansMultipleUtcDays(times: string[]): boolean {
+  return (
+    new Set(
+      times.map((t) => new Date(Date.parse(t)).toISOString().slice(0, 10)),
+    ).size > 1
+  );
+}
+
+/** `HH:mm:ss` UTC, or `YYYY-MM-DD HH:mm:ss` when the report crosses days. */
+export function formatLossTime(iso: string, withDate: boolean): string {
+  const time = isoToUtcTime(iso);
+  return withDate
+    ? `${new Date(Date.parse(iso)).toISOString().slice(0, 10)} ${time}`
+    : time;
+}

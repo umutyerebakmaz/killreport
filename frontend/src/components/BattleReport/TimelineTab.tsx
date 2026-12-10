@@ -1,6 +1,7 @@
 import {
   corporationLabel,
-  isoToUtcTime,
+  formatLossTime,
+  spansMultipleUtcDays,
   pilotLabel,
   type Side,
 } from '@/utils/battleReport';
@@ -18,7 +19,7 @@ export interface LossRow {
   value: number;
 }
 
-function LossList({ rows }: { rows: LossRow[] }) {
+function LossList({ rows, withDate }: { rows: LossRow[]; withDate: boolean }) {
   if (rows.length === 0) {
     return <p className="p-4 text-sm text-ink-muted">No losses.</p>;
   }
@@ -32,7 +33,7 @@ function LossList({ rows }: { rows: LossRow[] }) {
             className="flex items-center gap-3 px-4 py-1.5 text-sm hover:bg-surface-inset"
           >
             <span className="tabular-nums text-ink-muted">
-              {isoToUtcTime(loss.time)}
+              {formatLossTime(loss.time, withDate)}
             </span>
             <span className="flex-1 min-w-0 truncate text-white">
               {loss.character
@@ -58,17 +59,20 @@ export default function TimelineTab({
 }: {
   losses: Record<Side, LossRow[]>;
 }) {
+  const withDate = spansMultipleUtcDays(
+    [...losses.a, ...losses.b].map((loss) => loss.time),
+  );
   return (
     <div>
       <p className="px-4 py-2 text-xs text-ink-muted">Times are UTC.</p>
       <div className="grid md:grid-cols-2 md:divide-x md:divide-white/10">
         <div>
           <h3 className="px-4 py-1 text-xs text-ink-muted">Team A losses</h3>
-          <LossList rows={losses.a} />
+          <LossList rows={losses.a} withDate={withDate} />
         </div>
         <div>
           <h3 className="px-4 py-1 text-xs text-ink-muted">Team B losses</h3>
-          <LossList rows={losses.b} />
+          <LossList rows={losses.b} withDate={withDate} />
         </div>
       </div>
     </div>

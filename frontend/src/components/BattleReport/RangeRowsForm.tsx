@@ -4,9 +4,13 @@ import { useSearchSolarSystemsQuery } from '@/generated/graphql';
 import { useDebounce } from '@/hooks/useDebounce';
 import { displayToIso, isoToDisplay } from '@/utils/battleReport';
 import { PlusIcon, XMarkIcon } from '@heroicons/react/24/outline';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 
 const MAX_ROWS = 5;
+
+// Row ids only need to be unique and stable; a module counter keeps refs out of render.
+let rowKeyCounter = 0;
+const newKey = () => rowKeyCounter++;
 
 export interface RangeRowInitial {
   systemId: number | null;
@@ -114,9 +118,6 @@ export default function RangeRowsForm({
   submitting,
   error,
 }: RangeRowsFormProps) {
-  const nextKey = useRef(0);
-  const newKey = () => nextKey.current++;
-
   const [rows, setRows] = useState<Row[]>(() =>
     (initial.length > 0
       ? initial

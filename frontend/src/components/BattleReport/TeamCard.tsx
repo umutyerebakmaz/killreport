@@ -1,5 +1,10 @@
 import EveImage from '@/components/ui/EveImage';
-import { unitLabel, type Side, type TeamTotals } from '@/utils/battleReport';
+import {
+  sortUnits,
+  unitLabel,
+  type Side,
+  type TeamTotals,
+} from '@/utils/battleReport';
 import { formatISK } from '@/utils/formatISK';
 import { formatPercent } from '@/utils/formatPercent';
 import { ArrowLeftIcon, ArrowRightIcon } from '@heroicons/react/24/outline';
@@ -55,7 +60,7 @@ export default function TeamCard({
 }: TeamCardProps) {
   const other = side === 'a' ? 'B' : 'A';
   const Arrow = side === 'a' ? ArrowRightIcon : ArrowLeftIcon;
-  const sorted = [...units].sort((x, y) => y.iskLost - x.iskLost);
+  const sorted = sortUnits(units);
 
   return (
     <section className="border border-white/10 bg-surface">
