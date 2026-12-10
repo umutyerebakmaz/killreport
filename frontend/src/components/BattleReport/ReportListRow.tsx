@@ -82,12 +82,12 @@ function TeamShips({ label, units }: { label: string; units: ListUnit[] }) {
       {shown.map(({ count, shipType }) => (
         <li key={shipType.id}>
           <Tooltip content={`${count} x ${shipType.name}`} position="top">
-            <div className="relative size-10 bg-white/5">
+            <div className="relative size-8 bg-white/5">
               <EveImage
                 kind="type"
                 id={shipType.id}
                 name={shipType.name}
-                size={40}
+                size={32}
               />
               {count > 1 && (
                 <span className="absolute bottom-0 right-0 px-1 text-xs font-medium text-white bg-black">
@@ -101,7 +101,7 @@ function TeamShips({ label, units }: { label: string; units: ListUnit[] }) {
       {hidden > 0 && (
         <li
           aria-label={`and ${hidden} more`}
-          className="flex items-center justify-center text-xs size-10 bg-white/5 text-ink-muted tabular-nums"
+          className="flex items-center justify-center text-xs size-8 bg-white/5 text-ink-muted tabular-nums"
         >
           +{hidden}
         </li>
