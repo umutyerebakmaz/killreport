@@ -162,6 +162,204 @@ type AuthUrl {
   url: String!
 }
 
+"""A saved Battle Report: killmails of a fight, split into two teams."""
+type BattleReport {
+  """When the report was saved, ISO 8601 UTC."""
+  createdAt: String!
+
+  """Identifier used in the report's link."""
+  id: ID!
+
+  """Every ship lost in the fight, in time order."""
+  losses: [BattleReportLoss!]!
+
+  """Every pilot that flew in the fight, with the ships they used."""
+  pilots: [BattleReportPilot!]!
+
+  """The saved time ranges, after overlapping ranges were merged."""
+  ranges: [BattleReportRange!]!
+
+  """
+  Ships per unit and hull type: how many pilots flew one and how many were lost.
+  """
+  ships: [BattleReportShip!]!
+
+  """Totals over all the report's killmails."""
+  summary: BattleReportSummary!
+
+  """
+  The two teams as unit keys: the saved split, with units that appeared after saving placed.
+  """
+  teams: BattleReportTeams!
+
+  """Every unit that took part, as a victim or an attacker."""
+  units: [BattleReportUnit!]!
+}
+
+"""One ship lost in a Battle Report."""
+type BattleReportLoss {
+  """The victim's alliance, if any."""
+  alliance: Alliance
+
+  """The pilot; null for a structure."""
+  character: Character
+
+  """The victim's corporation."""
+  corporation: Corporation!
+
+  """The killmail's ID."""
+  killmailId: Int!
+
+  """The hull that was lost."""
+  shipType: Type!
+
+  """When the ship died, ISO 8601 UTC."""
+  time: String!
+
+  """Key of the unit that lost it."""
+  unitKey: String!
+
+  """Value lost, in ISK."""
+  value: Float!
+}
+
+"""A pilot that took part in a Battle Report."""
+type BattleReportPilot {
+  """The pilot's alliance at the time of the fight, if any."""
+  alliance: Alliance
+
+  """The pilot."""
+  character: Character!
+
+  """The pilot's corporation at the time of the fight."""
+  corporation: Corporation!
+
+  """The ships the pilot attacked in or lost."""
+  ships: [BattleReportPilotShip!]!
+
+  """Key of the unit the pilot belongs to."""
+  unitKey: String!
+}
+
+"""One ship a pilot used in a Battle Report."""
+type BattleReportPilotShip {
+  """Damage dealt in this ship. Float: capital fights exceed the Int range."""
+  damageDealt: Float!
+
+  """Distinct kills the pilot was an attacker on in this ship."""
+  kills: Int!
+
+  """Killmail in which the pilot lost this ship."""
+  lossKillmailId: Int
+
+  """Value of this ship when the pilot lost it, in ISK."""
+  lossValue: Float
+
+  """The hull; null when the killmail does not name the attacker's ship."""
+  shipType: Type
+}
+
+"""A saved time range of a Battle Report."""
+type BattleReportRange {
+  """End of the range, ISO 8601 UTC."""
+  end: String!
+
+  """The solar system of the range."""
+  solarSystem: SolarSystem!
+
+  """Start of the range, ISO 8601 UTC."""
+  start: String!
+}
+
+"""One time range of a Battle Report, in a single solar system."""
+input BattleReportRangeInput {
+  """End of the range, ISO 8601 UTC; must end with Z and be after start."""
+  end: String!
+
+  """The solar system the fight took place in."""
+  solarSystemId: Int!
+
+  """Start of the range, ISO 8601 UTC; must end with Z."""
+  start: String!
+}
+
+"""How many ships of one hull type a unit flew and lost."""
+type BattleReportShip {
+  """Value of the ships lost, in ISK."""
+  iskLost: Float!
+
+  """Ships of this hull lost."""
+  lost: Int!
+
+  """Pilots that flew this hull."""
+  pilots: Int!
+
+  """The hull; null when the killmail does not name the attacker's ship."""
+  shipType: Type
+
+  """Key of the unit."""
+  unitKey: String!
+}
+
+"""Totals over a Battle Report's killmails."""
+type BattleReportSummary {
+  """Time of the first killmail, ISO 8601 UTC; null without killmails."""
+  firstKillAt: String
+
+  """Value of everything lost, in ISK."""
+  iskLost: Float!
+
+  """Distinct killmails in the report."""
+  killCount: Int!
+
+  """Time of the last killmail, ISO 8601 UTC; null without killmails."""
+  lastKillAt: String
+
+  """Distinct pilots that took part."""
+  pilotCount: Int!
+}
+
+"""The two teams of a Battle Report, as unit keys."""
+type BattleReportTeams {
+  """Unit keys of team A."""
+  a: [String!]!
+
+  """Unit keys of team B."""
+  b: [String!]!
+}
+
+"""
+What gets assigned to a team: an alliance, a corporation without an alliance,
+or a pilot in an NPC corporation.
+"""
+type BattleReportUnit {
+  """Set when the unit is an alliance."""
+  alliance: Alliance
+
+  """Set when the unit is a pilot in an NPC corporation."""
+  character: Character
+
+  """Set when the unit is a corporation."""
+  corporation: Corporation
+
+  """
+  Damage the unit's attackers dealt. Float: capital fights exceed the Int range.
+  """
+  damageDealt: Float!
+
+  """Value the unit lost, in ISK."""
+  iskLost: Float!
+
+  """alliance:{id}, corporation:{id} or character:{id}."""
+  key: String!
+
+  """Distinct pilots of the unit; structures do not count."""
+  pilots: Int!
+
+  """Ships and structures the unit lost."""
+  shipsLost: Int!
+}
+
 type Bloodline {
   description: String
   id: Int!
@@ -1234,6 +1432,15 @@ type Mutation {
 
   """Clear cache for a specific killmail"""
   clearKillmailCache(killmailId: Int!): CacheOperation!
+
+  """
+  Saves a Battle Report for one to five time ranges (UTC, at most 24 hours
+  in total, 1 to 5000 killmails). Ranges that overlap in the same system are
+  merged, and the same ranges always return the same report. Fails with
+  BAD_USER_INPUT on invalid ranges, an unknown solar system or a kill count
+  outside the limits.
+  """
+  createBattleReport(ranges: [BattleReportRangeInput!]!): BattleReport!
   createUser(input: CreateUserInput!): CreateUserPayload!
 
   """
@@ -1329,6 +1536,13 @@ type Query {
   allianceTopShipTargets(allianceId: Int!, filter: TopTargetFilter): [ShipTopKill!]!
   allianceTopShips(allianceId: Int!, filter: TopTargetFilter): [ShipTopKill!]!
   alliances(filter: AllianceFilter): AlliancesResponse!
+
+  """
+  A saved Battle Report, or null when no report has that ID. The saved part
+  is the time ranges and the team split; everything else is computed from the
+  killmails each time it is asked for.
+  """
+  battleReport(id: ID!): BattleReport
   bloodline(id: Int!): Bloodline
   bloodlines: [Bloodline!]!
 

@@ -2,6 +2,9 @@ import type { GraphQLResolveInfo } from 'graphql';
 import type { CorporationHistoryRow } from '@services/character/character-corporation-history.service';
 import type { StoredIntelReport as StoredIntelReportModel } from '@services/intel/intel-share.service';
 import type { IntelResult as IntelResultModel, IntelDscanResult as IntelDscanResultModel, IntelShip as IntelShipModel, IntelShipGroup as IntelShipGroupModel, IntelTypeCount as IntelTypeCountModel, IntelLocalResult as IntelLocalResultModel, IntelLocalGroup as IntelLocalGroupModel, IntelPilotResult as IntelPilotResultModel, IntelShipUse as IntelShipUseModel, IntelFlagCount as IntelFlagCountModel } from '@services/intel/types';
+import type { StoredBattleReport as StoredBattleReportModel } from '@services/battle-report/battle-report.service';
+import type { BattleRange as BattleRangeModel } from '@services/battle-report/ranges';
+import type { BattleUnit as BattleUnitModel, BattlePilot as BattlePilotModel, BattlePilotShip as BattlePilotShipModel, BattleShip as BattleShipModel, BattleLoss as BattleLossModel } from '@services/battle-report/types';
 export type Maybe<T> = T | null;
 export type InputMaybe<T> = Maybe<T>;
 export type Exact<T extends { [key: string]: unknown }> = { [K in keyof T]: T[K] };
@@ -203,6 +206,164 @@ export type AuthUrl = {
   state: Scalars['String']['output'];
   /** Eve Online SSO authorization URL */
   url: Scalars['String']['output'];
+};
+
+/** A saved Battle Report: killmails of a fight, split into two teams. */
+export type BattleReport = {
+  __typename?: 'BattleReport';
+  /** When the report was saved, ISO 8601 UTC. */
+  createdAt: Scalars['String']['output'];
+  /** Identifier used in the report's link. */
+  id: Scalars['ID']['output'];
+  /** Every ship lost in the fight, in time order. */
+  losses: Array<BattleReportLoss>;
+  /** Every pilot that flew in the fight, with the ships they used. */
+  pilots: Array<BattleReportPilot>;
+  /** The saved time ranges, after overlapping ranges were merged. */
+  ranges: Array<BattleReportRange>;
+  /** Ships per unit and hull type: how many pilots flew one and how many were lost. */
+  ships: Array<BattleReportShip>;
+  /** Totals over all the report's killmails. */
+  summary: BattleReportSummary;
+  /** The two teams as unit keys: the saved split, with units that appeared after saving placed. */
+  teams: BattleReportTeams;
+  /** Every unit that took part, as a victim or an attacker. */
+  units: Array<BattleReportUnit>;
+};
+
+/** One ship lost in a Battle Report. */
+export type BattleReportLoss = {
+  __typename?: 'BattleReportLoss';
+  /** The victim's alliance, if any. */
+  alliance?: Maybe<Alliance>;
+  /** The pilot; null for a structure. */
+  character?: Maybe<Character>;
+  /** The victim's corporation. */
+  corporation: Corporation;
+  /** The killmail's ID. */
+  killmailId: Scalars['Int']['output'];
+  /** The hull that was lost. */
+  shipType: Type;
+  /** When the ship died, ISO 8601 UTC. */
+  time: Scalars['String']['output'];
+  /** Key of the unit that lost it. */
+  unitKey: Scalars['String']['output'];
+  /** Value lost, in ISK. */
+  value: Scalars['Float']['output'];
+};
+
+/** A pilot that took part in a Battle Report. */
+export type BattleReportPilot = {
+  __typename?: 'BattleReportPilot';
+  /** The pilot's alliance at the time of the fight, if any. */
+  alliance?: Maybe<Alliance>;
+  /** The pilot. */
+  character: Character;
+  /** The pilot's corporation at the time of the fight. */
+  corporation: Corporation;
+  /** The ships the pilot attacked in or lost. */
+  ships: Array<BattleReportPilotShip>;
+  /** Key of the unit the pilot belongs to. */
+  unitKey: Scalars['String']['output'];
+};
+
+/** One ship a pilot used in a Battle Report. */
+export type BattleReportPilotShip = {
+  __typename?: 'BattleReportPilotShip';
+  /** Damage dealt in this ship. Float: capital fights exceed the Int range. */
+  damageDealt: Scalars['Float']['output'];
+  /** Distinct kills the pilot was an attacker on in this ship. */
+  kills: Scalars['Int']['output'];
+  /** Killmail in which the pilot lost this ship. */
+  lossKillmailId?: Maybe<Scalars['Int']['output']>;
+  /** Value of this ship when the pilot lost it, in ISK. */
+  lossValue?: Maybe<Scalars['Float']['output']>;
+  /** The hull; null when the killmail does not name the attacker's ship. */
+  shipType?: Maybe<Type>;
+};
+
+/** A saved time range of a Battle Report. */
+export type BattleReportRange = {
+  __typename?: 'BattleReportRange';
+  /** End of the range, ISO 8601 UTC. */
+  end: Scalars['String']['output'];
+  /** The solar system of the range. */
+  solarSystem: SolarSystem;
+  /** Start of the range, ISO 8601 UTC. */
+  start: Scalars['String']['output'];
+};
+
+/** One time range of a Battle Report, in a single solar system. */
+export type BattleReportRangeInput = {
+  /** End of the range, ISO 8601 UTC; must end with Z and be after start. */
+  end: Scalars['String']['input'];
+  /** The solar system the fight took place in. */
+  solarSystemId: Scalars['Int']['input'];
+  /** Start of the range, ISO 8601 UTC; must end with Z. */
+  start: Scalars['String']['input'];
+};
+
+/** How many ships of one hull type a unit flew and lost. */
+export type BattleReportShip = {
+  __typename?: 'BattleReportShip';
+  /** Value of the ships lost, in ISK. */
+  iskLost: Scalars['Float']['output'];
+  /** Ships of this hull lost. */
+  lost: Scalars['Int']['output'];
+  /** Pilots that flew this hull. */
+  pilots: Scalars['Int']['output'];
+  /** The hull; null when the killmail does not name the attacker's ship. */
+  shipType?: Maybe<Type>;
+  /** Key of the unit. */
+  unitKey: Scalars['String']['output'];
+};
+
+/** Totals over a Battle Report's killmails. */
+export type BattleReportSummary = {
+  __typename?: 'BattleReportSummary';
+  /** Time of the first killmail, ISO 8601 UTC; null without killmails. */
+  firstKillAt?: Maybe<Scalars['String']['output']>;
+  /** Value of everything lost, in ISK. */
+  iskLost: Scalars['Float']['output'];
+  /** Distinct killmails in the report. */
+  killCount: Scalars['Int']['output'];
+  /** Time of the last killmail, ISO 8601 UTC; null without killmails. */
+  lastKillAt?: Maybe<Scalars['String']['output']>;
+  /** Distinct pilots that took part. */
+  pilotCount: Scalars['Int']['output'];
+};
+
+/** The two teams of a Battle Report, as unit keys. */
+export type BattleReportTeams = {
+  __typename?: 'BattleReportTeams';
+  /** Unit keys of team A. */
+  a: Array<Scalars['String']['output']>;
+  /** Unit keys of team B. */
+  b: Array<Scalars['String']['output']>;
+};
+
+/**
+ * What gets assigned to a team: an alliance, a corporation without an alliance,
+ * or a pilot in an NPC corporation.
+ */
+export type BattleReportUnit = {
+  __typename?: 'BattleReportUnit';
+  /** Set when the unit is an alliance. */
+  alliance?: Maybe<Alliance>;
+  /** Set when the unit is a pilot in an NPC corporation. */
+  character?: Maybe<Character>;
+  /** Set when the unit is a corporation. */
+  corporation?: Maybe<Corporation>;
+  /** Damage the unit's attackers dealt. Float: capital fights exceed the Int range. */
+  damageDealt: Scalars['Float']['output'];
+  /** Value the unit lost, in ISK. */
+  iskLost: Scalars['Float']['output'];
+  /** alliance:{id}, corporation:{id} or character:{id}. */
+  key: Scalars['String']['output'];
+  /** Distinct pilots of the unit; structures do not count. */
+  pilots: Scalars['Int']['output'];
+  /** Ships and structures the unit lost. */
+  shipsLost: Scalars['Int']['output'];
 };
 
 export type Bloodline = {
@@ -1236,6 +1397,14 @@ export type Mutation = {
   clearCorporationCache: CacheOperation;
   /** Clear cache for a specific killmail */
   clearKillmailCache: CacheOperation;
+  /**
+   * Saves a Battle Report for one to five time ranges (UTC, at most 24 hours
+   * in total, 1 to 5000 killmails). Ranges that overlap in the same system are
+   * merged, and the same ranges always return the same report. Fails with
+   * BAD_USER_INPUT on invalid ranges, an unknown solar system or a kill count
+   * outside the limits.
+   */
+  createBattleReport: BattleReport;
   createUser: CreateUserPayload;
   /**
    * Builds the authorization URL for Eve Online SSO login.
@@ -1295,6 +1464,11 @@ export type MutationClearCorporationCacheArgs = {
 
 export type MutationClearKillmailCacheArgs = {
   killmailId: Scalars['Int']['input'];
+};
+
+
+export type MutationCreateBattleReportArgs = {
+  ranges: Array<BattleReportRangeInput>;
 };
 
 
@@ -1451,6 +1625,12 @@ export type Query = {
   allianceTopShipTargets: Array<ShipTopKill>;
   allianceTopShips: Array<ShipTopKill>;
   alliances: AlliancesResponse;
+  /**
+   * A saved Battle Report, or null when no report has that ID. The saved part
+   * is the time ranges and the team split; everything else is computed from the
+   * killmails each time it is asked for.
+   */
+  battleReport?: Maybe<BattleReport>;
   bloodline?: Maybe<Bloodline>;
   bloodlines: Array<Bloodline>;
   /** Cache statistics and memory usage */
@@ -1667,6 +1847,11 @@ export type QueryAllianceTopShipsArgs = {
 
 export type QueryAlliancesArgs = {
   filter?: InputMaybe<AllianceFilter>;
+};
+
+
+export type QueryBattleReportArgs = {
+  id: Scalars['ID']['input'];
 };
 
 
@@ -2978,6 +3163,16 @@ export type ResolversTypes = {
   Attacker: ResolverTypeWrapper<Attacker>;
   AuthPayload: ResolverTypeWrapper<AuthPayload>;
   AuthUrl: ResolverTypeWrapper<AuthUrl>;
+  BattleReport: ResolverTypeWrapper<StoredBattleReportModel>;
+  BattleReportLoss: ResolverTypeWrapper<BattleLossModel>;
+  BattleReportPilot: ResolverTypeWrapper<BattlePilotModel>;
+  BattleReportPilotShip: ResolverTypeWrapper<BattlePilotShipModel>;
+  BattleReportRange: ResolverTypeWrapper<BattleRangeModel>;
+  BattleReportRangeInput: BattleReportRangeInput;
+  BattleReportShip: ResolverTypeWrapper<BattleShipModel>;
+  BattleReportSummary: ResolverTypeWrapper<BattleReportSummary>;
+  BattleReportTeams: ResolverTypeWrapper<BattleReportTeams>;
+  BattleReportUnit: ResolverTypeWrapper<BattleUnitModel>;
   Bloodline: ResolverTypeWrapper<Bloodline>;
   Boolean: ResolverTypeWrapper<Scalars['Boolean']['output']>;
   CacheOperation: ResolverTypeWrapper<CacheOperation>;
@@ -3174,6 +3369,16 @@ export type ResolversParentTypes = {
   Attacker: Attacker;
   AuthPayload: AuthPayload;
   AuthUrl: AuthUrl;
+  BattleReport: StoredBattleReportModel;
+  BattleReportLoss: BattleLossModel;
+  BattleReportPilot: BattlePilotModel;
+  BattleReportPilotShip: BattlePilotShipModel;
+  BattleReportRange: BattleRangeModel;
+  BattleReportRangeInput: BattleReportRangeInput;
+  BattleReportShip: BattleShipModel;
+  BattleReportSummary: BattleReportSummary;
+  BattleReportTeams: BattleReportTeams;
+  BattleReportUnit: BattleUnitModel;
   Bloodline: Bloodline;
   Boolean: Scalars['Boolean']['output'];
   CacheOperation: CacheOperation;
@@ -3453,6 +3658,83 @@ export type AuthPayloadResolvers<ContextType = any, ParentType extends Resolvers
 export type AuthUrlResolvers<ContextType = any, ParentType extends ResolversParentTypes['AuthUrl'] = ResolversParentTypes['AuthUrl']> = {
   state?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   url?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+};
+
+export type BattleReportResolvers<ContextType = any, ParentType extends ResolversParentTypes['BattleReport'] = ResolversParentTypes['BattleReport']> = {
+  createdAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  losses?: Resolver<Array<ResolversTypes['BattleReportLoss']>, ParentType, ContextType>;
+  pilots?: Resolver<Array<ResolversTypes['BattleReportPilot']>, ParentType, ContextType>;
+  ranges?: Resolver<Array<ResolversTypes['BattleReportRange']>, ParentType, ContextType>;
+  ships?: Resolver<Array<ResolversTypes['BattleReportShip']>, ParentType, ContextType>;
+  summary?: Resolver<ResolversTypes['BattleReportSummary'], ParentType, ContextType>;
+  teams?: Resolver<ResolversTypes['BattleReportTeams'], ParentType, ContextType>;
+  units?: Resolver<Array<ResolversTypes['BattleReportUnit']>, ParentType, ContextType>;
+};
+
+export type BattleReportLossResolvers<ContextType = any, ParentType extends ResolversParentTypes['BattleReportLoss'] = ResolversParentTypes['BattleReportLoss']> = {
+  alliance?: Resolver<Maybe<ResolversTypes['Alliance']>, ParentType, ContextType>;
+  character?: Resolver<Maybe<ResolversTypes['Character']>, ParentType, ContextType>;
+  corporation?: Resolver<ResolversTypes['Corporation'], ParentType, ContextType>;
+  killmailId?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  shipType?: Resolver<ResolversTypes['Type'], ParentType, ContextType>;
+  time?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  unitKey?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  value?: Resolver<ResolversTypes['Float'], ParentType, ContextType>;
+};
+
+export type BattleReportPilotResolvers<ContextType = any, ParentType extends ResolversParentTypes['BattleReportPilot'] = ResolversParentTypes['BattleReportPilot']> = {
+  alliance?: Resolver<Maybe<ResolversTypes['Alliance']>, ParentType, ContextType>;
+  character?: Resolver<ResolversTypes['Character'], ParentType, ContextType>;
+  corporation?: Resolver<ResolversTypes['Corporation'], ParentType, ContextType>;
+  ships?: Resolver<Array<ResolversTypes['BattleReportPilotShip']>, ParentType, ContextType>;
+  unitKey?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+};
+
+export type BattleReportPilotShipResolvers<ContextType = any, ParentType extends ResolversParentTypes['BattleReportPilotShip'] = ResolversParentTypes['BattleReportPilotShip']> = {
+  damageDealt?: Resolver<ResolversTypes['Float'], ParentType, ContextType>;
+  kills?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  lossKillmailId?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  lossValue?: Resolver<Maybe<ResolversTypes['Float']>, ParentType, ContextType>;
+  shipType?: Resolver<Maybe<ResolversTypes['Type']>, ParentType, ContextType>;
+};
+
+export type BattleReportRangeResolvers<ContextType = any, ParentType extends ResolversParentTypes['BattleReportRange'] = ResolversParentTypes['BattleReportRange']> = {
+  end?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  solarSystem?: Resolver<ResolversTypes['SolarSystem'], ParentType, ContextType>;
+  start?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+};
+
+export type BattleReportShipResolvers<ContextType = any, ParentType extends ResolversParentTypes['BattleReportShip'] = ResolversParentTypes['BattleReportShip']> = {
+  iskLost?: Resolver<ResolversTypes['Float'], ParentType, ContextType>;
+  lost?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  pilots?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  shipType?: Resolver<Maybe<ResolversTypes['Type']>, ParentType, ContextType>;
+  unitKey?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+};
+
+export type BattleReportSummaryResolvers<ContextType = any, ParentType extends ResolversParentTypes['BattleReportSummary'] = ResolversParentTypes['BattleReportSummary']> = {
+  firstKillAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  iskLost?: Resolver<ResolversTypes['Float'], ParentType, ContextType>;
+  killCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  lastKillAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  pilotCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+};
+
+export type BattleReportTeamsResolvers<ContextType = any, ParentType extends ResolversParentTypes['BattleReportTeams'] = ResolversParentTypes['BattleReportTeams']> = {
+  a?: Resolver<Array<ResolversTypes['String']>, ParentType, ContextType>;
+  b?: Resolver<Array<ResolversTypes['String']>, ParentType, ContextType>;
+};
+
+export type BattleReportUnitResolvers<ContextType = any, ParentType extends ResolversParentTypes['BattleReportUnit'] = ResolversParentTypes['BattleReportUnit']> = {
+  alliance?: Resolver<Maybe<ResolversTypes['Alliance']>, ParentType, ContextType>;
+  character?: Resolver<Maybe<ResolversTypes['Character']>, ParentType, ContextType>;
+  corporation?: Resolver<Maybe<ResolversTypes['Corporation']>, ParentType, ContextType>;
+  damageDealt?: Resolver<ResolversTypes['Float'], ParentType, ContextType>;
+  iskLost?: Resolver<ResolversTypes['Float'], ParentType, ContextType>;
+  key?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  pilots?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  shipsLost?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
 };
 
 export type BloodlineResolvers<ContextType = any, ParentType extends ResolversParentTypes['Bloodline'] = ResolversParentTypes['Bloodline']> = {
@@ -4016,6 +4298,7 @@ export type MutationResolvers<ContextType = any, ParentType extends ResolversPar
   clearCharacterCache?: Resolver<ResolversTypes['CacheOperation'], ParentType, ContextType, RequireFields<MutationClearCharacterCacheArgs, 'characterId'>>;
   clearCorporationCache?: Resolver<ResolversTypes['CacheOperation'], ParentType, ContextType, RequireFields<MutationClearCorporationCacheArgs, 'corporationId'>>;
   clearKillmailCache?: Resolver<ResolversTypes['CacheOperation'], ParentType, ContextType, RequireFields<MutationClearKillmailCacheArgs, 'killmailId'>>;
+  createBattleReport?: Resolver<ResolversTypes['BattleReport'], ParentType, ContextType, RequireFields<MutationCreateBattleReportArgs, 'ranges'>>;
   createUser?: Resolver<ResolversTypes['CreateUserPayload'], ParentType, ContextType, RequireFields<MutationCreateUserArgs, 'input'>>;
   login?: Resolver<ResolversTypes['AuthUrl'], ParentType, ContextType, Partial<MutationLoginArgs>>;
   logout?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
@@ -4079,6 +4362,7 @@ export type QueryResolvers<ContextType = any, ParentType extends ResolversParent
   allianceTopShipTargets?: Resolver<Array<ResolversTypes['ShipTopKill']>, ParentType, ContextType, RequireFields<QueryAllianceTopShipTargetsArgs, 'allianceId'>>;
   allianceTopShips?: Resolver<Array<ResolversTypes['ShipTopKill']>, ParentType, ContextType, RequireFields<QueryAllianceTopShipsArgs, 'allianceId'>>;
   alliances?: Resolver<ResolversTypes['AlliancesResponse'], ParentType, ContextType, Partial<QueryAlliancesArgs>>;
+  battleReport?: Resolver<Maybe<ResolversTypes['BattleReport']>, ParentType, ContextType, RequireFields<QueryBattleReportArgs, 'id'>>;
   bloodline?: Resolver<Maybe<ResolversTypes['Bloodline']>, ParentType, ContextType, RequireFields<QueryBloodlineArgs, 'id'>>;
   bloodlines?: Resolver<Array<ResolversTypes['Bloodline']>, ParentType, ContextType>;
   cacheStats?: Resolver<ResolversTypes['CacheStats'], ParentType, ContextType>;
@@ -4675,6 +4959,15 @@ export type Resolvers<ContextType = any> = {
   Attacker?: AttackerResolvers<ContextType>;
   AuthPayload?: AuthPayloadResolvers<ContextType>;
   AuthUrl?: AuthUrlResolvers<ContextType>;
+  BattleReport?: BattleReportResolvers<ContextType>;
+  BattleReportLoss?: BattleReportLossResolvers<ContextType>;
+  BattleReportPilot?: BattleReportPilotResolvers<ContextType>;
+  BattleReportPilotShip?: BattleReportPilotShipResolvers<ContextType>;
+  BattleReportRange?: BattleReportRangeResolvers<ContextType>;
+  BattleReportShip?: BattleReportShipResolvers<ContextType>;
+  BattleReportSummary?: BattleReportSummaryResolvers<ContextType>;
+  BattleReportTeams?: BattleReportTeamsResolvers<ContextType>;
+  BattleReportUnit?: BattleReportUnitResolvers<ContextType>;
   Bloodline?: BloodlineResolvers<ContextType>;
   CacheOperation?: CacheOperationResolvers<ContextType>;
   CacheStats?: CacheStatsResolvers<ContextType>;

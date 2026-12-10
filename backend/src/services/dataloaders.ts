@@ -8,6 +8,9 @@ import {
   type KillmailLocation,
 } from './killmail/killmail-location.service';
 import { getKillmailPriceInfo } from './killmail/unit-prices.service';
+import { getBattleRaw } from './battle-report/battle-report-data.service';
+import type { StoredBattleReport } from './battle-report/battle-report.service';
+import type { BattleRaw } from './battle-report/types';
 import logger from './logger';
 import prisma from './prisma';
 import type { PriceInfo } from '@utils/unit-price';
@@ -479,6 +482,7 @@ export interface DataLoaderContext {
     killmailLocation: DataLoader<number, KillmailLocation | null>;
     killmailPrices: DataLoader<number, Map<number, PriceInfo>>;
     corporationHistoryStintStats: DataLoader<number, Map<number, StintStats>>;
+    battleReportRaw: DataLoader<StoredBattleReport, BattleRaw, string>;
   };
 }
 
@@ -527,6 +531,7 @@ export const createDataLoaders = (): DataLoaderContext => ({
     killmailLocation: createKillmailLocationLoader(),
     killmailPrices: createKillmailPricesLoader(),
     corporationHistoryStintStats: createCorporationHistoryStintStatsLoader(),
+    battleReportRaw: createBattleReportRawLoader(),
   },
 });
 
@@ -1336,3 +1341,16 @@ export const createPlanetLoader = () => {
     return planetIds.map((id) => map.get(id) || null);
   });
 };
+
+/**
+ * Battle Report raw data DataLoader: the numbers every field of one report
+ * reads are computed once per request, keyed by the report's ranges hash.
+ */
+export const createBattleReportRawLoader = () =>
+  new DataLoader<StoredBattleReport, BattleRaw, string>(
+    async (reports) =>
+      Promise.all(
+        reports.map((report) => getBattleRaw(report.ranges, new Date())),
+      ),
+    { cacheKeyFn: (report) => report.rangesHash },
+  );

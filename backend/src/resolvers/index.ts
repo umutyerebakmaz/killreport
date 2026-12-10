@@ -59,6 +59,17 @@ import {
   intelShipUseFields,
   intelTypeCountFields,
 } from './intel';
+import {
+  battleReportFields,
+  battleReportLossFields,
+  battleReportMutations,
+  battleReportPilotFields,
+  battleReportPilotShipFields,
+  battleReportQueries,
+  battleReportRangeFields,
+  battleReportShipFields,
+  battleReportUnitFields,
+} from './battle-report';
 import { leaderboardQueries } from './leaderboard';
 import { raceQueries } from './race';
 import { regionFields, regionMutations, regionQueries } from './region';
@@ -120,6 +131,7 @@ export const resolvers: Resolvers = {
     ...leaderboardQueries,
     ...universeMapQueries,
     ...intelQueries,
+    ...battleReportQueries,
   },
   Mutation: {
     ...authMutations,
@@ -138,6 +150,7 @@ export const resolvers: Resolvers = {
     ...regionMutations,
     ...cacheMutations,
     ...intelMutations,
+    ...battleReportMutations,
   },
   Subscription: {
     ...workerSubscriptions,
@@ -176,4 +189,11 @@ export const resolvers: Resolvers = {
   IntelShipUse: intelShipUseFields,
   IntelLocalGroup: intelLocalGroupFields,
   IntelPilot: intelPilotFields,
+  BattleReport: battleReportFields,
+  BattleReportRange: battleReportRangeFields,
+  BattleReportUnit: battleReportUnitFields,
+  BattleReportPilot: battleReportPilotFields,
+  BattleReportPilotShip: battleReportPilotShipFields,
+  BattleReportShip: battleReportShipFields,
+  BattleReportLoss: battleReportLossFields,
 };

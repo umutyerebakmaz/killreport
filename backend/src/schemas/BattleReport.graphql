@@ -1,0 +1,168 @@
+extend type Query {
+  """
+  A saved Battle Report, or null when no report has that ID. The saved part
+  is the time ranges and the team split; everything else is computed from the
+  killmails each time it is asked for.
+  """
+  battleReport(id: ID!): BattleReport
+}
+
+extend type Mutation {
+  """
+  Saves a Battle Report for one to five time ranges (UTC, at most 24 hours
+  in total, 1 to 5000 killmails). Ranges that overlap in the same system are
+  merged, and the same ranges always return the same report. Fails with
+  BAD_USER_INPUT on invalid ranges, an unknown solar system or a kill count
+  outside the limits.
+  """
+  createBattleReport(ranges: [BattleReportRangeInput!]!): BattleReport!
+}
+
+"One time range of a Battle Report, in a single solar system."
+input BattleReportRangeInput {
+  "The solar system the fight took place in."
+  solarSystemId: Int!
+  "Start of the range, ISO 8601 UTC; must end with Z."
+  start: String!
+  "End of the range, ISO 8601 UTC; must end with Z and be after start."
+  end: String!
+}
+
+"A saved Battle Report: killmails of a fight, split into two teams."
+type BattleReport {
+  "Identifier used in the report's link."
+  id: ID!
+  "When the report was saved, ISO 8601 UTC."
+  createdAt: String!
+  "The saved time ranges, after overlapping ranges were merged."
+  ranges: [BattleReportRange!]!
+  "Totals over all the report's killmails."
+  summary: BattleReportSummary!
+  "The two teams as unit keys: the saved split, with units that appeared after saving placed."
+  teams: BattleReportTeams!
+  "Every unit that took part, as a victim or an attacker."
+  units: [BattleReportUnit!]!
+  "Every pilot that flew in the fight, with the ships they used."
+  pilots: [BattleReportPilot!]!
+  "Ships per unit and hull type: how many pilots flew one and how many were lost."
+  ships: [BattleReportShip!]!
+  "Every ship lost in the fight, in time order."
+  losses: [BattleReportLoss!]!
+}
+
+"A saved time range of a Battle Report."
+type BattleReportRange {
+  "The solar system of the range."
+  solarSystem: SolarSystem!
+  "Start of the range, ISO 8601 UTC."
+  start: String!
+  "End of the range, ISO 8601 UTC."
+  end: String!
+}
+
+"Totals over a Battle Report's killmails."
+type BattleReportSummary {
+  "Distinct killmails in the report."
+  killCount: Int!
+  "Distinct pilots that took part."
+  pilotCount: Int!
+  "Value of everything lost, in ISK."
+  iskLost: Float!
+  "Time of the first killmail, ISO 8601 UTC; null without killmails."
+  firstKillAt: String
+  "Time of the last killmail, ISO 8601 UTC; null without killmails."
+  lastKillAt: String
+}
+
+"The two teams of a Battle Report, as unit keys."
+type BattleReportTeams {
+  "Unit keys of team A."
+  a: [String!]!
+  "Unit keys of team B."
+  b: [String!]!
+}
+
+"""
+What gets assigned to a team: an alliance, a corporation without an alliance,
+or a pilot in an NPC corporation.
+"""
+type BattleReportUnit {
+  "alliance:{id}, corporation:{id} or character:{id}."
+  key: String!
+  "Set when the unit is an alliance."
+  alliance: Alliance
+  "Set when the unit is a corporation."
+  corporation: Corporation
+  "Set when the unit is a pilot in an NPC corporation."
+  character: Character
+  "Distinct pilots of the unit; structures do not count."
+  pilots: Int!
+  "Value the unit lost, in ISK."
+  iskLost: Float!
+  "Ships and structures the unit lost."
+  shipsLost: Int!
+  "Damage the unit's attackers dealt. Float: capital fights exceed the Int range."
+  damageDealt: Float!
+}
+
+"A pilot that took part in a Battle Report."
+type BattleReportPilot {
+  "The pilot."
+  character: Character!
+  "Key of the unit the pilot belongs to."
+  unitKey: String!
+  "The pilot's corporation at the time of the fight."
+  corporation: Corporation!
+  "The pilot's alliance at the time of the fight, if any."
+  alliance: Alliance
+  "The ships the pilot attacked in or lost."
+  ships: [BattleReportPilotShip!]!
+}
+
+"One ship a pilot used in a Battle Report."
+type BattleReportPilotShip {
+  "The hull; null when the killmail does not name the attacker's ship."
+  shipType: Type
+  "Damage dealt in this ship. Float: capital fights exceed the Int range."
+  damageDealt: Float!
+  "Distinct kills the pilot was an attacker on in this ship."
+  kills: Int!
+  "Value of this ship when the pilot lost it, in ISK."
+  lossValue: Float
+  "Killmail in which the pilot lost this ship."
+  lossKillmailId: Int
+}
+
+"How many ships of one hull type a unit flew and lost."
+type BattleReportShip {
+  "Key of the unit."
+  unitKey: String!
+  "The hull; null when the killmail does not name the attacker's ship."
+  shipType: Type
+  "Pilots that flew this hull."
+  pilots: Int!
+  "Ships of this hull lost."
+  lost: Int!
+  "Value of the ships lost, in ISK."
+  iskLost: Float!
+}
+
+"One ship lost in a Battle Report."
+type BattleReportLoss {
+  "The killmail's ID."
+  killmailId: Int!
+  "When the ship died, ISO 8601 UTC."
+  time: String!
+  "Key of the unit that lost it."
+  unitKey: String!
+  "The pilot; null for a structure."
+  character: Character
+  "The victim's corporation."
+  corporation: Corporation!
+  "The victim's alliance, if any."
+  alliance: Alliance
+  "The hull that was lost."
+  shipType: Type!
+  "Value lost, in ISK."
+  value: Float!
+}

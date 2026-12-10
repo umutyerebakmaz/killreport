@@ -173,6 +173,10 @@ export const TTL_PER_SCHEMA_COORDINATE: Record<string, number> = {
   'Query.intelAnalysis': 0,
   'Query.intelReport': 0,
   'Query.characterFlags': 0,
+
+  // A saved report must not outlive a deletion by two minutes, and its raw
+  // numbers already have their own 5 min / 1 h cache in the data service.
+  'Query.battleReport': 0,
 };
 
 /**
