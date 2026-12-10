@@ -83,6 +83,7 @@ export async function createBattleReport(
     raw.edges,
   );
 
+  const stats = battleStats(raw);
   const row = await prisma.battleReport.upsert({
     where: { ranges_hash: hash },
     update: {},
@@ -91,9 +92,46 @@ export async function createBattleReport(
       ranges: serializeRanges(ranges) as unknown as Prisma.InputJsonValue,
       ranges_hash: hash,
       teams: { a: teams.a, b: teams.b },
+      kills: stats.kills,
+      pilots: stats.pilots,
+      isk_destroyed: stats.iskDestroyed,
     },
   });
   return toStored(row);
+}
+
+export interface BattleStats {
+  kills: number;
+  pilots: number;
+  iskDestroyed: number;
+}
+
+/** The report list's totals, defined exactly as the report's own summary. */
+export function battleStats(raw: BattleRaw): BattleStats {
+  return {
+    kills: raw.killCount,
+    pilots: raw.pilots.length,
+    iskDestroyed: raw.units.reduce((sum, unit) => sum + unit.iskLost, 0),
+  };
+}
+
+/**
+ * Brings a saved report's list totals up to date with the killmails read
+ * now, so kills that arrived after saving reach the list. A row whose totals
+ * have not changed is not written.
+ */
+export async function syncBattleReportStats(
+  id: string,
+  raw: BattleRaw,
+): Promise<void> {
+  const { kills, pilots, iskDestroyed } = battleStats(raw);
+  await prisma.$executeRaw`
+    UPDATE battle_reports
+    SET kills = ${kills}, pilots = ${pilots}, isk_destroyed = ${iskDestroyed}
+    WHERE id = ${id}
+      AND (kills IS DISTINCT FROM ${kills}
+        OR pilots IS DISTINCT FROM ${pilots}
+        OR isk_destroyed IS DISTINCT FROM ${iskDestroyed}::double precision)`;
 }
 
 export async function loadBattleReport(

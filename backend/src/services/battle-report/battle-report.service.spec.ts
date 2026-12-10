@@ -4,6 +4,7 @@ const { prisma, data } = vi.hoisted(() => ({
   prisma: {
     solarSystem: { findMany: vi.fn() },
     battleReport: { findUnique: vi.fn(), upsert: vi.fn() },
+    $executeRaw: vi.fn(),
   },
   data: { getBattleRaw: vi.fn(), countBattleKills: vi.fn() },
 }));
@@ -12,9 +13,11 @@ vi.mock('@services/prisma', () => ({ default: prisma }));
 vi.mock('./battle-report-data.service', () => data);
 
 import {
+  battleStats,
   createBattleReport,
   loadBattleReport,
   resolveTeams,
+  syncBattleReportStats,
 } from './battle-report.service';
 import { rangesHash, parseRanges } from './ranges';
 import type { BattleRaw, BattleUnit } from './types';
@@ -187,5 +190,51 @@ describe('resolveTeams', () => {
     );
 
     expect(teams).toEqual({ a: ['alliance:1'], b: ['alliance:2'] });
+  });
+});
+
+describe('battleStats', () => {
+  it('counts kills and pilots and sums the ISK the units lost', () => {
+    const r = raw([
+      { ...unit('alliance:1', 1), iskLost: 100 },
+      { ...unit('alliance:2', 1), iskLost: 250 },
+    ]);
+    r.pilots = [
+      {
+        characterId: 1,
+        unitKey: 'alliance:1',
+        corporationId: 9,
+        allianceId: 1,
+        ships: [],
+      },
+      {
+        characterId: 2,
+        unitKey: 'alliance:2',
+        corporationId: 9,
+        allianceId: 2,
+        ships: [],
+      },
+    ];
+    expect(battleStats(r)).toEqual({ kills: 3, pilots: 2, iskDestroyed: 350 });
+  });
+});
+
+describe('createBattleReport totals', () => {
+  it('stores the kill, pilot and ISK totals with a new report', async () => {
+    data.getBattleRaw.mockResolvedValue(
+      raw([{ ...unit('alliance:1', 2), iskLost: 500 }]),
+    );
+    await createBattleReport(INPUT, NOW);
+    const { create } = prisma.battleReport.upsert.mock.calls[0][0];
+    expect(create).toMatchObject({ kills: 3, pilots: 0, isk_destroyed: 500 });
+  });
+});
+
+describe('syncBattleReportStats', () => {
+  it('writes the totals in one update that skips unchanged rows', async () => {
+    await syncBattleReportStats('abcDEF1234', raw([]));
+    expect(prisma.$executeRaw).toHaveBeenCalledTimes(1);
+    const sql = (prisma.$executeRaw.mock.calls[0][0] as string[]).join('?');
+    expect(sql).toMatch(/IS DISTINCT FROM/);
   });
 });

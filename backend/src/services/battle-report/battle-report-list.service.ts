@@ -1,0 +1,107 @@
+import prisma from '@services/prisma';
+import redis from '@services/redis';
+import {
+  deserializeRanges,
+  serializeRanges,
+  type BattleRange,
+  type RangeInput,
+} from './ranges';
+import type { Teams } from './team-split';
+
+export const BATTLE_REPORT_PAGE_SIZE = 25;
+
+/** New reports reach the list within a minute. */
+const LIST_TTL_SECONDS = 60;
+
+export interface BattleReportListItem {
+  id: string;
+  createdAt: Date;
+  ranges: BattleRange[];
+  teams: Teams;
+  /** Null on reports saved before the totals were stored, until first read. */
+  kills: number | null;
+  pilots: number | null;
+  iskDestroyed: number | null;
+}
+
+export interface BattleReportListPage {
+  items: BattleReportListItem[];
+  currentPage: number;
+  totalPages: number;
+  totalCount: number;
+}
+
+/** The cached form: dates as ISO strings, so the page survives JSON. */
+interface CachedItem extends Omit<
+  BattleReportListItem,
+  'createdAt' | 'ranges'
+> {
+  createdAt: string;
+  ranges: RangeInput[];
+}
+
+interface CachedPage extends Omit<BattleReportListPage, 'items'> {
+  items: CachedItem[];
+}
+
+const fromCache = (page: CachedPage): BattleReportListPage => ({
+  ...page,
+  items: page.items.map((item) => ({
+    ...item,
+    createdAt: new Date(item.createdAt),
+    ranges: deserializeRanges(item.ranges),
+  })),
+});
+
+/**
+ * One page of saved Battle Reports, newest first. Reads only
+ * `battle_reports`: the totals are the ones stored with each report, never
+ * computed from killmails here.
+ */
+export async function listBattleReports(
+  page: number,
+): Promise<BattleReportListPage> {
+  const currentPage = Math.max(1, Math.floor(page) || 1);
+  const cacheKey = `battle-report:list:${currentPage}`;
+
+  const cached = await redis.get(cacheKey);
+  if (cached) return fromCache(JSON.parse(cached) as CachedPage);
+
+  const [rows, totalCount] = await Promise.all([
+    prisma.battleReport.findMany({
+      orderBy: [{ created_at: 'desc' }, { id: 'asc' }],
+      skip: (currentPage - 1) * BATTLE_REPORT_PAGE_SIZE,
+      take: BATTLE_REPORT_PAGE_SIZE,
+      select: {
+        id: true,
+        created_at: true,
+        ranges: true,
+        teams: true,
+        kills: true,
+        pilots: true,
+        isk_destroyed: true,
+      },
+    }),
+    prisma.battleReport.count(),
+  ]);
+
+  const result: CachedPage = {
+    items: rows.map((row) => ({
+      id: row.id,
+      createdAt: row.created_at.toISOString(),
+      ranges: serializeRanges(
+        deserializeRanges(row.ranges as unknown as RangeInput[]),
+      ),
+      teams: row.teams as unknown as Teams,
+      kills: row.kills,
+      pilots: row.pilots,
+      iskDestroyed: row.isk_destroyed,
+    })),
+    currentPage,
+    totalPages: Math.ceil(totalCount / BATTLE_REPORT_PAGE_SIZE),
+    totalCount,
+  };
+
+  await redis.setex(cacheKey, LIST_TTL_SECONDS, JSON.stringify(result));
+  return fromCache(result);
+}
