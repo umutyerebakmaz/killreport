@@ -62,8 +62,8 @@ function NewBattleReport() {
         New battle report
       </h1>
       <p className="mb-6 text-sm text-ink-muted">
-        Add up to 5 system and time ranges, 24 hours in total. All times are
-        UTC.
+        Add up to 10 system and time ranges, all within one 24-hour window. All
+        times are UTC.
       </p>
       {/* key: the form reads `initial` once, so a name arriving later must
           remount it rather than be ignored. */}

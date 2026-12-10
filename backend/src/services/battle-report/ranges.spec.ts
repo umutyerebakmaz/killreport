@@ -93,6 +93,28 @@ describe('parseRanges', () => {
     );
   });
 
+  it('accepts ten ranges', () => {
+    expect(() =>
+      parseRanges(
+        Array.from({ length: 10 }, (_, i) =>
+          range('01:00', '02:00', 30000001 + i),
+        ),
+      ),
+    ).not.toThrow();
+  });
+
+  it('accepts one 13-hour window across eight systems: the window counts, not the sum', () => {
+    expect(() =>
+      parseRanges(
+        Array.from({ length: 8 }, (_, i) => ({
+          systemId: 30000001 + i,
+          start: '2026-12-09T10:00:00Z',
+          end: '2026-12-09T23:00:00Z',
+        })),
+      ),
+    ).not.toThrow();
+  });
+
   it('accepts exactly 24 hours', () => {
     expect(() =>
       parseRanges([
@@ -118,10 +140,25 @@ describe('parseRanges', () => {
     it.each([
       ['no ranges', []],
       [
-        'six ranges',
-        Array.from({ length: 6 }, (_, i) =>
+        'eleven ranges',
+        Array.from({ length: 11 }, (_, i) =>
           range('01:00', '02:00', 30000001 + i),
         ),
+      ],
+      [
+        'two short ranges more than 24 hours apart',
+        [
+          {
+            systemId: SYSTEM,
+            start: '2026-12-08T00:00:00Z',
+            end: '2026-12-08T01:00:00Z',
+          },
+          {
+            systemId: SYSTEM + 1,
+            start: '2026-12-08T23:30:00Z',
+            end: '2026-12-09T00:01:00Z',
+          },
+        ],
       ],
       ['start equal to end', [range('13:00', '13:00')]],
       ['start after end', [range('14:00', '13:00')]],

@@ -8,7 +8,7 @@ import { toISODate } from '@/utils/date';
 import { PlusIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import { useState } from 'react';
 
-const MAX_ROWS = 5;
+const MAX_ROWS = 10;
 
 // Row ids only need to be unique and stable; a module counter keeps refs out of render.
 let rowKeyCounter = 0;

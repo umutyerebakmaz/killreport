@@ -110,8 +110,10 @@ Oluşturma mevcut `rate-limit.plugin.ts` ile sınırlanır.
 ### Oluşturma
 
 - `createBattleReport(ranges)` mutation'ı. Giriş gerekmez.
-- Sınırlar: 1–5 aralık; her aralıkta `start < end`; aralıkların toplam süresi
-  en fazla 24 saat; sistem `solar_systems` içinde olmalı. Aşımlar
+- Sınırlar: 1–10 aralık; her aralıkta `start < end`; tüm aralıklar tek bir
+  24 saatlik pencereye sığmalı (en erken başlangıçtan en geç bitişe; 2026-12-11
+  tarihinde "süre toplamı" kuralının yerine geçti, çünkü 8 sistemde aynı 13
+  saat 104 saat sayılıyordu); sistem `solar_systems` içinde olmalı. Aşımlar
   `BAD_USER_INPUT`.
 - Aralıklarda hiç kill yoksa rapor oluşturulmaz, `BAD_USER_INPUT` döner.
 - 5.000'den fazla kill varsa da `BAD_USER_INPUT` _(kurucu kararı; en büyük
@@ -178,7 +180,7 @@ geliştirme sürerken TTL 0'dır (Intel'deki gibi).
 ### Sayfalar
 
 - `/battle-reports/new`: her satır bir sistem + başlangıç + bitiş (UTC)
-  üçlüsüdür; "+" ile yeni satır eklenir, her satır silinebilir, en fazla 5
+  üçlüsüdür; "+" ile yeni satır eklenir, her satır silinebilir, en fazla 10
   satır. Her satırın kendi sistemi ve kendi saatleri vardır: farklı sistemler
   farklı saatlerde (bir çatışmanın komşu sisteme kayması) ya da aynı sistem
   iki ayrı saatte seçilebilir. Query string'den ön doldurulur

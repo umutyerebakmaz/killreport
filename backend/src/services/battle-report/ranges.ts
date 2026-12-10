@@ -13,8 +13,9 @@ export interface RangeInput {
   end: string;
 }
 
-const MAX_RANGES = 5;
-const MAX_TOTAL_MS = 24 * 60 * 60 * 1000;
+const MAX_RANGES = 10;
+/** The window from the earliest start to the latest end. */
+const MAX_WINDOW_MS = 24 * 60 * 60 * 1000;
 /** ISO 8601 with a mandatory Z: a time is never read as local. */
 const UTC_ISO =
   /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::\d{2}(?:\.\d{1,3})?)?Z$/;
@@ -41,9 +42,11 @@ function parseTime(value: string): Date {
 
 /**
  * Validates the ranges and returns them canonical: ordered by system then
- * start, with overlapping or touching ranges in one system merged. The total
- * length limit applies to the merged ranges. Whether a system exists is not
- * checked here.
+ * start, with overlapping or touching ranges in one system merged. The ranges
+ * must fit in one 24-hour window, earliest start to latest end: a fight spread
+ * over eight systems for the same 13 hours is 13 hours, not 104. What a report
+ * costs is bounded by its kill count, which the service caps. Whether a system
+ * exists is not checked here.
  */
 export function parseRanges(input: RangeInput[]): BattleRange[] {
   if (input.length < 1 || input.length > MAX_RANGES)
@@ -73,12 +76,10 @@ export function parseRanges(input: RangeInput[]): BattleRange[] {
     }
   }
 
-  const total = merged.reduce(
-    (sum, r) => sum + (r.end.getTime() - r.start.getTime()),
-    0,
-  );
-  if (total > MAX_TOTAL_MS)
-    throw badInput('The ranges may cover at most 24 hours in total');
+  const first = Math.min(...merged.map((r) => r.start.getTime()));
+  const last = Math.max(...merged.map((r) => r.end.getTime()));
+  if (last - first > MAX_WINDOW_MS)
+    throw badInput('The ranges must fit in one 24-hour window');
 
   return merged;
 }

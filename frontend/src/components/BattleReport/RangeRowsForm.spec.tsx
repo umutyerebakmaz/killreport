@@ -42,10 +42,10 @@ describe('RangeRowsForm', () => {
     ).toBe('Dec 8, 2026 13:30');
   });
 
-  it('adds rows with + and disables it at 5 rows', () => {
+  it('adds rows with + and disables it at 10 rows', () => {
     renderForm();
-    for (let i = 0; i < 4; i++) fireEvent.click(addButton());
-    expect(rows()).toHaveLength(5);
+    for (let i = 0; i < 9; i++) fireEvent.click(addButton());
+    expect(rows()).toHaveLength(10);
     expect((addButton() as HTMLButtonElement).disabled).toBe(true);
   });
 

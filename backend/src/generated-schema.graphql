@@ -1525,8 +1525,9 @@ type Mutation {
   clearKillmailCache(killmailId: Int!): CacheOperation!
 
   """
-  Saves a Battle Report for one to five time ranges (UTC, at most 24 hours
-  in total, 1 to 5000 killmails). Ranges that overlap in the same system are
+  Saves a Battle Report for one to ten time ranges (UTC, all within one
+  24-hour window from the earliest start to the latest end, 1 to 5000
+  killmails). Ranges that overlap in the same system are
   merged, and the same ranges always return the same report. Fails with
   BAD_USER_INPUT on invalid ranges, an unknown solar system or a kill count
   outside the limits.
