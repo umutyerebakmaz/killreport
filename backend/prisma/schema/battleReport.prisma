@@ -7,5 +7,11 @@ model BattleReport {
   teams       Json
   created_at  DateTime @default(now()) @db.Timestamptz
 
+  // Totals for the report list, written when the report is created and
+  // refreshed whenever it is read. Null on reports saved before they existed.
+  kills         Int?
+  pilots        Int?
+  isk_destroyed Float?
+
   @@map("battle_reports")
 }
