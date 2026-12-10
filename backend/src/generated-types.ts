@@ -5,7 +5,7 @@ import type { IntelResult as IntelResultModel, IntelDscanResult as IntelDscanRes
 import type { StoredBattleReport as StoredBattleReportModel } from '@services/battle-report/battle-report.service';
 import type { BattleRange as BattleRangeModel } from '@services/battle-report/ranges';
 import type { BattleUnit as BattleUnitModel, BattlePilot as BattlePilotModel, BattlePilotShip as BattlePilotShipModel, BattleShip as BattleShipModel, BattleLoss as BattleLossModel } from '@services/battle-report/types';
-import type { BattleReportListPage as BattleReportListPageModel, BattleReportListItem as BattleReportListItemModel, TeamUnitRef as TeamUnitRefModel } from '@services/battle-report/battle-report-list.service';
+import type { BattleReportListPage as BattleReportListPageModel, BattleReportListItem as BattleReportListItemModel, TeamUnitRef as TeamUnitRefModel, TeamUnitShip as TeamUnitShipModel } from '@services/battle-report/battle-report-list.service';
 export type Maybe<T> = T | null;
 export type InputMaybe<T> = Maybe<T>;
 export type Exact<T extends { [key: string]: unknown }> = { [K in keyof T]: T[K] };
@@ -383,6 +383,8 @@ export type BattleReportTeamUnit = {
   corporation?: Maybe<Corporation>;
   /** alliance:{id}, corporation:{id} or character:{id}. */
   key: Scalars['String']['output'];
+  /** Hulls the unit flew, most flown first; empty until the report is read once. */
+  ships: Array<BattleReportUnitShip>;
 };
 
 /** The two teams of a Battle Report, as unit keys. */
@@ -416,6 +418,15 @@ export type BattleReportUnit = {
   pilots: Scalars['Int']['output'];
   /** Ships and structures the unit lost. */
   shipsLost: Scalars['Int']['output'];
+};
+
+/** A hull a unit flew in a saved Battle Report. */
+export type BattleReportUnitShip = {
+  __typename?: 'BattleReportUnitShip';
+  /** Pilots of the unit that flew it. */
+  count: Scalars['Int']['output'];
+  /** The hull; null if the type is not fetched. */
+  shipType?: Maybe<Type>;
 };
 
 export type Bloodline = {
@@ -3238,6 +3249,7 @@ export type ResolversTypes = {
   BattleReportTeamUnit: ResolverTypeWrapper<TeamUnitRefModel>;
   BattleReportTeams: ResolverTypeWrapper<BattleReportTeams>;
   BattleReportUnit: ResolverTypeWrapper<BattleUnitModel>;
+  BattleReportUnitShip: ResolverTypeWrapper<TeamUnitShipModel>;
   Bloodline: ResolverTypeWrapper<Bloodline>;
   Boolean: ResolverTypeWrapper<Scalars['Boolean']['output']>;
   CacheOperation: ResolverTypeWrapper<CacheOperation>;
@@ -3447,6 +3459,7 @@ export type ResolversParentTypes = {
   BattleReportTeamUnit: TeamUnitRefModel;
   BattleReportTeams: BattleReportTeams;
   BattleReportUnit: BattleUnitModel;
+  BattleReportUnitShip: TeamUnitShipModel;
   Bloodline: Bloodline;
   Boolean: Scalars['Boolean']['output'];
   CacheOperation: CacheOperation;
@@ -3815,6 +3828,7 @@ export type BattleReportTeamUnitResolvers<ContextType = any, ParentType extends 
   character?: Resolver<Maybe<ResolversTypes['Character']>, ParentType, ContextType>;
   corporation?: Resolver<Maybe<ResolversTypes['Corporation']>, ParentType, ContextType>;
   key?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  ships?: Resolver<Array<ResolversTypes['BattleReportUnitShip']>, ParentType, ContextType>;
 };
 
 export type BattleReportTeamsResolvers<ContextType = any, ParentType extends ResolversParentTypes['BattleReportTeams'] = ResolversParentTypes['BattleReportTeams']> = {
@@ -3831,6 +3845,11 @@ export type BattleReportUnitResolvers<ContextType = any, ParentType extends Reso
   key?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   pilots?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   shipsLost?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+};
+
+export type BattleReportUnitShipResolvers<ContextType = any, ParentType extends ResolversParentTypes['BattleReportUnitShip'] = ResolversParentTypes['BattleReportUnitShip']> = {
+  count?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  shipType?: Resolver<Maybe<ResolversTypes['Type']>, ParentType, ContextType>;
 };
 
 export type BloodlineResolvers<ContextType = any, ParentType extends ResolversParentTypes['Bloodline'] = ResolversParentTypes['Bloodline']> = {
@@ -5068,6 +5087,7 @@ export type Resolvers<ContextType = any> = {
   BattleReportTeamUnit?: BattleReportTeamUnitResolvers<ContextType>;
   BattleReportTeams?: BattleReportTeamsResolvers<ContextType>;
   BattleReportUnit?: BattleReportUnitResolvers<ContextType>;
+  BattleReportUnitShip?: BattleReportUnitShipResolvers<ContextType>;
   Bloodline?: BloodlineResolvers<ContextType>;
   CacheOperation?: CacheOperationResolvers<ContextType>;
   CacheStats?: CacheStatsResolvers<ContextType>;

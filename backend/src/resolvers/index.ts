@@ -72,6 +72,7 @@ import {
   battleReportListFields,
   battleReportListItemFields,
   battleReportTeamUnitFields,
+  battleReportUnitShipFields,
 } from './battle-report';
 import { leaderboardQueries } from './leaderboard';
 import { raceQueries } from './race';
@@ -202,4 +203,5 @@ export const resolvers: Resolvers = {
   BattleReportList: battleReportListFields,
   BattleReportListItem: battleReportListItemFields,
   BattleReportTeamUnit: battleReportTeamUnitFields,
+  BattleReportUnitShip: battleReportUnitShipFields,
 };

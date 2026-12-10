@@ -6,6 +6,7 @@ import {
   type BattleRange,
   type RangeInput,
 } from './ranges';
+import type { UnitShips } from './battle-report.service';
 import type { Teams } from './team-split';
 
 export const BATTLE_REPORT_PAGE_SIZE = 25;
@@ -22,6 +23,8 @@ export interface BattleReportListItem {
   kills: number | null;
   pilots: number | null;
   iskDestroyed: number | null;
+  /** Hulls per unit key; null like the totals until the report is read. */
+  unitShips: UnitShips | null;
 }
 
 export interface BattleReportListPage {
@@ -31,16 +34,25 @@ export interface BattleReportListPage {
   totalCount: number;
 }
 
+export interface TeamUnitShip {
+  shipTypeId: number;
+  count: number;
+}
+
 /** A saved team's unit key, with the one ID that names it set. */
 export interface TeamUnitRef {
   key: string;
   allianceId: number | null;
   corporationId: number | null;
   characterId: number | null;
+  ships: TeamUnitShip[];
 }
 
 /** `alliance:{id}`, `corporation:{id}` or `character:{id}` (rules.md). */
-export function teamUnitRef(key: string): TeamUnitRef {
+export function teamUnitRef(
+  key: string,
+  ships: [number, number][] = [],
+): TeamUnitRef {
   const [kind, raw] = key.split(':');
   const id = Number(raw);
   return {
@@ -48,6 +60,7 @@ export function teamUnitRef(key: string): TeamUnitRef {
     allianceId: kind === 'alliance' ? id : null,
     corporationId: kind === 'corporation' ? id : null,
     characterId: kind === 'character' ? id : null,
+    ships: ships.map(([shipTypeId, count]) => ({ shipTypeId, count })),
   };
 }
 
@@ -100,6 +113,7 @@ export async function listBattleReports(
         kills: true,
         pilots: true,
         isk_destroyed: true,
+        unit_ships: true,
       },
     }),
     prisma.battleReport.count(),
@@ -116,6 +130,7 @@ export async function listBattleReports(
       kills: row.kills,
       pilots: row.pilots,
       iskDestroyed: row.isk_destroyed,
+      unitShips: row.unit_ships as unknown as UnitShips | null,
     })),
     currentPage,
     totalPages: Math.ceil(totalCount / BATTLE_REPORT_PAGE_SIZE),

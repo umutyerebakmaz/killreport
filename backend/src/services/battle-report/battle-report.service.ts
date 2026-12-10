@@ -96,15 +96,37 @@ export async function createBattleReport(
       kills: stats.kills,
       pilots: stats.pilots,
       isk_destroyed: stats.iskDestroyed,
+      unit_ships: stats.unitShips,
     },
   });
   return toStored(row);
 }
 
+/** Per unit key, `[shipTypeId, pilots]` pairs, most flown first. */
+export type UnitShips = Record<string, [number, number][]>;
+
 export interface BattleStats {
   kills: number;
   pilots: number;
   iskDestroyed: number;
+  unitShips: UnitShips;
+}
+
+/**
+ * The hulls each unit flew, for the list's ship tiles: pilots per type, most
+ * flown first and then by type id, so the same fight always serialises the
+ * same way and an unchanged report is not rewritten. An unnamed hull (type 0)
+ * has no image and is left out.
+ */
+export function unitShips(raw: BattleRaw): UnitShips {
+  const result: UnitShips = {};
+  for (const ship of raw.ships) {
+    if (ship.shipTypeId === 0) continue;
+    (result[ship.unitKey] ??= []).push([ship.shipTypeId, ship.pilots]);
+  }
+  for (const list of Object.values(result))
+    list.sort((a, b) => b[1] - a[1] || a[0] - b[0]);
+  return result;
 }
 
 /** The report list's totals, defined exactly as the report's own summary. */
@@ -113,6 +135,7 @@ export function battleStats(raw: BattleRaw): BattleStats {
     kills: raw.killCount,
     pilots: raw.pilots.length,
     iskDestroyed: raw.units.reduce((sum, unit) => sum + unit.iskLost, 0),
+    unitShips: unitShips(raw),
   };
 }
 
@@ -127,15 +150,18 @@ export async function syncBattleReportStats(
   id: string,
   raw: BattleRaw,
 ): Promise<void> {
-  const { kills, pilots, iskDestroyed } = battleStats(raw);
+  const { kills, pilots, iskDestroyed, unitShips: ships } = battleStats(raw);
+  const shipsJson = JSON.stringify(ships);
   try {
     await prisma.$executeRaw`
     UPDATE battle_reports
-    SET kills = ${kills}, pilots = ${pilots}, isk_destroyed = ${iskDestroyed}
+    SET kills = ${kills}, pilots = ${pilots}, isk_destroyed = ${iskDestroyed},
+      unit_ships = ${shipsJson}::jsonb
     WHERE id = ${id}
       AND (kills IS DISTINCT FROM ${kills}
         OR pilots IS DISTINCT FROM ${pilots}
-        OR isk_destroyed IS DISTINCT FROM ${iskDestroyed}::double precision)`;
+        OR isk_destroyed IS DISTINCT FROM ${iskDestroyed}::double precision
+        OR unit_ships IS DISTINCT FROM ${shipsJson}::jsonb)`;
   } catch (error) {
     logger.warn(`Battle report ${id}: list totals not updated`, { error });
   }

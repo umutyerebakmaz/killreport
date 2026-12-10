@@ -12,6 +12,9 @@ model BattleReport {
   kills         Int?
   pilots        Int?
   isk_destroyed Float?
+  // Hulls each unit flew, for the list: { "alliance:1": [[typeId, pilots], ...] }.
+  // Written and refreshed with the totals above.
+  unit_ships    Json?
 
   @@map("battle_reports")
 }

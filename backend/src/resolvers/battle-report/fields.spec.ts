@@ -19,6 +19,7 @@ import {
   battleReportRangeFields,
   battleReportShipFields,
   battleReportTeamUnitFields,
+  battleReportUnitShipFields,
   battleReportUnitFields,
 } from './fields';
 
@@ -236,6 +237,7 @@ const listItem = {
   kills: null,
   pilots: null,
   iskDestroyed: null,
+  unitShips: { 'alliance:1': [[587, 3]] } as Record<string, [number, number][]>,
 };
 
 describe('battleReportListItemFields', () => {
@@ -267,24 +269,51 @@ describe('battleReportListItemFields', () => {
           allianceId: 1,
           corporationId: null,
           characterId: null,
+          ships: [{ shipTypeId: 587, count: 3 }],
         },
         {
           key: 'corporation:2',
           allianceId: null,
           corporationId: 2,
           characterId: null,
+          ships: [],
         },
         {
           key: 'character:3',
           allianceId: null,
           corporationId: null,
           characterId: 3,
+          ships: [],
         },
       ],
     );
     expect(call(battleReportListItemFields.teamB, listItem, context())).toEqual(
       [],
     );
+  });
+});
+
+describe('hulls of a report whose totals are not stored yet', () => {
+  it('gives every unit an empty ship list', () => {
+    const [unit] = call(
+      battleReportListItemFields.teamA,
+      { ...listItem, unitShips: null },
+      context(),
+    );
+    expect(unit.ships).toEqual([]);
+  });
+});
+
+describe('battleReportUnitShipFields', () => {
+  it('loads the hull type', async () => {
+    const ctx = context();
+    const type = await call(
+      battleReportUnitShipFields.shipType,
+      { shipTypeId: 587, count: 3 },
+      ctx,
+    );
+    expect(ctx.loaders.type.load).toHaveBeenCalledWith(587);
+    expect(type.id).toBe(587);
   });
 });
 

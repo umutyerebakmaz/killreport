@@ -394,6 +394,11 @@ type BattleReportTeamUnit {
 
   """alliance:{id}, corporation:{id} or character:{id}."""
   key: String!
+
+  """
+  Hulls the unit flew, most flown first; empty until the report is read once.
+  """
+  ships: [BattleReportUnitShip!]!
 }
 
 """The two teams of a Battle Report, as unit keys."""
@@ -435,6 +440,15 @@ type BattleReportUnit {
 
   """Ships and structures the unit lost."""
   shipsLost: Int!
+}
+
+"""A hull a unit flew in a saved Battle Report."""
+type BattleReportUnitShip {
+  """Pilots of the unit that flew it."""
+  count: Int!
+
+  """The hull; null if the type is not fetched."""
+  shipType: Type
 }
 
 type Bloodline {

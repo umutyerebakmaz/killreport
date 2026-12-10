@@ -8,6 +8,7 @@ import type {
   BattleReportResolvers,
   BattleReportShipResolvers,
   BattleReportTeamUnitResolvers,
+  BattleReportUnitShipResolvers,
   BattleReportUnitResolvers,
 } from '@generated-types';
 import { teamUnitRef } from '@services/battle-report/battle-report-list.service';
@@ -160,8 +161,14 @@ export const battleReportListItemFields: BattleReportListItemResolvers = {
         context.loaders.solarSystem.load(id),
       ),
     ),
-  teamA: (parent) => parent.teams.a.map(teamUnitRef),
-  teamB: (parent) => parent.teams.b.map(teamUnitRef),
+  teamA: (parent) =>
+    parent.teams.a.map((key) => teamUnitRef(key, parent.unitShips?.[key])),
+  teamB: (parent) =>
+    parent.teams.b.map((key) => teamUnitRef(key, parent.unitShips?.[key])),
+};
+
+export const battleReportUnitShipFields: BattleReportUnitShipResolvers = {
+  shipType: shipTypeOf,
 };
 
 export const battleReportTeamUnitFields: BattleReportTeamUnitResolvers = {

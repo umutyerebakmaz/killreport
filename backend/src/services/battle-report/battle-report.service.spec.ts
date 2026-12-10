@@ -18,6 +18,7 @@ import {
   loadBattleReport,
   resolveTeams,
   syncBattleReportStats,
+  unitShips,
 } from './battle-report.service';
 import { rangesHash, parseRanges } from './ranges';
 import type { BattleRaw, BattleUnit } from './types';
@@ -215,7 +216,12 @@ describe('battleStats', () => {
         ships: [],
       },
     ];
-    expect(battleStats(r)).toEqual({ kills: 3, pilots: 2, iskDestroyed: 350 });
+    expect(battleStats(r)).toEqual({
+      kills: 3,
+      pilots: 2,
+      iskDestroyed: 350,
+      unitShips: {},
+    });
   });
 });
 
@@ -226,7 +232,12 @@ describe('createBattleReport totals', () => {
     );
     await createBattleReport(INPUT, NOW);
     const { create } = prisma.battleReport.upsert.mock.calls[0][0];
-    expect(create).toMatchObject({ kills: 3, pilots: 0, isk_destroyed: 500 });
+    expect(create).toMatchObject({
+      kills: 3,
+      pilots: 0,
+      isk_destroyed: 500,
+      unit_ships: {},
+    });
   });
 });
 
@@ -236,6 +247,7 @@ describe('syncBattleReportStats', () => {
     expect(prisma.$executeRaw).toHaveBeenCalledTimes(1);
     const sql = (prisma.$executeRaw.mock.calls[0][0] as string[]).join('?');
     expect(sql).toMatch(/IS DISTINCT FROM/);
+    expect(sql).toMatch(/unit_ships IS DISTINCT FROM/);
   });
 
   it('does not fail the read when the write fails', async () => {
@@ -243,5 +255,39 @@ describe('syncBattleReportStats', () => {
     await expect(
       syncBattleReportStats('abcDEF1234', raw([])),
     ).resolves.toBeUndefined();
+  });
+});
+
+describe('unitShips', () => {
+  const ship = (unitKey: string, shipTypeId: number, pilots: number) => ({
+    unitKey,
+    shipTypeId,
+    pilots,
+    lost: 0,
+    iskLost: 0,
+  });
+
+  it('lists each unit hulls by pilot count, most flown first', () => {
+    const r = raw([]);
+    r.ships = [
+      ship('alliance:1', 587, 2),
+      ship('alliance:1', 11567, 5),
+      ship('alliance:1', 603, 5),
+      ship('corporation:2', 587, 1),
+    ];
+    expect(unitShips(r)).toEqual({
+      'alliance:1': [
+        [603, 5],
+        [11567, 5],
+        [587, 2],
+      ],
+      'corporation:2': [[587, 1]],
+    });
+  });
+
+  it('leaves out hulls the killmails do not name', () => {
+    const r = raw([]);
+    r.ships = [ship('alliance:1', 0, 3), ship('alliance:1', 587, 1)];
+    expect(unitShips(r)).toEqual({ 'alliance:1': [[587, 1]] });
   });
 });

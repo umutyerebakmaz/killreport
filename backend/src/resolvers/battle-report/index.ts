@@ -8,6 +8,7 @@ export {
   battleReportRangeFields,
   battleReportShipFields,
   battleReportTeamUnitFields,
+  battleReportUnitShipFields,
   battleReportUnitFields,
 } from './fields';
 export { battleReportMutations } from './mutations';

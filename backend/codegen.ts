@@ -57,6 +57,8 @@ const config: CodegenConfig = {
             '@services/battle-report/battle-report-list.service#BattleReportListItem as BattleReportListItemModel',
           BattleReportTeamUnit:
             '@services/battle-report/battle-report-list.service#TeamUnitRef as TeamUnitRefModel',
+          BattleReportUnitShip:
+            '@services/battle-report/battle-report-list.service#TeamUnitShip as TeamUnitShipModel',
         },
       },
     },

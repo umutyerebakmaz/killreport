@@ -219,4 +219,14 @@ type BattleReportTeamUnit {
   corporation: Corporation
   "Set when the unit is a pilot in an NPC corporation that is fetched."
   character: Character
+  "Hulls the unit flew, most flown first; empty until the report is read once."
+  ships: [BattleReportUnitShip!]!
+}
+
+"A hull a unit flew in a saved Battle Report."
+type BattleReportUnitShip {
+  "The hull; null if the type is not fetched."
+  shipType: Type
+  "Pilots of the unit that flew it."
+  count: Int!
 }

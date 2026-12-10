@@ -31,6 +31,7 @@ const row = (
   kills: 292,
   pilots: 269,
   isk_destroyed: 12.76e9,
+  unit_ships: { 'alliance:1': [[587, 3]] },
   ...stats,
 });
 
@@ -83,7 +84,12 @@ describe('listBattleReports', () => {
 
   it('maps a row to an item, keeping null totals', async () => {
     prisma.battleReport.findMany.mockResolvedValue([
-      row('abcDEF1234', { kills: null, pilots: null, isk_destroyed: null }),
+      row('abcDEF1234', {
+        kills: null,
+        pilots: null,
+        isk_destroyed: null,
+        unit_ships: null,
+      }),
     ]);
     const [item] = (await listBattleReports(1)).items;
     expect(item).toMatchObject({
@@ -91,6 +97,7 @@ describe('listBattleReports', () => {
       kills: null,
       pilots: null,
       iskDestroyed: null,
+      unitShips: null,
       teams: { a: ['alliance:1'], b: ['alliance:2'] },
     });
     expect(item.createdAt).toEqual(CREATED);
@@ -117,5 +124,12 @@ describe('listBattleReports', () => {
     expect(page.items[0].ranges[0].start).toEqual(
       new Date('2026-12-05T15:00:00.000Z'),
     );
+  });
+});
+
+describe('listBattleReports hulls', () => {
+  it('carries the hulls of each unit through', async () => {
+    const [item] = (await listBattleReports(1)).items;
+    expect(item.unitShips).toEqual({ 'alliance:1': [[587, 3]] });
   });
 });
