@@ -90,7 +90,7 @@ function TeamShips({ label, units }: { label: string; units: ListUnit[] }) {
                 size={32}
               />
               {count > 1 && (
-                <span className="absolute bottom-0 right-0 px-1 text-xs font-medium text-white bg-black">
+                <span className="absolute bottom-0 right-0 px-0.5 text-[10px] leading-3 text-gray-200 bg-black">
                   {count}
                 </span>
               )}
