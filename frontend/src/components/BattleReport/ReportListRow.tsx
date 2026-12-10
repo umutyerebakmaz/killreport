@@ -1,5 +1,6 @@
 import Link from 'next/link';
 
+import Tooltip from '@/components/Tooltip/Tooltip';
 import {
   reportSpanLabel,
   splitForDisplay,
@@ -30,20 +31,45 @@ export interface ReportListRowItem {
   iskDestroyed?: number | null;
 }
 
+/** The unit's own detail page, once its entity is fetched. */
+function unitHref(unit: ListUnit): string | null {
+  if (unit.alliance) return `/alliances/${unit.alliance.id}`;
+  if (unit.corporation) return `/corporations/${unit.corporation.id}`;
+  if (unit.character) return `/characters/${unit.character.id}`;
+  return null;
+}
+
 function TeamLogos({ units }: { units: ListUnit[] }) {
   const { shown, hidden } = splitForDisplay(units, MAX_LOGOS);
   return (
     <span className="flex items-center gap-1">
       {shown.map((unit) => {
-        const { name } = unitLabel(unit);
+        const { name, ticker } = unitLabel(unit);
+        const href = unitHref(unit);
+        const image = <UnitImage unit={unit} name={name} size={24} />;
         return (
-          <span key={unit.key} title={name} className="shrink-0">
-            <UnitImage unit={unit} name={name} size={24} />
-          </span>
+          <Tooltip
+            key={unit.key}
+            content={ticker ? `${name} [${ticker}]` : name}
+            position="top"
+          >
+            {href ? (
+              <Link href={href} prefetch={false} className="block shrink-0">
+                {image}
+              </Link>
+            ) : (
+              <span className="block shrink-0">{image}</span>
+            )}
+          </Tooltip>
         );
       })}
       {hidden > 0 && (
-        <span className="text-xs text-ink-muted tabular-nums">+{hidden}</span>
+        <span
+          aria-label={`and ${hidden} more`}
+          className="text-xs text-ink-muted tabular-nums"
+        >
+          +{hidden}
+        </span>
       )}
     </span>
   );
@@ -61,23 +87,27 @@ function Total({ label, value }: { label: string; value: string }) {
 const count = (n: number | null | undefined) =>
   n === null || n === undefined ? '—' : n.toLocaleString('en-US');
 
-/** One saved Battle Report in the list; the whole row opens it. */
+/**
+ * One saved Battle Report in the list. The whole row opens the report, but a
+ * link cannot hold the logos' own links, so the report link is a layer over
+ * the row and the logos sit above it.
+ */
 export default function ReportListRow({ item }: { item: ReportListRowItem }) {
+  const systems = item.solarSystems.map((system) => system.name).join(', ');
+  const span = reportSpanLabel(item.start, item.end);
   return (
-    <Link
-      href={`/battle-reports/${item.id}`}
-      className="grid gap-3 px-4 py-3 transition-colors border-b border-white/5 hover:bg-white/5 md:grid-cols-[1fr_auto] md:items-center"
-    >
+    <div className="relative grid gap-3 px-4 py-3 transition-colors border-b border-white/5 hover:bg-white/5 md:grid-cols-[1fr_auto] md:items-center">
+      <Link
+        href={`/battle-reports/${item.id}`}
+        aria-label={`Battle report: ${systems}, ${span}`}
+        className="absolute inset-0"
+      />
       <div className="min-w-0 space-y-1.5">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
-          <span className="font-medium text-white truncate">
-            {item.solarSystems.map((system) => system.name).join(', ')}
-          </span>
-          <span className="text-xs text-ink-muted tabular-nums">
-            {reportSpanLabel(item.start, item.end)}
-          </span>
+          <span className="font-medium text-white truncate">{systems}</span>
+          <span className="text-xs text-ink-muted tabular-nums">{span}</span>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="relative z-10 flex flex-wrap items-center gap-2 w-fit">
           <TeamLogos units={item.teamA} />
           <span className="text-xs text-ink-faint">vs</span>
           <TeamLogos units={item.teamB} />
@@ -95,6 +125,6 @@ export default function ReportListRow({ item }: { item: ReportListRowItem }) {
           }
         />
       </div>
-    </Link>
+    </div>
   );
 }
