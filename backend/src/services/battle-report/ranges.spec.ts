@@ -68,6 +68,25 @@ describe('parseRanges', () => {
     expect(rangesHash(parseRanges(a))).toMatch(/^[0-9a-f]{64}$/);
   });
 
+  it('hashes seconds with and without milliseconds equally', () => {
+    const plain = [
+      {
+        systemId: SYSTEM,
+        start: '2026-12-08T12:00:00Z',
+        end: '2026-12-08T13:00:00Z',
+      },
+    ];
+    const millis = [
+      {
+        systemId: SYSTEM,
+        start: '2026-12-08T12:00:00.000Z',
+        end: '2026-12-08T13:00:00.000Z',
+      },
+    ];
+    expect(rangesHash(parseRanges(plain))).toBe(
+      rangesHash(parseRanges(millis)),
+    );
+  });
   it('hashes different ranges differently', () => {
     expect(rangesHash(parseRanges([range('12:00', '13:00')]))).not.toBe(
       rangesHash(parseRanges([range('12:00', '13:01')])),
@@ -123,6 +142,18 @@ describe('parseRanges', () => {
           },
         ],
       ],
+      [
+        'an impossible calendar date',
+        [
+          {
+            systemId: SYSTEM,
+            start: '2026-02-30T12:00:00Z',
+            end: '2026-03-03T12:00:00Z',
+          },
+        ],
+      ],
+      ['a non-integer system id', [range('12:00', '13:00', 1.5)]],
+      ['a non-positive system id', [range('12:00', '13:00', 0)]],
       [
         'an invalid date',
         [{ systemId: SYSTEM, start: '2026-13-45T12:00:00Z', end: at('13:00') }],

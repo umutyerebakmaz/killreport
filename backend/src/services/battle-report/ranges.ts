@@ -16,14 +16,25 @@ export interface RangeInput {
 const MAX_RANGES = 5;
 const MAX_TOTAL_MS = 24 * 60 * 60 * 1000;
 /** ISO 8601 with a mandatory Z: a time is never read as local. */
-const UTC_ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?Z$/;
+const UTC_ISO =
+  /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::\d{2}(?:\.\d{1,3})?)?Z$/;
 
 const badInput = (message: string) =>
   new GraphQLError(message, { extensions: { code: 'BAD_USER_INPUT' } });
 
 function parseTime(value: string): Date {
-  const time = UTC_ISO.test(value) ? new Date(value) : null;
-  if (!time || Number.isNaN(time.getTime()))
+  const match = UTC_ISO.exec(value);
+  const time = match ? new Date(value) : null;
+  // Date rolls 2026-02-30 over to 03-02: the parsed parts must equal the input.
+  const [year, month, day, hour, minute] = (match ?? []).slice(1).map(Number);
+  if (
+    !time ||
+    time.getUTCFullYear() !== year ||
+    time.getUTCMonth() + 1 !== month ||
+    time.getUTCDate() !== day ||
+    time.getUTCHours() !== hour ||
+    time.getUTCMinutes() !== minute
+  )
     throw badInput(`"${value}" is not an ISO 8601 UTC time ending in Z`);
   return time;
 }
@@ -40,6 +51,8 @@ export function parseRanges(input: RangeInput[]): BattleRange[] {
 
   const sorted = input
     .map(({ systemId, start, end }) => {
+      if (!Number.isInteger(systemId) || systemId < 1)
+        throw badInput('systemId must be a positive integer');
       const range = { systemId, start: parseTime(start), end: parseTime(end) };
       if (range.start >= range.end)
         throw badInput('A range must start before it ends');
