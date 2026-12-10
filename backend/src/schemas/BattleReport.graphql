@@ -5,6 +5,12 @@ extend type Query {
   killmails each time it is asked for.
   """
   battleReport(id: ID!): BattleReport
+
+  """
+  Saved Battle Reports, newest first, 25 to a page. The totals are the ones
+  stored with each report and refreshed whenever the report is read.
+  """
+  battleReports(page: Int): BattleReportList!
 }
 
 extend type Mutation {
@@ -171,4 +177,46 @@ type BattleReportLoss {
   shipType: Type
   "Value lost, in ISK."
   value: Float!
+}
+
+"One page of saved Battle Reports."
+type BattleReportList {
+  items: [BattleReportListItem!]!
+  pageInfo: PageInfo!
+}
+
+"A saved Battle Report as the list shows it."
+type BattleReportListItem {
+  "Identifier used in the report's link."
+  id: ID!
+  "When the report was saved, ISO 8601 UTC."
+  createdAt: String!
+  "Start of the earliest range, ISO 8601 UTC."
+  start: String!
+  "End of the latest range, ISO 8601 UTC."
+  end: String!
+  "The report's solar systems, each once, in saved order."
+  solarSystems: [SolarSystem!]!
+  "Team A's units, in saved order."
+  teamA: [BattleReportTeamUnit!]!
+  "Team B's units, in saved order."
+  teamB: [BattleReportTeamUnit!]!
+  "Distinct killmails; null until a report saved before totals were stored is read."
+  kills: Int
+  "Distinct pilots; null like kills."
+  pilots: Int
+  "Value of every ship and structure lost, in ISK; null like kills."
+  iskDestroyed: Float
+}
+
+"A unit of a saved team: exactly one of alliance, corporation or character is meant."
+type BattleReportTeamUnit {
+  "alliance:{id}, corporation:{id} or character:{id}."
+  key: String!
+  "Set when the unit is an alliance that is fetched."
+  alliance: Alliance
+  "Set when the unit is a corporation that is fetched."
+  corporation: Corporation
+  "Set when the unit is a pilot in an NPC corporation that is fetched."
+  character: Character
 }

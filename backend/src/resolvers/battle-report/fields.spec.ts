@@ -1,12 +1,24 @@
 import { describe, expect, it, vi } from 'vitest';
 
+const { sync } = vi.hoisted(() => ({ sync: vi.fn(async () => undefined) }));
+vi.mock(
+  '@services/battle-report/battle-report.service',
+  async (importOriginal) => ({
+    ...(await importOriginal<object>()),
+    syncBattleReportStats: sync,
+  }),
+);
+
 import {
   battleReportFields,
+  battleReportListFields,
+  battleReportListItemFields,
   battleReportLossFields,
   battleReportPilotFields,
   battleReportPilotShipFields,
   battleReportRangeFields,
   battleReportShipFields,
+  battleReportTeamUnitFields,
   battleReportUnitFields,
 } from './fields';
 
@@ -186,5 +198,127 @@ describe('loss and pilot fields', () => {
       context(),
     );
     expect(c.birthday).toBe('2012-02-02T00:00:00.000Z');
+  });
+});
+
+describe('summary keeps the list totals current', () => {
+  it('hands the report id and its raw data to syncBattleReportStats', async () => {
+    sync.mockClear();
+    await call(battleReportFields.summary, report, context());
+    expect(sync).toHaveBeenCalledWith('abc', raw);
+  });
+});
+
+const listItem = {
+  id: 'abcDEF1234',
+  createdAt: new Date('2026-12-10T20:00:00Z'),
+  ranges: [
+    {
+      systemId: 30000142,
+      start: new Date('2026-12-05T10:00:00Z'),
+      end: new Date('2026-12-05T11:00:00Z'),
+    },
+    {
+      systemId: 30004696,
+      start: new Date('2026-12-05T09:30:00Z'),
+      end: new Date('2026-12-05T10:30:00Z'),
+    },
+    {
+      systemId: 30000142,
+      start: new Date('2026-12-05T12:00:00Z'),
+      end: new Date('2026-12-05T12:30:00Z'),
+    },
+  ],
+  teams: {
+    a: ['alliance:1', 'corporation:2', 'character:3'],
+    b: [] as string[],
+  },
+  kills: null,
+  pilots: null,
+  iskDestroyed: null,
+};
+
+describe('battleReportListItemFields', () => {
+  it('spans from the earliest start to the latest end', () => {
+    expect(call(battleReportListItemFields.start, listItem, context())).toBe(
+      '2026-12-05T09:30:00.000Z',
+    );
+    expect(call(battleReportListItemFields.end, listItem, context())).toBe(
+      '2026-12-05T12:30:00.000Z',
+    );
+  });
+
+  it('lists each solar system once, in saved order', async () => {
+    const systems = await call(
+      battleReportListItemFields.solarSystems,
+      listItem,
+      context(),
+    );
+    expect(systems.map((s: { id: number }) => s.id)).toEqual([
+      30000142, 30004696,
+    ]);
+  });
+
+  it('turns team keys into units with only their own id set', () => {
+    expect(call(battleReportListItemFields.teamA, listItem, context())).toEqual(
+      [
+        {
+          key: 'alliance:1',
+          allianceId: 1,
+          corporationId: null,
+          characterId: null,
+        },
+        {
+          key: 'corporation:2',
+          allianceId: null,
+          corporationId: 2,
+          characterId: null,
+        },
+        {
+          key: 'character:3',
+          allianceId: null,
+          corporationId: null,
+          characterId: 3,
+        },
+      ],
+    );
+    expect(call(battleReportListItemFields.teamB, listItem, context())).toEqual(
+      [],
+    );
+  });
+});
+
+describe('battleReportTeamUnitFields', () => {
+  it('loads the alliance a unit names', async () => {
+    const ctx = context();
+    const unit = {
+      key: 'alliance:1',
+      allianceId: 1,
+      corporationId: null,
+      characterId: null,
+    };
+    const alliance = await call(battleReportTeamUnitFields.alliance, unit, ctx);
+    expect(ctx.loaders.alliance.load).toHaveBeenCalledWith(1);
+    expect(alliance.id).toBe(1);
+    expect(
+      await call(battleReportTeamUnitFields.corporation, unit, ctx),
+    ).toBeNull();
+  });
+});
+
+describe('battleReportListFields', () => {
+  it('derives the page info from the page', () => {
+    const info = call(
+      battleReportListFields.pageInfo,
+      { items: [], currentPage: 2, totalPages: 3, totalCount: 60 },
+      context(),
+    );
+    expect(info).toEqual({
+      currentPage: 2,
+      totalPages: 3,
+      totalCount: 60,
+      hasNextPage: true,
+      hasPreviousPage: true,
+    });
   });
 });

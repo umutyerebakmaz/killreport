@@ -1,13 +1,20 @@
 import type {
+  BattleReportListItemResolvers,
+  BattleReportListResolvers,
   BattleReportLossResolvers,
   BattleReportPilotResolvers,
   BattleReportPilotShipResolvers,
   BattleReportRangeResolvers,
   BattleReportResolvers,
   BattleReportShipResolvers,
+  BattleReportTeamUnitResolvers,
   BattleReportUnitResolvers,
 } from '@generated-types';
-import { resolveTeams } from '@services/battle-report/battle-report.service';
+import { teamUnitRef } from '@services/battle-report/battle-report-list.service';
+import {
+  resolveTeams,
+  syncBattleReportStats,
+} from '@services/battle-report/battle-report.service';
 import type { BattleRaw } from '@services/battle-report/types';
 
 /*
@@ -64,6 +71,9 @@ export const battleReportFields: BattleReportResolvers = {
   createdAt: (parent) => parent.createdAt.toISOString(),
   summary: async (parent, _, context) => {
     const raw = await rawOf(parent, context);
+    // Every page that shows a report asks for its summary: the moment to
+    // bring the list's stored totals up to date with late killmails.
+    await syncBattleReportStats(parent.id, raw);
     return {
       killCount: raw.killCount,
       pilotCount: raw.pilots.length,
@@ -122,4 +132,43 @@ export const battleReportLossFields: BattleReportLossResolvers = {
     loadAlliance(context.loaders, parent.allianceId),
   shipType: async (parent, _, context) =>
     (await context.loaders.type.load(parent.shipTypeId)) ?? null,
+};
+
+export const battleReportListFields: BattleReportListResolvers = {
+  pageInfo: (parent) => ({
+    currentPage: parent.currentPage,
+    totalPages: parent.totalPages,
+    totalCount: parent.totalCount,
+    hasNextPage: parent.currentPage < parent.totalPages,
+    hasPreviousPage: parent.currentPage > 1,
+  }),
+};
+
+export const battleReportListItemFields: BattleReportListItemResolvers = {
+  createdAt: (parent) => parent.createdAt.toISOString(),
+  start: (parent) =>
+    new Date(
+      Math.min(...parent.ranges.map((r) => r.start.getTime())),
+    ).toISOString(),
+  end: (parent) =>
+    new Date(
+      Math.max(...parent.ranges.map((r) => r.end.getTime())),
+    ).toISOString(),
+  solarSystems: (parent, _, context) =>
+    Promise.all(
+      [...new Set(parent.ranges.map((r) => r.systemId))].map((id) =>
+        context.loaders.solarSystem.load(id),
+      ),
+    ),
+  teamA: (parent) => parent.teams.a.map(teamUnitRef),
+  teamB: (parent) => parent.teams.b.map(teamUnitRef),
+};
+
+export const battleReportTeamUnitFields: BattleReportTeamUnitResolvers = {
+  alliance: (parent, _, context) =>
+    loadAlliance(context.loaders, parent.allianceId),
+  corporation: (parent, _, context) =>
+    loadCorporation(context.loaders, parent.corporationId),
+  character: (parent, _, context) =>
+    loadCharacter(context.loaders, parent.characterId),
 };

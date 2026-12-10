@@ -31,6 +31,26 @@ export interface BattleReportListPage {
   totalCount: number;
 }
 
+/** A saved team's unit key, with the one ID that names it set. */
+export interface TeamUnitRef {
+  key: string;
+  allianceId: number | null;
+  corporationId: number | null;
+  characterId: number | null;
+}
+
+/** `alliance:{id}`, `corporation:{id}` or `character:{id}` (rules.md). */
+export function teamUnitRef(key: string): TeamUnitRef {
+  const [kind, raw] = key.split(':');
+  const id = Number(raw);
+  return {
+    key,
+    allianceId: kind === 'alliance' ? id : null,
+    corporationId: kind === 'corporation' ? id : null,
+    characterId: kind === 'character' ? id : null,
+  };
+}
+
 /** The cached form: dates as ISO strings, so the page survives JSON. */
 interface CachedItem extends Omit<
   BattleReportListItem,
