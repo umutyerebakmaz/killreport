@@ -157,6 +157,12 @@ describe('ReportListRow', () => {
       render(<ReportListRow item={item} />);
       expect(screen.getByLabelText('Duration').textContent).toBe('2h 00m');
     });
+
+    it('says it is the duration in a tooltip', () => {
+      render(<ReportListRow item={item} />);
+      fireEvent.mouseEnter(screen.getByLabelText('Duration'));
+      expect(screen.getByText('Duration')).toBeTruthy();
+    });
   });
 
   it('links the system and the region to their pages, with tooltips', () => {

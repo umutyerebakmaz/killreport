@@ -260,12 +260,17 @@ export default function ReportListRow({ item }: { item: ReportListRowItem }) {
             <span>{span}</span>
             <span className="text-ink-faint">{formatTimeAgo(item.start)}</span>
           </span>
-          <span
-            aria-label="Duration"
-            className="inline-flex items-center gap-1"
-          >
-            <ClockIcon aria-hidden className="size-4 shrink-0" />
-            {durationLabel(item.start, item.end)}
+          {/* Above the report link, or the hover would never reach it. */}
+          <span className="relative z-10">
+            <Tooltip content="Duration" position="top">
+              <span
+                aria-label="Duration"
+                className="inline-flex items-center gap-1"
+              >
+                <ClockIcon aria-hidden className="size-4 shrink-0" />
+                {durationLabel(item.start, item.end)}
+              </span>
+            </Tooltip>
           </span>
         </div>
         <div className="relative z-10 flex flex-wrap items-start gap-4 w-fit">
