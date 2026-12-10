@@ -6,7 +6,7 @@ import {
   ChevronDownIcon,
   ChevronUpIcon,
 } from '@heroicons/react/20/solid';
-import { useId } from 'react';
+import { useId, useState } from 'react';
 
 import Calendar from '@/components/ui/Calendar';
 import { formatDateLabel } from '@/utils/date';
@@ -19,35 +19,69 @@ const toMinutes = (time: string) => {
   return h * 60 + m;
 };
 
-/** One number of the clock between an up and a down arrow. */
+/**
+ * One number of the clock: typed into directly, or stepped with the arrows
+ * above and below it (and the keyboard's up and down keys). Stepping wraps
+ * within the number, 23 -> 00. What is typed is held as a draft and taken
+ * on Enter or on leaving the field; a number out of range is dropped and
+ * the field goes back to the value it had.
+ */
 function Stepper({
   label,
   value,
-  onStep,
+  max,
+  onSet,
 }: {
   label: string;
-  value: string;
-  onStep: (delta: 1 | -1) => void;
+  value: number;
+  max: number;
+  onSet: (next: number) => void;
 }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const step = (delta: 1 | -1) => {
+    setDraft(null);
+    onSet((value + delta + max + 1) % (max + 1));
+  };
+  const commit = () => {
+    if (draft !== null && /^\d{1,2}$/.test(draft) && Number(draft) <= max) {
+      onSet(Number(draft));
+    }
+    setDraft(null);
+  };
+
   return (
     <div className="flex flex-col items-center">
       <button
         type="button"
-        onClick={() => onStep(1)}
+        onClick={() => step(1)}
         className="button button-ghost button-icon"
         aria-label={`Increase ${label}`}
       >
         <ChevronUpIcon aria-hidden="true" className="size-4" />
       </button>
-      <span
+      <input
+        type="text"
+        inputMode="numeric"
+        maxLength={2}
         aria-label={label}
-        className="w-8 py-1 text-sm font-medium text-center text-white tabular-nums"
-      >
-        {value}
-      </span>
+        value={draft ?? pad(value)}
+        onFocus={(e) => e.target.select()}
+        onChange={(e) => setDraft(e.target.value.replace(/\D/g, ''))}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            commit();
+          } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+            e.preventDefault();
+            step(e.key === 'ArrowUp' ? 1 : -1);
+          }
+        }}
+        className="input w-10 px-0 py-1 text-center tabular-nums"
+      />
       <button
         type="button"
-        onClick={() => onStep(-1)}
+        onClick={() => step(-1)}
         className="button button-ghost button-icon"
         aria-label={`Decrease ${label}`}
       >
@@ -72,8 +106,8 @@ interface DateTimeInputProps {
 
 /**
  * `DateInput` with the time of day in the same panel: the app's calendar,
- * then the hour and the minute under it, each stepped with an up and a down
- * arrow. Everything is UTC, like the calendar itself — the value is the day
+ * then the hour and the minute under it, each typed into or stepped with an
+ * up and a down arrow. Everything is UTC, like the calendar itself — the value is the day
  * and the time as given, never converted through the visitor's zone.
  *
  * Picking a day does not close the panel, because the time is still to come;
@@ -104,16 +138,10 @@ export default function DateTimeInput({
   const minute = current % 60;
   const shown = date ? `${formatDateLabel(date)} ${time || '--:--'}` : '';
 
-  const stepHour = (delta: 1 | -1) =>
-    onChange({
-      date,
-      time: `${pad((hour + delta + 24) % 24)}:${pad(minute)}`,
-    });
-  const stepMinute = (delta: 1 | -1) =>
-    onChange({
-      date,
-      time: `${pad(hour)}:${pad((minute + delta + 60) % 60)}`,
-    });
+  const setHour = (h: number) =>
+    onChange({ date, time: `${pad(h)}:${pad(minute)}` });
+  const setMinute = (m: number) =>
+    onChange({ date, time: `${pad(hour)}:${pad(m)}` });
 
   return (
     <Popover>
@@ -158,9 +186,14 @@ export default function DateTimeInput({
             />
             <div className="flex items-center gap-2 px-3 pb-3">
               <span className="mr-auto text-xs text-ink-muted">Time (UTC)</span>
-              <Stepper label="hour" value={pad(hour)} onStep={stepHour} />
+              <Stepper label="hour" value={hour} max={23} onSet={setHour} />
               <span className="text-sm font-medium text-ink-muted">:</span>
-              <Stepper label="minute" value={pad(minute)} onStep={stepMinute} />
+              <Stepper
+                label="minute"
+                value={minute}
+                max={59}
+                onSet={setMinute}
+              />
               <button
                 type="button"
                 onClick={() => close()}

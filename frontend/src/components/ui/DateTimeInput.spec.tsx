@@ -118,4 +118,47 @@ describe('DateTimeInput', () => {
       time: '23:30',
     });
   });
+
+  it('takes a typed minute on Enter', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(
+      <DateTimeInput
+        date="2026-12-08"
+        time="12:00"
+        onChange={onChange}
+        aria-label="Start"
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: /Start/ }));
+    await user.click(screen.getByRole('textbox', { name: 'minute' }));
+    await user.keyboard('45{Enter}');
+
+    expect(onChange).toHaveBeenCalledWith({
+      date: '2026-12-08',
+      time: '12:45',
+    });
+  });
+
+  it('drops a typed hour out of range', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(
+      <DateTimeInput
+        date="2026-12-08"
+        time="12:00"
+        onChange={onChange}
+        aria-label="Start"
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: /Start/ }));
+    const hour = screen.getByRole('textbox', { name: 'hour' });
+    await user.click(hour);
+    await user.keyboard('99{Enter}');
+
+    expect(onChange).not.toHaveBeenCalled();
+    expect(hour).toHaveValue('12');
+  });
 });
