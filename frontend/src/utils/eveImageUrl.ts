@@ -25,10 +25,17 @@ const MAX_FETCH = 1024;
  * a high-density display, rounded up to a power of two and clamped to what
  * the server serves. The doubling lives here so that no call site repeats it.
  */
-export const fetchSize = (size: number): number => {
-  const wanted = 2 ** Math.ceil(Math.log2(Math.max(1, size) * 2));
+export const fetchSize = (size: number): number => servedSize(size * 2);
+
+/**
+ * A pixel width rounded up to a size the server serves: a power of two,
+ * clamped. No doubling: for a `srcset` candidate that already names the
+ * device pixels it wants.
+ */
+export function servedSize(pixels: number): number {
+  const wanted = 2 ** Math.ceil(Math.log2(Math.max(1, pixels)));
   return Math.min(MAX_FETCH, Math.max(MIN_FETCH, wanted));
-};
+}
 
 export interface EveImageUrlArgs {
   kind: EveImageKind;
@@ -41,6 +48,8 @@ export interface EveImageUrlArgs {
   blueprint?: boolean;
   /** `ship` only: ask for the icon rather than the render. */
   icon?: boolean;
+  /** An exact served size to request, overriding the one derived from size. */
+  fetch?: number;
 }
 
 export const eveImageUrl = ({
@@ -50,8 +59,9 @@ export const eveImageUrl = ({
   singleton = 1,
   blueprint = false,
   icon = false,
+  fetch,
 }: EveImageUrlArgs): string => {
-  const s = fetchSize(size);
+  const s = fetch ?? fetchSize(size);
 
   switch (kind) {
     case 'ship':
