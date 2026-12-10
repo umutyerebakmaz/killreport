@@ -26,10 +26,6 @@ const renderForm = (props: Partial<Parameters<typeof RangeRowsForm>[0]> = {}) =>
   );
 
 const rows = () => screen.getAllByRole('group');
-const startTime = () =>
-  screen.getByLabelText(/start \(utc\) time/i) as HTMLInputElement;
-const endTime = () =>
-  screen.getByLabelText(/end \(utc\) time/i) as HTMLInputElement;
 const addButton = () => screen.getByRole('button', { name: /add row/i });
 
 describe('RangeRowsForm', () => {
@@ -38,9 +34,10 @@ describe('RangeRowsForm', () => {
     expect(screen.getByText('Jita')).toBeTruthy();
     expect(
       screen.getByRole('button', { name: /start \(utc\)/i }).textContent,
-    ).toBe('Dec 8, 2026');
-    expect(startTime().value).toBe('12:00');
-    expect(endTime().value).toBe('13:30');
+    ).toBe('Dec 8, 2026 12:00');
+    expect(
+      screen.getByRole('button', { name: /end \(utc\)/i }).textContent,
+    ).toBe('Dec 8, 2026 13:30');
   });
 
   it('adds rows with + and disables it at 5 rows', () => {
@@ -70,21 +67,19 @@ describe('RangeRowsForm', () => {
   it('submits times as Z-terminated ISO strings', () => {
     const onSubmit = vi.fn();
     renderForm({ onSubmit });
-    fireEvent.change(startTime(), { target: { value: '12:05' } });
     fireEvent.click(screen.getByRole('button', { name: /create/i }));
     expect(onSubmit).toHaveBeenCalledWith([
       {
         systemId: 30000142,
-        start: '2026-12-08T12:05:00Z',
+        start: '2026-12-08T12:00:00Z',
         end: '2026-12-08T13:30:00Z',
       },
     ]);
   });
 
-  it('does not submit text that is not a valid time', () => {
+  it('does not submit a row with no end', () => {
     const onSubmit = vi.fn();
-    renderForm({ onSubmit });
-    fireEvent.change(endTime(), { target: { value: 'tomorrow' } });
+    renderForm({ onSubmit, initial: [{ ...initialRow, end: '' }] });
     fireEvent.click(screen.getByRole('button', { name: /create/i }));
     expect(onSubmit).not.toHaveBeenCalled();
     expect(screen.getByRole('alert').textContent).toMatch(

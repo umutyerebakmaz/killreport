@@ -1,6 +1,6 @@
 'use client';
 
-import DateInput from '@/components/ui/DateInput';
+import DateTimeInput from '@/components/ui/DateTimeInput';
 import { useSearchSolarSystemsQuery } from '@/generated/graphql';
 import { useDebounce } from '@/hooks/useDebounce';
 import { displayToIso, isoToDisplay } from '@/utils/battleReport';
@@ -21,11 +21,7 @@ function splitIso(iso: string): { date: string; time: string } {
   return { date, time };
 }
 
-/**
- * One UTC moment: the app's own `DateInput` for the day, beside a plain
- * `HH:mm` field. A native datetime picker paints its panel in the browser's
- * grey and the visitor's language; `DateInput` exists to avoid exactly that.
- */
+/** One UTC moment, picked in a single panel: the day, then the time. */
 function DateTimeField({
   id,
   label,
@@ -37,7 +33,7 @@ function DateTimeField({
   label: string;
   date: string;
   time: string;
-  onChange: (patch: { date?: string; time?: string }) => void;
+  onChange: (next: { date: string; time: string }) => void;
 }) {
   return (
     <div>
@@ -48,27 +44,14 @@ function DateTimeField({
       >
         {label}
       </label>
-      <div className="flex gap-1">
-        <div className="flex-1 min-w-0">
-          <DateInput
-            id={id}
-            value={date}
-            max={toISODate(new Date())}
-            onChange={(next) => onChange({ date: next })}
-            className="input w-full"
-          />
-        </div>
-        <input
-          type="text"
-          inputMode="numeric"
-          aria-label={`${label} time`}
-          placeholder="HH:mm"
-          maxLength={5}
-          value={time}
-          onChange={(e) => onChange({ time: e.target.value })}
-          className="input w-20 text-center tabular-nums"
-        />
-      </div>
+      <DateTimeInput
+        id={id}
+        date={date}
+        time={time}
+        max={toISODate(new Date())}
+        onChange={onChange}
+        className="input w-full"
+      />
     </div>
   );
 }
@@ -245,7 +228,7 @@ export default function RangeRowsForm({
           key={row.key}
           role="group"
           aria-label={`Range ${index + 1}`}
-          className="grid items-end gap-3 md:grid-cols-[1.2fr_1.4fr_1.4fr_auto]"
+          className="grid items-end gap-3 md:grid-cols-[1.5fr_1fr_1fr_auto]"
         >
           <div>
             <label
@@ -268,18 +251,14 @@ export default function RangeRowsForm({
             label="Start (UTC)"
             date={row.start.date}
             time={row.start.time}
-            onChange={(patch) =>
-              update(row.key, { start: { ...row.start, ...patch } })
-            }
+            onChange={(patch) => update(row.key, { start: patch })}
           />
           <DateTimeField
             id={`range-end-${row.key}`}
             label="End (UTC)"
             date={row.end.date}
             time={row.end.time}
-            onChange={(patch) =>
-              update(row.key, { end: { ...row.end, ...patch } })
-            }
+            onChange={(patch) => update(row.key, { end: patch })}
           />
           <button
             type="button"
