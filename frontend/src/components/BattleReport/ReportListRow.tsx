@@ -40,7 +40,11 @@ export interface ReportListRowItem {
   id: string;
   start: string;
   end: string;
-  solarSystems: { id: number; name: string }[];
+  solarSystems: {
+    id: number;
+    name: string;
+    constellation?: { region?: { id: number; name: string } | null } | null;
+  }[];
   teamA: ListUnit[];
   teamB: ListUnit[];
   kills?: number | null;
@@ -168,6 +172,9 @@ function Total({ label, value }: { label: string; value: string }) {
   );
 }
 
+/** A system and its region read as one place, in one type. */
+const PLACE = 'font-medium text-white';
+
 const count = (n: number | null | undefined) =>
   n === null || n === undefined ? '—' : n.toLocaleString('en-US');
 
@@ -188,7 +195,27 @@ export default function ReportListRow({ item }: { item: ReportListRowItem }) {
       />
       <div className="min-w-0 space-y-1.5">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
-          <span className="font-medium text-white truncate">{systems}</span>
+          <span className="flex flex-wrap items-baseline gap-x-3 min-w-0">
+            {item.solarSystems.map((system) => {
+              const region = system.constellation?.region?.name;
+              return (
+                <span
+                  key={system.id}
+                  className="inline-flex items-baseline gap-1.5"
+                >
+                  <span className={PLACE}>{system.name}</span>
+                  {region && (
+                    <>
+                      <span aria-hidden className="text-ink-faint">
+                        ·
+                      </span>
+                      <span className={PLACE}>{region}</span>
+                    </>
+                  )}
+                </span>
+              );
+            })}
+          </span>
           <span className="text-xs text-ink-muted tabular-nums">{span}</span>
         </div>
         <div className="relative z-10 flex flex-wrap items-start gap-4 w-fit">

@@ -132,6 +132,12 @@ query BattleReports($page: Int) {
       solarSystems {
         id
         name
+        constellation {
+          region {
+            id
+            name
+          }
+        }
       }
       teamA {
         ...BattleReportTeamUnitFields

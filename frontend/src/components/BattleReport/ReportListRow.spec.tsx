@@ -24,8 +24,16 @@ const item: ReportListRowItem = {
   start: '2026-12-05T15:00:00.000Z',
   end: '2026-12-05T17:00:00.000Z',
   solarSystems: [
-    { id: 30004696, name: 'G-M4GK' },
-    { id: 30000142, name: 'Jita' },
+    {
+      id: 30004696,
+      name: 'G-M4GK',
+      constellation: { region: { id: 10000023, name: 'Pure Blind' } },
+    },
+    {
+      id: 30000142,
+      name: 'Jita',
+      constellation: { region: { id: 10000002, name: 'The Forge' } },
+    },
   ],
   teamA: [1, 2, 3, 4, 5, 6].map(alliance),
   teamB: [alliance(7)],
@@ -85,7 +93,12 @@ describe('ReportListRow', () => {
 
   it('names the systems and the UTC span', () => {
     render(<ReportListRow item={item} />);
-    expect(screen.getByText('G-M4GK, Jita')).toBeTruthy();
+    const system = screen.getByText('G-M4GK');
+    const region = screen.getByText('Pure Blind');
+    // The region reads in the system's own type, after a dot.
+    expect(region.className).toBe(system.className);
+    expect(screen.getByText('The Forge')).toBeTruthy();
+    expect(screen.getAllByText('·')).toHaveLength(2);
     expect(screen.getByText('Dec 5, 15:00–17:00 UTC (2h 00m)')).toBeTruthy();
   });
 
