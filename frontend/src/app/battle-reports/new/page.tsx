@@ -51,7 +51,7 @@ function NewBattleReport() {
   };
 
   return (
-    <div className="max-w-5xl p-4 mx-auto">
+    <div>
       <h1 className="mb-1 text-2xl font-semibold text-white">
         New battle report
       </h1>
