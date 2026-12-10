@@ -336,16 +336,16 @@ describe('loss time display', () => {
 });
 
 describe('reportSpanLabel', () => {
-  it('shows one UTC day once, with the duration', () => {
+  it('shows one UTC day once', () => {
     expect(
       reportSpanLabel('2026-12-05T15:00:00.000Z', '2026-12-05T17:00:00.000Z'),
-    ).toBe('Dec 5, 15:00–17:00 UTC (2h 00m)');
+    ).toBe('Dec 5, 15:00–17:00 UTC');
   });
 
   it('names both days when the span crosses midnight UTC', () => {
     expect(
       reportSpanLabel('2026-12-05T23:30:00.000Z', '2026-12-06T00:15:00.000Z'),
-    ).toBe('Dec 5, 23:30 – Dec 6, 00:15 UTC (45m)');
+    ).toBe('Dec 5, 23:30 – Dec 6, 00:15 UTC');
   });
 });
 

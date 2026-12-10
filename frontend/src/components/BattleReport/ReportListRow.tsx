@@ -1,13 +1,16 @@
+import { CalendarDateRangeIcon, ClockIcon } from '@heroicons/react/24/outline';
 import Link from 'next/link';
 
 import ShipTierCorner from '@/components/ShipTierCorner/ShipTierCorner';
 import Tooltip from '@/components/Tooltip/Tooltip';
 import EveImage from '@/components/ui/EveImage';
 import {
+  durationLabel,
   reportSpanLabel,
   splitForDisplay,
   unitLabel,
 } from '@/utils/battleReport';
+import { formatTimeAgo } from '@/utils/date';
 import { formatISK } from '@/utils/formatISK';
 import { getShipTier } from '@/utils/shipTier';
 
@@ -240,7 +243,18 @@ export default function ReportListRow({ item }: { item: ReportListRowItem }) {
               );
             })}
           </span>
-          <span className="text-xs text-ink-muted tabular-nums">{span}</span>
+          <span className="inline-flex items-center gap-1.5 text-xs text-ink-muted tabular-nums">
+            <CalendarDateRangeIcon aria-hidden className="size-4 shrink-0" />
+            <span>{span}</span>
+            <span className="text-ink-faint">{formatTimeAgo(item.start)}</span>
+          </span>
+          <span
+            aria-label="Duration"
+            className="inline-flex items-center gap-1 text-xs text-ink-muted tabular-nums"
+          >
+            <ClockIcon aria-hidden className="size-4 shrink-0" />
+            {durationLabel(item.start, item.end)}
+          </span>
         </div>
         <div className="relative z-10 flex flex-wrap items-start gap-4 w-fit">
           <Team label="Team A" units={item.teamA} />

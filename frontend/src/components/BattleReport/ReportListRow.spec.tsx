@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import ReportListRow, { type ReportListRowItem } from './ReportListRow';
 
@@ -48,7 +48,7 @@ describe('ReportListRow', () => {
     const link = screen.getByRole('link', { name: /^Battle report:/ });
     expect(link.getAttribute('href')).toBe('/battle-reports/abcDEF1234');
     expect(link.getAttribute('aria-label')).toBe(
-      'Battle report: G-M4GK, Jita, Dec 5, 15:00–17:00 UTC (2h 00m)',
+      'Battle report: G-M4GK, Jita, Dec 5, 15:00–17:00 UTC',
     );
   });
 
@@ -100,7 +100,25 @@ describe('ReportListRow', () => {
     expect(region.className).toMatch(/font-medium text-blue-400/);
     expect(screen.getByText('The Forge')).toBeTruthy();
     expect(screen.getAllByText('·')).toHaveLength(2);
-    expect(screen.getByText('Dec 5, 15:00–17:00 UTC (2h 00m)')).toBeTruthy();
+    expect(screen.getByText('Dec 5, 15:00–17:00 UTC')).toBeTruthy();
+  });
+
+  describe('when it was and how long it took', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2026-12-10T17:00:00.000Z'));
+    });
+    afterEach(() => vi.useRealTimers());
+
+    it('says how long ago the fight started', () => {
+      render(<ReportListRow item={item} />);
+      expect(screen.getByText('5 days ago')).toBeTruthy();
+    });
+
+    it('shows the duration on its own', () => {
+      render(<ReportListRow item={item} />);
+      expect(screen.getByLabelText('Duration').textContent).toBe('2h 00m');
+    });
   });
 
   it('links the system and the region to their pages, with tooltips', () => {

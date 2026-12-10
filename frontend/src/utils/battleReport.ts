@@ -329,8 +329,8 @@ const SPAN_DAY = new Intl.DateTimeFormat('en-US', {
 });
 
 /**
- * A report's span for the list: `Dec 5, 15:00–17:00 UTC (2h 00m)`, or both
- * days when it crosses midnight UTC.
+ * A report's span for the list: `Dec 5, 15:00–17:00 UTC`, or both days when
+ * it crosses midnight UTC. The duration is shown on its own.
  */
 export function reportSpanLabel(start: string, end: string): string {
   const day = (iso: string) => SPAN_DAY.format(new Date(Date.parse(iso)));
@@ -339,7 +339,7 @@ export function reportSpanLabel(start: string, end: string): string {
     start.slice(0, 10) === end.slice(0, 10)
       ? `${day(start)}, ${time(start)}–${time(end)}`
       : `${day(start)}, ${time(start)} – ${day(end)}, ${time(end)}`;
-  return `${span} UTC (${durationLabel(start, end)})`;
+  return `${span} UTC`;
 }
 
 /** The first `max` items, and how many did not fit. */
