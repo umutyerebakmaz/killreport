@@ -124,11 +124,13 @@ export default function Select({
 
       {/* `anchor` portals the panel, so it is not clipped by the filter
           dialog or by a card that hides its overflow. `--button-width` comes
-          with the anchoring, which is what keeps the two the same width. */}
+          with the anchoring and is the panel's floor, not its width: a
+          narrow trigger such as the calendar's year would otherwise squeeze
+          `2026` behind its check-mark gutter down to `20…`. */}
       <ListboxOptions
         transition
         anchor="bottom start"
-        className="float w-(--button-width) max-h-60 overflow-auto py-1 text-sm [--anchor-gap:--spacing(1)] data-leave:transition data-leave:duration-100 data-leave:ease-in data-closed:data-leave:opacity-0"
+        className="float min-w-(--button-width) max-h-60 overflow-auto py-1 text-sm [--anchor-gap:--spacing(1)] data-leave:transition data-leave:duration-100 data-leave:ease-in data-closed:data-leave:opacity-0"
       >
         {options.map((option) => (
           <ListboxOption
