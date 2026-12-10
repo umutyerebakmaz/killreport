@@ -1,0 +1,122 @@
+import { GraphQLError } from 'graphql';
+import type { Prisma } from '@generated/prisma/client';
+import prisma from '@services/prisma';
+import { isReportId, newReportId } from '../report-id';
+import { countBattleKills, getBattleRaw } from './battle-report-data.service';
+import {
+  deserializeRanges,
+  parseRanges,
+  rangesHash,
+  serializeRanges,
+  type BattleRange,
+  type RangeInput,
+} from './ranges';
+import { splitTeams, type Teams } from './team-split';
+import type { BattleRaw } from './types';
+
+const MAX_KILLS = 5000;
+
+export interface StoredBattleReport {
+  id: string;
+  createdAt: Date;
+  ranges: BattleRange[];
+  rangesHash: string;
+  teams: Teams;
+}
+
+const badInput = (message: string) =>
+  new GraphQLError(message, { extensions: { code: 'BAD_USER_INPUT' } });
+
+function toStored(row: {
+  id: string;
+  ranges: unknown;
+  ranges_hash: string;
+  teams: unknown;
+  created_at: Date;
+}): StoredBattleReport {
+  return {
+    id: row.id,
+    createdAt: row.created_at,
+    ranges: deserializeRanges(row.ranges as RangeInput[]),
+    rangesHash: row.ranges_hash,
+    teams: row.teams as Teams,
+  };
+}
+
+/**
+ * Validates, dedupes by the canonical ranges hash, counts, aggregates and
+ * stores a report with its automatic team split. The upsert keeps a single
+ * row when two requests for the same ranges race.
+ */
+export async function createBattleReport(
+  input: RangeInput[],
+  now: Date,
+): Promise<StoredBattleReport> {
+  const ranges = parseRanges(input);
+
+  const systemIds = [...new Set(ranges.map((r) => r.systemId))];
+  const found = await prisma.solarSystem.findMany({
+    where: { id: { in: systemIds } },
+    select: { id: true },
+  });
+  const known = new Set(found.map((s) => s.id));
+  const missing = systemIds.filter((id) => !known.has(id));
+  if (missing.length > 0)
+    throw badInput(`Unknown solar system: ${missing.join(', ')}`);
+
+  const hash = rangesHash(ranges);
+  const existing = await prisma.battleReport.findUnique({
+    where: { ranges_hash: hash },
+  });
+  if (existing) return toStored(existing);
+
+  const kills = await countBattleKills(ranges);
+  if (kills < 1) throw badInput('No killmails found in these ranges');
+  if (kills > MAX_KILLS)
+    throw badInput(
+      `These ranges hold ${kills} killmails; at most ${MAX_KILLS} are allowed`,
+    );
+
+  const raw = await getBattleRaw(ranges, now);
+  const teams = splitTeams(
+    raw.units.map((u) => ({ key: u.key, size: u.involvedKills })),
+    raw.edges,
+  );
+
+  const row = await prisma.battleReport.upsert({
+    where: { ranges_hash: hash },
+    update: {},
+    create: {
+      id: newReportId(),
+      ranges: serializeRanges(ranges) as unknown as Prisma.InputJsonValue,
+      ranges_hash: hash,
+      teams: { a: teams.a, b: teams.b },
+    },
+  });
+  return toStored(row);
+}
+
+export async function loadBattleReport(
+  id: string,
+): Promise<StoredBattleReport | null> {
+  if (!isReportId(id)) return null;
+  const row = await prisma.battleReport.findUnique({ where: { id } });
+  return row ? toStored(row) : null;
+}
+
+/**
+ * The teams to show now: the saved teams stay put, units that appeared after
+ * the report was saved are placed, saved units absent from the data drop out.
+ */
+export function resolveTeams(saved: Teams, raw: BattleRaw): Teams {
+  const teams = splitTeams(
+    raw.units.map((u) => ({ key: u.key, size: u.involvedKills })),
+    raw.edges,
+    saved,
+  );
+  const present = new Set(raw.units.map((u) => u.key));
+  return {
+    a: teams.a.filter((key) => present.has(key)),
+    b: teams.b.filter((key) => present.has(key)),
+  };
+}
