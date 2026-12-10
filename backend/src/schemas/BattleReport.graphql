@@ -107,12 +107,16 @@ type BattleReportUnit {
 
 "A pilot that took part in a Battle Report."
 type BattleReportPilot {
-  "The pilot."
-  character: Character!
+  "The pilot; null until the character is fetched from ESI."
+  character: Character
+  "The pilot's ID; always set, for a fallback when the character is not fetched yet."
+  characterId: Int!
   "Key of the unit the pilot belongs to."
   unitKey: String!
-  "The pilot's corporation at the time of the fight."
-  corporation: Corporation!
+  "The pilot's corporation ID; always set, for a fallback when the corporation is not fetched yet."
+  corporationId: Int!
+  "The pilot's corporation at the time of the fight; null until it is fetched from ESI."
+  corporation: Corporation
   "The pilot's alliance at the time of the fight, if any."
   alliance: Alliance
   "The ships the pilot attacked in or lost."
@@ -155,10 +159,12 @@ type BattleReportLoss {
   time: String!
   "Key of the unit that lost it."
   unitKey: String!
-  "The pilot; null for a structure."
+  "The pilot; null for a structure or until the character is fetched from ESI."
   character: Character
-  "The victim's corporation."
-  corporation: Corporation!
+  "The victim's corporation ID; always set, for a fallback when the corporation is not fetched yet."
+  corporationId: Int!
+  "The victim's corporation; null until it is fetched from ESI."
+  corporation: Corporation
   "The victim's alliance, if any."
   alliance: Alliance
   "The hull that was lost."

@@ -201,11 +201,18 @@ type BattleReportLoss {
   """The victim's alliance, if any."""
   alliance: Alliance
 
-  """The pilot; null for a structure."""
+  """
+  The pilot; null for a structure or until the character is fetched from ESI.
+  """
   character: Character
 
-  """The victim's corporation."""
-  corporation: Corporation!
+  """The victim's corporation; null until it is fetched from ESI."""
+  corporation: Corporation
+
+  """
+  The victim's corporation ID; always set, for a fallback when the corporation is not fetched yet.
+  """
+  corporationId: Int!
 
   """The killmail's ID."""
   killmailId: Int!
@@ -228,11 +235,23 @@ type BattleReportPilot {
   """The pilot's alliance at the time of the fight, if any."""
   alliance: Alliance
 
-  """The pilot."""
-  character: Character!
+  """The pilot; null until the character is fetched from ESI."""
+  character: Character
 
-  """The pilot's corporation at the time of the fight."""
-  corporation: Corporation!
+  """
+  The pilot's ID; always set, for a fallback when the character is not fetched yet.
+  """
+  characterId: Int!
+
+  """
+  The pilot's corporation at the time of the fight; null until it is fetched from ESI.
+  """
+  corporation: Corporation
+
+  """
+  The pilot's corporation ID; always set, for a fallback when the corporation is not fetched yet.
+  """
+  corporationId: Int!
 
   """The ships the pilot attacked in or lost."""
   ships: [BattleReportPilotShip!]!

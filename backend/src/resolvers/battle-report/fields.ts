@@ -98,9 +98,9 @@ export const battleReportUnitFields: BattleReportUnitResolvers = {
 
 export const battleReportPilotFields: BattleReportPilotResolvers = {
   character: (parent, _, context) =>
-    loadCharacter(context.loaders, parent.characterId) as any,
+    loadCharacter(context.loaders, parent.characterId),
   corporation: (parent, _, context) =>
-    loadCorporation(context.loaders, parent.corporationId) as any,
+    loadCorporation(context.loaders, parent.corporationId),
   alliance: (parent, _, context) =>
     loadAlliance(context.loaders, parent.allianceId),
 };
@@ -117,7 +117,7 @@ export const battleReportLossFields: BattleReportLossResolvers = {
   character: (parent, _, context) =>
     loadCharacter(context.loaders, parent.characterId),
   corporation: (parent, _, context) =>
-    loadCorporation(context.loaders, parent.corporationId) as any,
+    loadCorporation(context.loaders, parent.corporationId),
   alliance: (parent, _, context) =>
     loadAlliance(context.loaders, parent.allianceId),
   shipType: (parent, _, context) =>

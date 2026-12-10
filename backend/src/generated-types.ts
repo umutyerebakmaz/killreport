@@ -236,10 +236,12 @@ export type BattleReportLoss = {
   __typename?: 'BattleReportLoss';
   /** The victim's alliance, if any. */
   alliance?: Maybe<Alliance>;
-  /** The pilot; null for a structure. */
+  /** The pilot; null for a structure or until the character is fetched from ESI. */
   character?: Maybe<Character>;
-  /** The victim's corporation. */
-  corporation: Corporation;
+  /** The victim's corporation; null until it is fetched from ESI. */
+  corporation?: Maybe<Corporation>;
+  /** The victim's corporation ID; always set, for a fallback when the corporation is not fetched yet. */
+  corporationId: Scalars['Int']['output'];
   /** The killmail's ID. */
   killmailId: Scalars['Int']['output'];
   /** The hull that was lost. */
@@ -257,10 +259,14 @@ export type BattleReportPilot = {
   __typename?: 'BattleReportPilot';
   /** The pilot's alliance at the time of the fight, if any. */
   alliance?: Maybe<Alliance>;
-  /** The pilot. */
-  character: Character;
-  /** The pilot's corporation at the time of the fight. */
-  corporation: Corporation;
+  /** The pilot; null until the character is fetched from ESI. */
+  character?: Maybe<Character>;
+  /** The pilot's ID; always set, for a fallback when the character is not fetched yet. */
+  characterId: Scalars['Int']['output'];
+  /** The pilot's corporation at the time of the fight; null until it is fetched from ESI. */
+  corporation?: Maybe<Corporation>;
+  /** The pilot's corporation ID; always set, for a fallback when the corporation is not fetched yet. */
+  corporationId: Scalars['Int']['output'];
   /** The ships the pilot attacked in or lost. */
   ships: Array<BattleReportPilotShip>;
   /** Key of the unit the pilot belongs to. */
@@ -3675,7 +3681,8 @@ export type BattleReportResolvers<ContextType = any, ParentType extends Resolver
 export type BattleReportLossResolvers<ContextType = any, ParentType extends ResolversParentTypes['BattleReportLoss'] = ResolversParentTypes['BattleReportLoss']> = {
   alliance?: Resolver<Maybe<ResolversTypes['Alliance']>, ParentType, ContextType>;
   character?: Resolver<Maybe<ResolversTypes['Character']>, ParentType, ContextType>;
-  corporation?: Resolver<ResolversTypes['Corporation'], ParentType, ContextType>;
+  corporation?: Resolver<Maybe<ResolversTypes['Corporation']>, ParentType, ContextType>;
+  corporationId?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   killmailId?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   shipType?: Resolver<ResolversTypes['Type'], ParentType, ContextType>;
   time?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
@@ -3685,8 +3692,10 @@ export type BattleReportLossResolvers<ContextType = any, ParentType extends Reso
 
 export type BattleReportPilotResolvers<ContextType = any, ParentType extends ResolversParentTypes['BattleReportPilot'] = ResolversParentTypes['BattleReportPilot']> = {
   alliance?: Resolver<Maybe<ResolversTypes['Alliance']>, ParentType, ContextType>;
-  character?: Resolver<ResolversTypes['Character'], ParentType, ContextType>;
-  corporation?: Resolver<ResolversTypes['Corporation'], ParentType, ContextType>;
+  character?: Resolver<Maybe<ResolversTypes['Character']>, ParentType, ContextType>;
+  characterId?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  corporation?: Resolver<Maybe<ResolversTypes['Corporation']>, ParentType, ContextType>;
+  corporationId?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   ships?: Resolver<Array<ResolversTypes['BattleReportPilotShip']>, ParentType, ContextType>;
   unitKey?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
 };
