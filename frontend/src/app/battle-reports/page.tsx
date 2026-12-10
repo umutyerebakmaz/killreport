@@ -26,7 +26,7 @@ function BattleReportsContent() {
   const pageInfo = data?.battleReports.pageInfo;
 
   return (
-    <div className="max-w-5xl p-4 mx-auto">
+    <div>
       <div className="flex flex-wrap items-start justify-between gap-4 mb-6">
         <div>
           <h1 className="mb-1 text-2xl font-semibold text-white">

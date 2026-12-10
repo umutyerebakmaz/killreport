@@ -58,7 +58,7 @@ function ReportView({ report }: { report: Report }) {
   );
 
   return (
-    <div className="max-w-6xl p-4 mx-auto space-y-4">
+    <div className="space-y-4">
       <header className="p-4 border border-white/10 bg-surface">
         <h1 className="mb-2 text-2xl font-semibold text-white">
           Battle report
@@ -176,7 +176,7 @@ export default function BattleReportPage() {
   }
   if (!data?.battleReport) {
     return (
-      <div className="max-w-3xl p-4 mx-auto">
+      <div>
         <h1 className="mb-1 text-2xl font-semibold text-white">
           Battle report not found
         </h1>
