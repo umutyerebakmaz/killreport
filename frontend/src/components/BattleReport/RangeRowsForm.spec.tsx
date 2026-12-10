@@ -26,18 +26,21 @@ const renderForm = (props: Partial<Parameters<typeof RangeRowsForm>[0]> = {}) =>
   );
 
 const rows = () => screen.getAllByRole('group');
+const startTime = () =>
+  screen.getByLabelText(/start \(utc\) time/i) as HTMLInputElement;
+const endTime = () =>
+  screen.getByLabelText(/end \(utc\) time/i) as HTMLInputElement;
 const addButton = () => screen.getByRole('button', { name: /add row/i });
 
 describe('RangeRowsForm', () => {
-  it('opens prefilled from initial, times shown in the pickers as UTC', () => {
+  it('opens prefilled from initial, day and time shown as UTC', () => {
     renderForm();
     expect(screen.getByText('Jita')).toBeTruthy();
     expect(
-      (screen.getByLabelText(/start \(utc\)/i) as HTMLInputElement).value,
-    ).toBe('2026-12-08T12:00');
-    expect(
-      (screen.getByLabelText(/end \(utc\)/i) as HTMLInputElement).value,
-    ).toBe('2026-12-08T13:30');
+      screen.getByRole('button', { name: /start \(utc\)/i }).textContent,
+    ).toBe('Dec 8, 2026');
+    expect(startTime().value).toBe('12:00');
+    expect(endTime().value).toBe('13:30');
   });
 
   it('adds rows with + and disables it at 5 rows', () => {
@@ -67,9 +70,7 @@ describe('RangeRowsForm', () => {
   it('submits times as Z-terminated ISO strings', () => {
     const onSubmit = vi.fn();
     renderForm({ onSubmit });
-    fireEvent.change(screen.getByLabelText(/start \(utc\)/i), {
-      target: { value: '2026-12-08T12:05' },
-    });
+    fireEvent.change(startTime(), { target: { value: '12:05' } });
     fireEvent.click(screen.getByRole('button', { name: /create/i }));
     expect(onSubmit).toHaveBeenCalledWith([
       {
@@ -83,9 +84,7 @@ describe('RangeRowsForm', () => {
   it('does not submit text that is not a valid time', () => {
     const onSubmit = vi.fn();
     renderForm({ onSubmit });
-    fireEvent.change(screen.getByLabelText(/end \(utc\)/i), {
-      target: { value: 'tomorrow' },
-    });
+    fireEvent.change(endTime(), { target: { value: 'tomorrow' } });
     fireEvent.click(screen.getByRole('button', { name: /create/i }));
     expect(onSubmit).not.toHaveBeenCalled();
     expect(screen.getByRole('alert').textContent).toMatch(

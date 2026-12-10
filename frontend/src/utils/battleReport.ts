@@ -120,11 +120,10 @@ export function isoToDisplay(iso: string): string {
   return new Date(Date.parse(iso)).toISOString().slice(0, 16).replace('T', ' ');
 }
 
-const DISPLAY_TIME = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})$/;
+const DISPLAY_TIME = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})$/;
 
 /**
- * `YYYY-MM-DD HH:mm` or a datetime-local `YYYY-MM-DDTHH:mm` (UTC) ->
- * `YYYY-MM-DDTHH:mm:00Z`; null when the text is not
+ * `YYYY-MM-DD HH:mm` (UTC) -> `YYYY-MM-DDTHH:mm:00Z`; null when the text is not
  * a real date and time. Built from UTC parts, so the machine's zone never
  * enters into it.
  */

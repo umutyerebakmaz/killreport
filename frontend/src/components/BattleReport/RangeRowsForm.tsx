@@ -1,8 +1,10 @@
 'use client';
 
+import DateInput from '@/components/ui/DateInput';
 import { useSearchSolarSystemsQuery } from '@/generated/graphql';
 import { useDebounce } from '@/hooks/useDebounce';
 import { displayToIso, isoToDisplay } from '@/utils/battleReport';
+import { toISODate } from '@/utils/date';
 import { PlusIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import { useState } from 'react';
 
@@ -12,10 +14,64 @@ const MAX_ROWS = 5;
 let rowKeyCounter = 0;
 const newKey = () => rowKeyCounter++;
 
-// A datetime-local value is a bare `YYYY-MM-DDTHH:mm` with no zone attached:
-// the browser shows it as typed and never converts it, so the form reads and
-// writes it as UTC.
-const isoToPickerValue = (iso: string) => isoToDisplay(iso).replace(' ', 'T');
+/** ISO 8601 -> the UTC `{ date: YYYY-MM-DD, time: HH:mm }` the fields hold. */
+function splitIso(iso: string): { date: string; time: string } {
+  if (!iso) return { date: '', time: '' };
+  const [date, time] = isoToDisplay(iso).split(' ');
+  return { date, time };
+}
+
+/**
+ * One UTC moment: the app's own `DateInput` for the day, beside a plain
+ * `HH:mm` field. A native datetime picker paints its panel in the browser's
+ * grey and the visitor's language; `DateInput` exists to avoid exactly that.
+ */
+function DateTimeField({
+  id,
+  label,
+  date,
+  time,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  date: string;
+  time: string;
+  onChange: (patch: { date?: string; time?: string }) => void;
+}) {
+  return (
+    <div>
+      <label
+        htmlFor={id}
+        id={`${id}-label`}
+        className="block mb-1 text-xs font-medium text-ink-muted"
+      >
+        {label}
+      </label>
+      <div className="flex gap-1">
+        <div className="flex-1 min-w-0">
+          <DateInput
+            id={id}
+            value={date}
+            max={toISODate(new Date())}
+            onChange={(next) => onChange({ date: next })}
+            className="input w-full"
+          />
+        </div>
+        <input
+          type="text"
+          inputMode="numeric"
+          aria-label={`${label} time`}
+          placeholder="HH:mm"
+          maxLength={5}
+          value={time}
+          onChange={(e) => onChange({ time: e.target.value })}
+          className="input w-20 text-center tabular-nums"
+        />
+      </div>
+    </div>
+  );
+}
 
 export interface RangeRowInitial {
   systemId: number | null;
@@ -42,8 +98,8 @@ interface Row {
   key: number;
   systemId: number | null;
   systemName: string;
-  start: string;
-  end: string;
+  start: { date: string; time: string };
+  end: { date: string; time: string };
 }
 
 function SystemPicker({
@@ -131,8 +187,8 @@ export default function RangeRowsForm({
       key: newKey(),
       systemId: row.systemId,
       systemName: row.systemName ?? '',
-      start: row.start ? isoToPickerValue(row.start) : '',
-      end: row.end ? isoToPickerValue(row.end) : '',
+      start: splitIso(row.start),
+      end: splitIso(row.end),
     })),
   );
   const [validationError, setValidationError] = useState<string | null>(null);
@@ -145,7 +201,13 @@ export default function RangeRowsForm({
   const addRow = () =>
     setRows((current) => [
       ...current,
-      { key: newKey(), systemId: null, systemName: '', start: '', end: '' },
+      {
+        key: newKey(),
+        systemId: null,
+        systemName: '',
+        start: splitIso(''),
+        end: splitIso(''),
+      },
     ]);
 
   const removeRow = (key: number) =>
@@ -160,8 +222,8 @@ export default function RangeRowsForm({
         setValidationError(`${label}: choose a solar system.`);
         return;
       }
-      const start = displayToIso(row.start);
-      const end = displayToIso(row.end);
+      const start = displayToIso(`${row.start.date} ${row.start.time}`);
+      const end = displayToIso(`${row.end.date} ${row.end.time}`);
       if (!start || !end) {
         setValidationError(
           `${label}: enter a start and end date and time (UTC).`,
@@ -183,7 +245,7 @@ export default function RangeRowsForm({
           key={row.key}
           role="group"
           aria-label={`Range ${index + 1}`}
-          className="grid items-end gap-3 md:grid-cols-[2fr_1fr_1fr_auto]"
+          className="grid items-end gap-3 md:grid-cols-[1.2fr_1.4fr_1.4fr_auto]"
         >
           <div>
             <label
@@ -201,36 +263,24 @@ export default function RangeRowsForm({
               }
             />
           </div>
-          <div>
-            <label
-              htmlFor={`range-start-${row.key}`}
-              className="block mb-1 text-xs font-medium text-ink-muted"
-            >
-              Start (UTC)
-            </label>
-            <input
-              type="datetime-local"
-              id={`range-start-${row.key}`}
-              value={row.start}
-              onChange={(e) => update(row.key, { start: e.target.value })}
-              className="input"
-            />
-          </div>
-          <div>
-            <label
-              htmlFor={`range-end-${row.key}`}
-              className="block mb-1 text-xs font-medium text-ink-muted"
-            >
-              End (UTC)
-            </label>
-            <input
-              type="datetime-local"
-              id={`range-end-${row.key}`}
-              value={row.end}
-              onChange={(e) => update(row.key, { end: e.target.value })}
-              className="input"
-            />
-          </div>
+          <DateTimeField
+            id={`range-start-${row.key}`}
+            label="Start (UTC)"
+            date={row.start.date}
+            time={row.start.time}
+            onChange={(patch) =>
+              update(row.key, { start: { ...row.start, ...patch } })
+            }
+          />
+          <DateTimeField
+            id={`range-end-${row.key}`}
+            label="End (UTC)"
+            date={row.end.date}
+            time={row.end.time}
+            onChange={(patch) =>
+              update(row.key, { end: { ...row.end, ...patch } })
+            }
+          />
           <button
             type="button"
             onClick={() => removeRow(row.key)}

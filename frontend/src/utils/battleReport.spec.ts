@@ -183,17 +183,13 @@ describe('displayToIso', () => {
     expect(displayToIso('2026-12-08 12:05')).toBe('2026-12-08T12:05:00Z');
   });
 
-  it('accepts a datetime-local value', () => {
-    expect(displayToIso('2026-12-08T12:05')).toBe('2026-12-08T12:05:00Z');
-  });
-
   it('tolerates surrounding whitespace', () => {
     expect(displayToIso(' 2026-12-08 12:05 ')).toBe('2026-12-08T12:05:00Z');
   });
 
   it('rejects text that is not the expected format', () => {
     expect(displayToIso('2026-12-08')).toBeNull();
-    expect(displayToIso('2026-12-08T12:05:00Z')).toBeNull();
+    expect(displayToIso('2026-12-08T12:05')).toBeNull();
     expect(displayToIso('08/12/2026 12:05')).toBeNull();
     expect(displayToIso('')).toBeNull();
   });
