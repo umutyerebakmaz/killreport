@@ -1,5 +1,6 @@
 import Link from 'next/link';
 
+import ShipTierCorner from '@/components/ShipTierCorner/ShipTierCorner';
 import Tooltip from '@/components/Tooltip/Tooltip';
 import EveImage from '@/components/ui/EveImage';
 import {
@@ -8,15 +9,23 @@ import {
   unitLabel,
 } from '@/utils/battleReport';
 import { formatISK } from '@/utils/formatISK';
+import { getShipTier } from '@/utils/shipTier';
 
 import UnitImage from './UnitImage';
 
 const MAX_LOGOS = 4;
 const MAX_SHIPS = 16;
 
+interface ListShipType {
+  id: number;
+  name: string;
+  metaGroupId?: number | null;
+  dogmaAttributes?: { attribute_id: number; value: number }[] | null;
+}
+
 interface ListShip {
   count: number;
-  shipType?: { id: number; name: string } | null;
+  shipType?: ListShipType | null;
 }
 
 interface ListUnit {
@@ -52,10 +61,7 @@ function unitHref(unit: ListUnit): string | null {
  * logos too — most flown first.
  */
 function teamShips(units: ListUnit[]) {
-  const byType = new Map<
-    number,
-    { count: number; shipType: { id: number; name: string } }
-  >();
+  const byType = new Map<number, { count: number; shipType: ListShipType }>();
   for (const unit of units)
     for (const { count, shipType } of unit.ships ?? []) {
       if (!shipType) continue;
@@ -83,6 +89,9 @@ function TeamShips({ label, units }: { label: string; units: ListUnit[] }) {
         <li key={shipType.id}>
           <Tooltip content={`${count} x ${shipType.name}`} position="top">
             <div className="relative size-8 bg-white/5">
+              {/* The killmail row's tier corner: faction, T2 and T3 lines
+                  fading from the top left, brown for Tech I. */}
+              <ShipTierCorner tier={getShipTier(shipType)} />
               <EveImage
                 kind="type"
                 id={shipType.id}

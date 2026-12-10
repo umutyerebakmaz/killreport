@@ -172,3 +172,33 @@ describe('ReportListRow hulls', () => {
     expect(within(hulls).getByLabelText('and 3 more')).toBeTruthy();
   });
 });
+
+describe('ReportListRow hull tiers', () => {
+  it('marks a hull tile with the killmail row tier corner', () => {
+    const { container } = render(
+      <ReportListRow
+        item={{
+          ...item,
+          teamA: [
+            {
+              ...alliance(1),
+              ships: [
+                {
+                  count: 4,
+                  shipType: { id: 12003, name: 'Zealot', metaGroupId: 2 },
+                },
+                {
+                  count: 2,
+                  shipType: { id: 17738, name: 'Machariel', metaGroupId: 4 },
+                },
+              ],
+            },
+          ],
+          teamB: [],
+        }}
+      />,
+    );
+    expect(container.querySelector('.from-tier-t2')).not.toBeNull();
+    expect(container.querySelector('.from-tier-faction')).not.toBeNull();
+  });
+});
