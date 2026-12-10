@@ -140,5 +140,20 @@ export const NAV: readonly NavEntry[] = [
       },
     ],
   },
-  { label: 'INTEL', href: '/intel' },
+  {
+    label: 'TOOLS',
+    match: ['/intel', '/battle-reports'],
+    items: [
+      {
+        href: '/intel',
+        label: 'INTEL',
+        description: 'Paste a D-scan or Local list and read who is there',
+      },
+      {
+        href: '/battle-reports',
+        label: 'BATTLE REPORTS',
+        description: 'Saved fights split into two sides, and a new one',
+      },
+    ],
+  },
 ];

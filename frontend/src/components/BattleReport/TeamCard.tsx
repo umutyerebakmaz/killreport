@@ -1,4 +1,4 @@
-import EveImage from '@/components/ui/EveImage';
+import UnitImage from './UnitImage';
 import {
   sortUnits,
   unitLabel,
@@ -26,30 +26,6 @@ interface TeamCardProps {
   units: TeamCardUnit[];
   /** Moves the unit to the other team; the page owns the state. */
   onMove: (key: string) => void;
-}
-
-function UnitImage({ unit, name }: { unit: TeamCardUnit; name: string }) {
-  if (unit.alliance) {
-    return (
-      <EveImage kind="alliance" id={unit.alliance.id} name={name} size={32} />
-    );
-  }
-  if (unit.corporation) {
-    return (
-      <EveImage
-        kind="corporation"
-        id={unit.corporation.id}
-        name={name}
-        size={32}
-      />
-    );
-  }
-  if (unit.character) {
-    return (
-      <EveImage kind="character" id={unit.character.id} name={name} size={32} />
-    );
-  }
-  return <div className="size-8 bg-surface-inset" />;
 }
 
 export default function TeamCard({

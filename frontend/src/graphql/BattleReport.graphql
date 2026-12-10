@@ -121,3 +121,52 @@ mutation CreateBattleReport($ranges: [BattleReportRangeInput!]!) {
     id
   }
 }
+
+query BattleReports($page: Int) {
+  battleReports(page: $page) {
+    items {
+      id
+      createdAt
+      start
+      end
+      solarSystems {
+        id
+        name
+      }
+      teamA {
+        ...BattleReportTeamUnitFields
+      }
+      teamB {
+        ...BattleReportTeamUnitFields
+      }
+      kills
+      pilots
+      iskDestroyed
+    }
+    pageInfo {
+      currentPage
+      totalPages
+      totalCount
+      hasNextPage
+      hasPreviousPage
+    }
+  }
+}
+
+fragment BattleReportTeamUnitFields on BattleReportTeamUnit {
+  key
+  alliance {
+    id
+    name
+    ticker
+  }
+  corporation {
+    id
+    name
+    ticker
+  }
+  character {
+    id
+    name
+  }
+}

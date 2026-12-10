@@ -226,6 +226,38 @@ export type BattleReport = {
   units: Array<BattleReportUnit>;
 };
 
+/** One page of saved Battle Reports. */
+export type BattleReportList = {
+  __typename?: 'BattleReportList';
+  items: Array<BattleReportListItem>;
+  pageInfo: PageInfo;
+};
+
+/** A saved Battle Report as the list shows it. */
+export type BattleReportListItem = {
+  __typename?: 'BattleReportListItem';
+  /** When the report was saved, ISO 8601 UTC. */
+  createdAt: Scalars['String']['output'];
+  /** End of the latest range, ISO 8601 UTC. */
+  end: Scalars['String']['output'];
+  /** Identifier used in the report's link. */
+  id: Scalars['ID']['output'];
+  /** Value of every ship and structure lost, in ISK; null like kills. */
+  iskDestroyed?: Maybe<Scalars['Float']['output']>;
+  /** Distinct killmails; null until a report saved before totals were stored is read. */
+  kills?: Maybe<Scalars['Int']['output']>;
+  /** Distinct pilots; null like kills. */
+  pilots?: Maybe<Scalars['Int']['output']>;
+  /** The report's solar systems, each once, in saved order. */
+  solarSystems: Array<SolarSystem>;
+  /** Start of the earliest range, ISO 8601 UTC. */
+  start: Scalars['String']['output'];
+  /** Team A's units, in saved order. */
+  teamA: Array<BattleReportTeamUnit>;
+  /** Team B's units, in saved order. */
+  teamB: Array<BattleReportTeamUnit>;
+};
+
 /** One ship lost in a Battle Report. */
 export type BattleReportLoss = {
   __typename?: 'BattleReportLoss';
@@ -332,6 +364,19 @@ export type BattleReportSummary = {
   lastKillAt?: Maybe<Scalars['String']['output']>;
   /** Distinct pilots that took part. */
   pilotCount: Scalars['Int']['output'];
+};
+
+/** A unit of a saved team: exactly one of alliance, corporation or character is meant. */
+export type BattleReportTeamUnit = {
+  __typename?: 'BattleReportTeamUnit';
+  /** Set when the unit is an alliance that is fetched. */
+  alliance?: Maybe<Alliance>;
+  /** Set when the unit is a pilot in an NPC corporation that is fetched. */
+  character?: Maybe<Character>;
+  /** Set when the unit is a corporation that is fetched. */
+  corporation?: Maybe<Corporation>;
+  /** alliance:{id}, corporation:{id} or character:{id}. */
+  key: Scalars['String']['output'];
 };
 
 /** The two teams of a Battle Report, as unit keys. */
@@ -1632,6 +1677,11 @@ export type Query = {
    * killmails each time it is asked for.
    */
   battleReport?: Maybe<BattleReport>;
+  /**
+   * Saved Battle Reports, newest first, 25 to a page. The totals are the ones
+   * stored with each report and refreshed whenever the report is read.
+   */
+  battleReports: BattleReportList;
   bloodline?: Maybe<Bloodline>;
   bloodlines: Array<Bloodline>;
   /** Cache statistics and memory usage */
@@ -1853,6 +1903,11 @@ export type QueryAlliancesArgs = {
 
 export type QueryBattleReportArgs = {
   id: Scalars['ID']['input'];
+};
+
+
+export type QueryBattleReportsArgs = {
+  page?: InputMaybe<Scalars['Int']['input']>;
 };
 
 
@@ -3205,6 +3260,15 @@ export type CreateBattleReportMutationVariables = Exact<{
 
 export type CreateBattleReportMutation = { __typename?: 'Mutation', createBattleReport: { __typename?: 'BattleReport', id: string } };
 
+export type BattleReportsQueryVariables = Exact<{
+  page?: InputMaybe<Scalars['Int']['input']>;
+}>;
+
+
+export type BattleReportsQuery = { __typename?: 'Query', battleReports: { __typename?: 'BattleReportList', items: Array<{ __typename?: 'BattleReportListItem', id: string, createdAt: string, start: string, end: string, kills?: number | null, pilots?: number | null, iskDestroyed?: number | null, solarSystems: Array<{ __typename?: 'SolarSystem', id: number, name: string }>, teamA: Array<{ __typename?: 'BattleReportTeamUnit', key: string, alliance?: { __typename?: 'Alliance', id: number, name: string, ticker: string } | null, corporation?: { __typename?: 'Corporation', id: number, name: string, ticker: string } | null, character?: { __typename?: 'Character', id: number, name: string } | null }>, teamB: Array<{ __typename?: 'BattleReportTeamUnit', key: string, alliance?: { __typename?: 'Alliance', id: number, name: string, ticker: string } | null, corporation?: { __typename?: 'Corporation', id: number, name: string, ticker: string } | null, character?: { __typename?: 'Character', id: number, name: string } | null }> }>, pageInfo: { __typename?: 'PageInfo', currentPage: number, totalPages: number, totalCount: number, hasNextPage: boolean, hasPreviousPage: boolean } } };
+
+export type BattleReportTeamUnitFieldsFragment = { __typename?: 'BattleReportTeamUnit', key: string, alliance?: { __typename?: 'Alliance', id: number, name: string, ticker: string } | null, corporation?: { __typename?: 'Corporation', id: number, name: string, ticker: string } | null, character?: { __typename?: 'Character', id: number, name: string } | null };
+
 export type CharacterQueryVariables = Exact<{
   id: Scalars['Int']['input'];
 }>;
@@ -3885,6 +3949,25 @@ export type WorkerStatusQueryVariables = Exact<{ [key: string]: never; }>;
 
 export type WorkerStatusQuery = { __typename?: 'Query', workerStatus: { __typename?: 'WorkerStatus', timestamp: string, healthy: boolean, queues: Array<{ __typename?: 'QueueStatus', name: string, messageCount: number, consumerCount: number, active: boolean, health: QueueHealth }> } };
 
+export const BattleReportTeamUnitFieldsFragmentDoc = gql`
+    fragment BattleReportTeamUnitFields on BattleReportTeamUnit {
+  key
+  alliance {
+    id
+    name
+    ticker
+  }
+  corporation {
+    id
+    name
+    ticker
+  }
+  character {
+    id
+    name
+  }
+}
+    `;
 export const IntelTypeCountFieldsFragmentDoc = gql`
     fragment IntelTypeCountFields on IntelTypeCount {
   type {
@@ -5066,6 +5149,74 @@ export function useCreateBattleReportMutation(baseOptions?: Apollo.MutationHookO
 export type CreateBattleReportMutationHookResult = ReturnType<typeof useCreateBattleReportMutation>;
 export type CreateBattleReportMutationResult = Apollo.MutationResult<CreateBattleReportMutation>;
 export type CreateBattleReportMutationOptions = Apollo.BaseMutationOptions<CreateBattleReportMutation, CreateBattleReportMutationVariables>;
+export const BattleReportsDocument = gql`
+    query BattleReports($page: Int) {
+  battleReports(page: $page) {
+    items {
+      id
+      createdAt
+      start
+      end
+      solarSystems {
+        id
+        name
+      }
+      teamA {
+        ...BattleReportTeamUnitFields
+      }
+      teamB {
+        ...BattleReportTeamUnitFields
+      }
+      kills
+      pilots
+      iskDestroyed
+    }
+    pageInfo {
+      currentPage
+      totalPages
+      totalCount
+      hasNextPage
+      hasPreviousPage
+    }
+  }
+}
+    ${BattleReportTeamUnitFieldsFragmentDoc}`;
+
+/**
+ * __useBattleReportsQuery__
+ *
+ * To run a query within a React component, call `useBattleReportsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useBattleReportsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useBattleReportsQuery({
+ *   variables: {
+ *      page: // value for 'page'
+ *   },
+ * });
+ */
+export function useBattleReportsQuery(baseOptions?: Apollo.QueryHookOptions<BattleReportsQuery, BattleReportsQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return Apollo.useQuery<BattleReportsQuery, BattleReportsQueryVariables>(BattleReportsDocument, options);
+      }
+export function useBattleReportsLazyQuery(baseOptions?: Apollo.LazyQueryHookOptions<BattleReportsQuery, BattleReportsQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return Apollo.useLazyQuery<BattleReportsQuery, BattleReportsQueryVariables>(BattleReportsDocument, options);
+        }
+// @ts-ignore
+export function useBattleReportsSuspenseQuery(baseOptions?: Apollo.SuspenseQueryHookOptions<BattleReportsQuery, BattleReportsQueryVariables>): Apollo.UseSuspenseQueryResult<BattleReportsQuery, BattleReportsQueryVariables>;
+export function useBattleReportsSuspenseQuery(baseOptions?: Apollo.SkipToken | Apollo.SuspenseQueryHookOptions<BattleReportsQuery, BattleReportsQueryVariables>): Apollo.UseSuspenseQueryResult<BattleReportsQuery | undefined, BattleReportsQueryVariables>;
+export function useBattleReportsSuspenseQuery(baseOptions?: Apollo.SkipToken | Apollo.SuspenseQueryHookOptions<BattleReportsQuery, BattleReportsQueryVariables>) {
+          const options = baseOptions === Apollo.skipToken ? baseOptions : {...defaultOptions, ...baseOptions}
+          return Apollo.useSuspenseQuery<BattleReportsQuery, BattleReportsQueryVariables>(BattleReportsDocument, options);
+        }
+export type BattleReportsQueryHookResult = ReturnType<typeof useBattleReportsQuery>;
+export type BattleReportsLazyQueryHookResult = ReturnType<typeof useBattleReportsLazyQuery>;
+export type BattleReportsSuspenseQueryHookResult = ReturnType<typeof useBattleReportsSuspenseQuery>;
+export type BattleReportsQueryResult = Apollo.QueryResult<BattleReportsQuery, BattleReportsQueryVariables>;
 export const CharacterDocument = gql`
     query Character($id: Int!) {
   character(id: $id) {

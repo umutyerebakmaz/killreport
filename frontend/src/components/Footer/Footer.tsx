@@ -24,6 +24,8 @@ const navigation = {
     { name: 'zKillboard', href: 'https://zkillboard.com' },
   ],
   tools: [
+    { name: 'Intel', href: '/intel' },
+    { name: 'Battle Reports', href: '/battle-reports' },
     { name: 'EVE SSO Login', href: '/login' },
     { name: 'Real-time Updates', href: '/' },
     { name: 'Advanced Search', href: '/killmails' },
