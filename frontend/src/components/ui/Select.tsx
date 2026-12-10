@@ -145,7 +145,7 @@ export default function Select({
                 {option.label}
               </span>
             </span>
-            <span className="absolute inset-y-0 left-0 flex items-center pl-1.5 text-blue-400 group-not-data-selected:hidden group-data-focus:text-white">
+            <span className="absolute inset-y-0 left-0 flex items-center pl-1.5 text-accent group-not-data-selected:hidden group-data-focus:text-white">
               <CheckIcon aria-hidden="true" className="size-5" />
             </span>
           </ListboxOption>
