@@ -4,11 +4,17 @@ import {
   battleReportNewUrl,
   bySide,
   displayToIso,
+  durationLabel,
   isoToDisplay,
+  isoToUtcTime,
+  lossesByTeam,
   moveUnit,
   rangeFromSearchParams,
+  shipsByTeam,
   sideOf,
+  sortPilots,
   teamTotals,
+  unitLabel,
 } from './battleReport';
 
 const teams = { a: ['alliance:1', 'corporation:2'], b: ['alliance:3'] };
@@ -166,5 +172,108 @@ describe('displayToIso', () => {
     expect(displayToIso('2026-02-30 00:00')).toBeNull();
     expect(displayToIso('2026-12-08 24:00')).toBeNull();
     expect(displayToIso('2026-12-08 12:60')).toBeNull();
+  });
+});
+
+describe('unitLabel', () => {
+  it('prefers the entity name and falls back to the key id', () => {
+    expect(
+      unitLabel({
+        key: 'alliance:1',
+        alliance: { name: 'Goons', ticker: 'GSF' },
+      }),
+    ).toEqual({ name: 'Goons', ticker: 'GSF' });
+    expect(
+      unitLabel({ key: 'character:77', character: { name: 'Bob' } }),
+    ).toEqual({ name: 'Bob', ticker: null });
+    expect(unitLabel({ key: 'corporation:5' })).toEqual({
+      name: 'Corporation 5',
+      ticker: null,
+    });
+  });
+});
+
+describe('sortPilots', () => {
+  const ship = (damageDealt: number, lossValue: number | null) => ({
+    damageDealt,
+    lossValue,
+  });
+  it('sorts by total loss value, then damage, treating null loss as 0', () => {
+    const sorted = sortPilots([
+      { id: 'low-dmg', ships: [ship(10, null)] },
+      { id: 'lost', ships: [ship(0, 100), ship(0, 50)] },
+      { id: 'high-dmg', ships: [ship(500, null)] },
+    ]);
+    expect(sorted.map((p) => p.id)).toEqual(['lost', 'high-dmg', 'low-dmg']);
+  });
+});
+
+describe('shipsByTeam', () => {
+  it('folds units of a side per hull, keeps unknown hulls, drops unplaced', () => {
+    const rows = [
+      {
+        unitKey: 'alliance:1',
+        shipType: { id: 1, name: 'Rifter' },
+        pilots: 2,
+        lost: 1,
+        iskLost: 10,
+      },
+      {
+        unitKey: 'corporation:2',
+        shipType: { id: 1, name: 'Rifter' },
+        pilots: 3,
+        lost: 2,
+        iskLost: 20,
+      },
+      { unitKey: 'alliance:3', shipType: null, pilots: 1, lost: 0, iskLost: 0 },
+      {
+        unitKey: 'alliance:99',
+        shipType: { id: 1, name: 'Rifter' },
+        pilots: 9,
+        lost: 9,
+        iskLost: 9,
+      },
+    ];
+    const result = shipsByTeam(rows, teams);
+    expect(result.a).toEqual([
+      { shipTypeId: 1, name: 'Rifter', pilots: 5, lost: 3, iskLost: 30 },
+    ]);
+    expect(result.b).toEqual([
+      {
+        shipTypeId: null,
+        name: 'Unknown ship',
+        pilots: 1,
+        lost: 0,
+        iskLost: 0,
+      },
+    ]);
+  });
+});
+
+describe('lossesByTeam and time helpers', () => {
+  it('orders losses by time per team', () => {
+    const result = lossesByTeam(
+      [
+        { unitKey: 'alliance:1', time: '2026-12-08T12:05:00Z' },
+        { unitKey: 'alliance:1', time: '2026-12-08T12:01:00Z' },
+        { unitKey: 'alliance:3', time: '2026-12-08T12:02:00Z' },
+      ],
+      teams,
+    );
+    expect(result.a.map((l) => l.time)).toEqual([
+      '2026-12-08T12:01:00Z',
+      '2026-12-08T12:05:00Z',
+    ]);
+    expect(result.b).toHaveLength(1);
+  });
+  it('formats UTC time and duration', () => {
+    expect(isoToUtcTime('2026-12-08T12:05:09Z')).toBe('12:05:09');
+    expect(durationLabel('2026-12-08T12:00:00Z', '2026-12-08T13:05:00Z')).toBe(
+      '1h 05m',
+    );
+    expect(durationLabel('2026-12-08T12:00:00Z', '2026-12-08T12:42:00Z')).toBe(
+      '42m',
+    );
+    expect(durationLabel(null, '2026-12-08T12:42:00Z')).toBeNull();
   });
 });

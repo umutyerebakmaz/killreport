@@ -137,3 +137,148 @@ export function displayToIso(text: string): string | null {
     date.getUTCMinutes() === minute;
   return exists ? toUtcIso(date.getTime()) : null;
 }
+
+interface Named {
+  name: string;
+  ticker?: string;
+}
+
+/** What a unit is called on screen; falls back to its key's id until ESI has
+ *  filled the entity in. */
+export function unitLabel(unit: {
+  key: string;
+  alliance?: Named | null;
+  corporation?: Named | null;
+  character?: { name: string } | null;
+}): { name: string; ticker: string | null } {
+  const entity: Named | null =
+    unit.alliance ?? unit.corporation ?? unit.character ?? null;
+  if (entity) {
+    return {
+      name: entity.name,
+      ticker: entity.ticker ?? null,
+    };
+  }
+  const [kind, id] = unit.key.split(':');
+  const label = kind.charAt(0).toUpperCase() + kind.slice(1);
+  return { name: `${label} ${id}`, ticker: null };
+}
+
+export function pilotLabel(pilot: {
+  characterId: number;
+  character?: { name: string } | null;
+}): string {
+  return pilot.character?.name ?? `Character ${pilot.characterId}`;
+}
+
+export function corporationLabel(row: {
+  corporationId: number;
+  corporation?: Named | null;
+}): string {
+  return row.corporation?.name ?? `Corporation ${row.corporationId}`;
+}
+
+export const UNKNOWN_SHIP = 'Unknown ship';
+
+interface PilotShipLike {
+  damageDealt: number;
+  lossValue?: number | null;
+}
+
+export function pilotLossValue(pilot: { ships: PilotShipLike[] }): number {
+  return pilot.ships.reduce((sum, ship) => sum + (ship.lossValue ?? 0), 0);
+}
+
+export function pilotDamage(pilot: { ships: PilotShipLike[] }): number {
+  return pilot.ships.reduce((sum, ship) => sum + ship.damageDealt, 0);
+}
+
+/** Loss value descending, then damage dealt descending. */
+export function sortPilots<T extends { ships: PilotShipLike[] }>(
+  pilots: T[],
+): T[] {
+  return [...pilots].sort(
+    (x, y) =>
+      pilotLossValue(y) - pilotLossValue(x) || pilotDamage(y) - pilotDamage(x),
+  );
+}
+
+export interface ShipRow {
+  shipTypeId: number | null;
+  name: string;
+  pilots: number;
+  lost: number;
+  iskLost: number;
+}
+
+/**
+ * One row per (team, hull): the per-unit rows of every unit on a side folded
+ * together, biggest ISK loss first. Unplaced units are left out.
+ */
+export function shipsByTeam(
+  ships: {
+    unitKey: string;
+    shipType?: { id: number; name: string } | null;
+    pilots: number;
+    lost: number;
+    iskLost: number;
+  }[],
+  teams: Teams,
+): Record<Side, ShipRow[]> {
+  const sides = bySide(ships, teams);
+  const fold = (rows: typeof ships): ShipRow[] => {
+    const merged = new Map<string, ShipRow>();
+    for (const row of rows) {
+      const id = row.shipType?.id ?? null;
+      const mapKey = String(id);
+      const existing = merged.get(mapKey);
+      if (existing) {
+        existing.pilots += row.pilots;
+        existing.lost += row.lost;
+        existing.iskLost += row.iskLost;
+      } else {
+        merged.set(mapKey, {
+          shipTypeId: id,
+          name: row.shipType?.name ?? UNKNOWN_SHIP,
+          pilots: row.pilots,
+          lost: row.lost,
+          iskLost: row.iskLost,
+        });
+      }
+    }
+    return [...merged.values()].sort(
+      (x, y) => y.iskLost - x.iskLost || y.pilots - x.pilots,
+    );
+  };
+  return { a: fold(sides.a), b: fold(sides.b) };
+}
+
+/** Losses of each team, oldest first. */
+export function lossesByTeam<T extends { unitKey: string; time: string }>(
+  losses: T[],
+  teams: Teams,
+): Record<Side, T[]> {
+  const sides = bySide(losses, teams);
+  const byTime = (x: T, y: T) => Date.parse(x.time) - Date.parse(y.time);
+  return { a: [...sides.a].sort(byTime), b: [...sides.b].sort(byTime) };
+}
+
+/** ISO 8601 time -> `HH:mm:ss`, always in UTC. */
+export function isoToUtcTime(iso: string): string {
+  return new Date(Date.parse(iso)).toISOString().slice(11, 19);
+}
+
+/** Span between two ISO times as `1h 05m` / `42m`; null if either is missing. */
+export function durationLabel(
+  from: string | null | undefined,
+  to: string | null | undefined,
+): string | null {
+  if (!from || !to) return null;
+  const minutes = Math.max(
+    0,
+    Math.round((Date.parse(to) - Date.parse(from)) / 60000),
+  );
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return h > 0 ? `${h}h ${String(m).padStart(2, '0')}m` : `${m}m`;
+}
