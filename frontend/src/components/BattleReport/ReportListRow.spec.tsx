@@ -102,6 +102,20 @@ describe('ReportListRow', () => {
     expect(screen.getByText('Dec 5, 15:00–17:00 UTC (2h 00m)')).toBeTruthy();
   });
 
+  it('links the system and the region to their pages, with tooltips', () => {
+    render(<ReportListRow item={item} />);
+    const system = screen.getByRole('link', { name: 'G-M4GK' });
+    expect(system.getAttribute('href')).toBe('/solar-systems/30004696');
+    expect(system.className).toMatch(/text-orange-400/);
+    const region = screen.getByRole('link', { name: 'Pure Blind' });
+    expect(region.getAttribute('href')).toBe('/regions/10000023');
+
+    fireEvent.mouseEnter(system);
+    expect(screen.getByText('Show Solar System Info')).toBeTruthy();
+    fireEvent.mouseEnter(region);
+    expect(screen.getByText('Show Region Info')).toBeTruthy();
+  });
+
   it('shows four logos a side and counts the rest', () => {
     render(<ReportListRow item={item} />);
     expect(screen.getAllByRole('img')).toHaveLength(5);

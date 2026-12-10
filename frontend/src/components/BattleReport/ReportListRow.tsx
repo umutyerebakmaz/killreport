@@ -172,8 +172,12 @@ function Total({ label, value }: { label: string; value: string }) {
   );
 }
 
-/** A system and its region read as one place, in one type. */
-const PLACE = 'font-medium text-white';
+/**
+ * A system and its region read as one place, in one type: the killmail
+ * row's orange system link, given to the region too.
+ */
+const PLACE =
+  'font-medium text-orange-400 transition-colors hover:text-orange-500';
 
 const count = (n: number | null | undefined) =>
   n === null || n === undefined ? '—' : n.toLocaleString('en-US');
@@ -195,21 +199,39 @@ export default function ReportListRow({ item }: { item: ReportListRowItem }) {
       />
       <div className="min-w-0 space-y-1.5">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
-          <span className="flex flex-wrap items-baseline gap-x-3 min-w-0">
+          {/* Above the row's report link, like the logos, so each opens its
+              own page. */}
+          <span className="relative z-10 flex flex-wrap items-baseline gap-x-3 min-w-0">
             {item.solarSystems.map((system) => {
-              const region = system.constellation?.region?.name;
+              const region = system.constellation?.region;
               return (
                 <span
                   key={system.id}
                   className="inline-flex items-baseline gap-1.5"
                 >
-                  <span className={PLACE}>{system.name}</span>
+                  <Tooltip content="Show Solar System Info" position="top">
+                    <Link
+                      href={`/solar-systems/${system.id}`}
+                      className={PLACE}
+                      prefetch={false}
+                    >
+                      {system.name}
+                    </Link>
+                  </Tooltip>
                   {region && (
                     <>
                       <span aria-hidden className="text-ink-faint">
                         ·
                       </span>
-                      <span className={PLACE}>{region}</span>
+                      <Tooltip content="Show Region Info" position="top">
+                        <Link
+                          href={`/regions/${region.id}`}
+                          className={PLACE}
+                          prefetch={false}
+                        >
+                          {region.name}
+                        </Link>
+                      </Tooltip>
                     </>
                   )}
                 </span>
