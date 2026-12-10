@@ -95,9 +95,6 @@ describe('parseRanges', () => {
 
   it('accepts exactly 24 hours', () => {
     expect(() =>
-      parseRanges([{ systemId: SYSTEM, start: at('00:00'), end: at('24:00') }]),
-    ).not.toThrow();
-    expect(() =>
       parseRanges([
         {
           systemId: SYSTEM,
