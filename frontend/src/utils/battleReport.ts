@@ -97,6 +97,11 @@ export function battleReportNewUrl(
   return `/battle-reports/new?${params.toString()}`;
 }
 
+/** True for an ISO 8601 time that ends in `Z` and parses; a Z-less time would be read as local. */
+function isUtcIso(text: string): boolean {
+  return text.endsWith('Z') && !Number.isNaN(Date.parse(text));
+}
+
 export function rangeFromSearchParams(
   params: URLSearchParams,
 ): { systemId: number; start: string; end: string } | null {
@@ -106,9 +111,7 @@ export function rangeFromSearchParams(
   if (!system || !start || !end) return null;
   const systemId = Number(system);
   if (!Number.isInteger(systemId)) return null;
-  if (Number.isNaN(Date.parse(start)) || Number.isNaN(Date.parse(end))) {
-    return null;
-  }
+  if (!isUtcIso(start) || !isUtcIso(end)) return null;
   return { systemId, start, end };
 }
 
@@ -307,4 +310,14 @@ export function formatLossTime(iso: string, withDate: boolean): string {
   return withDate
     ? `${new Date(Date.parse(iso)).toISOString().slice(0, 10)} ${time}`
     : time;
+}
+
+/** Kill time as `YYYY-MM-DD HH:mm UTC`; null when missing. */
+export function killTimeLabel(iso: string | null | undefined): string | null {
+  return iso ? `${isoToDisplay(iso)} UTC` : null;
+}
+
+/** `1 kill` / `3 kills`. */
+export function killsLabel(kills: number): string {
+  return `${kills} ${kills === 1 ? 'kill' : 'kills'}`;
 }

@@ -174,8 +174,9 @@ export const TTL_PER_SCHEMA_COORDINATE: Record<string, number> = {
   'Query.intelReport': 0,
   'Query.characterFlags': 0,
 
-  // A saved report must not outlive a deletion by two minutes, and its raw
-  // numbers already have their own 5 min / 1 h cache in the data service.
+  // The response cache stays off while the feature is in development. The raw
+  // battle data has its own Redis cache in the data service
+  // (`battle-report:raw:{rangesHash}`, 300 s / 3600 s).
   'Query.battleReport': 0,
 };
 

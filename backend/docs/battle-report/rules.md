@@ -28,17 +28,21 @@ A pilot in an NPC corporation gets a unit of their own. Otherwise unrelated
 pilots who share a starter corporation would be pooled into one unit and
 forced onto the same team.
 
+A pilot is listed once in the pilot list, under their latest affiliation in the
+set. Losses, damage and ship rows use the affiliation recorded on each
+killmail, so one pilot can contribute to different units across a report.
+
 ## NPCs and structures
 
 A victim or attacker with no `character_id` is an NPC or a structure. The
 corporation tells which:
 
-| Case                                            | Rule                                                                                                                                       |
-| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| Victim, no character, NPC corporation (a rat)   | The kill is not part of the report.                                                                                                        |
-| Victim, no character, player corporation        | The kill counts (structure, deployable, fighter). The loss is written to the corporation's unit. There is no victim row in the pilot list. |
-| Attacker, no character, NPC corporation (a rat) | Ignored.                                                                                                                                   |
-| Attacker, no character, player corporation      | Its damage counts toward its unit's damage. It is not counted as a pilot and is not in the pilot list.                                     |
+| Case                                            | Rule                                                                                                                                                                                                     |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Victim, no character, NPC corporation (a rat)   | The kill is not part of the report.                                                                                                                                                                      |
+| Victim, no character, player corporation        | The kill counts (structure, deployable, fighter). The loss is written to the structure owner's unit (the alliance's unit when the owning corporation has one). There is no victim row in the pilot list. |
+| Attacker, no character, NPC corporation (a rat) | Ignored.                                                                                                                                                                                                 |
+| Attacker, no character, player corporation      | Its damage counts toward its unit's damage. It is not counted as a pilot and is not in the pilot list.                                                                                                   |
 
 Citadel fights are a large part of what people build a report for, which is why
 a structure loss is kept.

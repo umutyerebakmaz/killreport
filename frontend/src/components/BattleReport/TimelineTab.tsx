@@ -4,6 +4,7 @@ import {
   spansMultipleUtcDays,
   pilotLabel,
   type Side,
+  UNKNOWN_SHIP,
 } from '@/utils/battleReport';
 import { formatISK } from '@/utils/formatISK';
 import Link from 'next/link';
@@ -15,7 +16,7 @@ export interface LossRow {
   corporationId: number;
   character?: { id: number; name: string } | null;
   corporation?: { id: number; name: string; ticker: string } | null;
-  shipType: { id: number; name: string };
+  shipType?: { id: number; name: string } | null;
   value: number;
 }
 
@@ -42,7 +43,9 @@ function LossList({ rows, withDate }: { rows: LossRow[]; withDate: boolean }) {
                     character: loss.character,
                   })
                 : corporationLabel(loss)}{' '}
-              <span className="text-ink-muted">{loss.shipType.name}</span>
+              <span className="text-ink-muted">
+                {loss.shipType?.name ?? UNKNOWN_SHIP}
+              </span>
             </span>
             <span className="tabular-nums text-red-400">
               {formatISK(loss.value)}

@@ -709,6 +709,7 @@ describe('createDataLoaders', () => {
         'allianceSnapshot',
         'asteroidBeltsByPlanet',
         'attackers',
+        'battleReportRaw',
         'bloodline',
         'category',
         'character',

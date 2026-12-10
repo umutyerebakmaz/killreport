@@ -16,6 +16,7 @@ import {
   bySide,
   durationLabel,
   isoToDisplay,
+  killTimeLabel,
   lossesByTeam,
   moveUnit,
   shipsByTeam,
@@ -84,6 +85,18 @@ function ReportView({ report }: { report: Report }) {
           <div>
             <dt className="text-ink-muted">Duration</dt>
             <dd className="text-white">{duration ?? '-'}</dd>
+          </div>
+          <div>
+            <dt className="text-ink-muted">First kill (UTC)</dt>
+            <dd className="text-white">
+              {killTimeLabel(report.summary.firstKillAt) ?? '-'}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-ink-muted">Last kill (UTC)</dt>
+            <dd className="text-white">
+              {killTimeLabel(report.summary.lastKillAt) ?? '-'}
+            </dd>
           </div>
           <div>
             <dt className="text-ink-muted">Total ISK lost</dt>

@@ -217,8 +217,8 @@ type BattleReportLoss {
   """The killmail's ID."""
   killmailId: Int!
 
-  """The hull that was lost."""
-  shipType: Type!
+  """The hull that was lost; null when the hull is not in the type table."""
+  shipType: Type
 
   """When the ship died, ISO 8601 UTC."""
   time: String!

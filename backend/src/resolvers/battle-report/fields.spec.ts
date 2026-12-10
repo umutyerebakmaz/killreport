@@ -160,6 +160,16 @@ describe('ship types', () => {
   });
 });
 
+describe('loss ship type', () => {
+  it('resolves a missing type row to null', async () => {
+    const ctx = context();
+    ctx.loaders.type.load.mockResolvedValue(null as never);
+    expect(
+      await call(battleReportLossFields.shipType, { shipTypeId: 587 }, ctx),
+    ).toBeNull();
+  });
+});
+
 describe('loss and pilot fields', () => {
   it('returns a null character for an empty-victim loss', async () => {
     const ctx = context();

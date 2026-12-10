@@ -120,6 +120,6 @@ export const battleReportLossFields: BattleReportLossResolvers = {
     loadCorporation(context.loaders, parent.corporationId),
   alliance: (parent, _, context) =>
     loadAlliance(context.loaders, parent.allianceId),
-  shipType: (parent, _, context) =>
-    context.loaders.type.load(parent.shipTypeId),
+  shipType: async (parent, _, context) =>
+    (await context.loaders.type.load(parent.shipTypeId)) ?? null,
 };

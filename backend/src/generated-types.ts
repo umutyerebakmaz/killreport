@@ -244,8 +244,8 @@ export type BattleReportLoss = {
   corporationId: Scalars['Int']['output'];
   /** The killmail's ID. */
   killmailId: Scalars['Int']['output'];
-  /** The hull that was lost. */
-  shipType: Type;
+  /** The hull that was lost; null when the hull is not in the type table. */
+  shipType?: Maybe<Type>;
   /** When the ship died, ISO 8601 UTC. */
   time: Scalars['String']['output'];
   /** Key of the unit that lost it. */
@@ -3684,7 +3684,7 @@ export type BattleReportLossResolvers<ContextType = any, ParentType extends Reso
   corporation?: Resolver<Maybe<ResolversTypes['Corporation']>, ParentType, ContextType>;
   corporationId?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   killmailId?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
-  shipType?: Resolver<ResolversTypes['Type'], ParentType, ContextType>;
+  shipType?: Resolver<Maybe<ResolversTypes['Type']>, ParentType, ContextType>;
   time?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   unitKey?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   value?: Resolver<ResolversTypes['Float'], ParentType, ContextType>;

@@ -167,8 +167,8 @@ type BattleReportLoss {
   corporation: Corporation
   "The victim's alliance, if any."
   alliance: Alliance
-  "The hull that was lost."
-  shipType: Type!
+  "The hull that was lost; null when the hull is not in the type table."
+  shipType: Type
   "Value lost, in ISK."
   value: Float!
 }

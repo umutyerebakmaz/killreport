@@ -1,6 +1,7 @@
 import EveImage from '@/components/ui/EveImage';
 import {
   corporationLabel,
+  killsLabel,
   pilotDamage,
   pilotLabel,
   pilotLossValue,
@@ -68,6 +69,7 @@ export default function PilotsTab({ pilots }: { pilots: PilotRow[] }) {
                 <span className="tabular-nums">
                   {Math.round(ship.damageDealt).toLocaleString('en-US')} dmg
                 </span>
+                {ship.kills > 0 && <span>{killsLabel(ship.kills)}</span>}
                 {ship.lossKillmailId ? (
                   <Link
                     href={`/killmails/${ship.lossKillmailId}`}

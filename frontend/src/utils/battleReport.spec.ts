@@ -12,6 +12,8 @@ import {
   isoToUtcTime,
   lossesByTeam,
   moveUnit,
+  killsLabel,
+  killTimeLabel,
   rangeFromSearchParams,
   shipsByTeam,
   sideOf,
@@ -141,6 +143,28 @@ describe('rangeFromSearchParams', () => {
         new URLSearchParams({ system: 'abc', start: 'a', end: 'b' }),
       ),
     ).toBeNull();
+  });
+
+  it('rejects times that do not end in Z', () => {
+    for (const [start, end] of [
+      ['2026-12-08T12:00:00', '2026-12-08T14:00:00Z'],
+      ['2026-12-08T12:00:00Z', '2026-12-08T14:00:00+02:00'],
+      ['2026-12-08', '2026-12-09'],
+      ['garbageZ', '2026-12-08T14:00:00Z'],
+    ]) {
+      expect(
+        rangeFromSearchParams(new URLSearchParams({ system: '1', start, end })),
+      ).toBeNull();
+    }
+  });
+});
+
+describe('killTimeLabel and killsLabel', () => {
+  it('formats UTC kill times and kill counts', () => {
+    expect(killTimeLabel('2026-12-08T12:05:09Z')).toBe('2026-12-08 12:05 UTC');
+    expect(killTimeLabel(null)).toBeNull();
+    expect(killsLabel(1)).toBe('1 kill');
+    expect(killsLabel(3)).toBe('3 kills');
   });
 });
 
