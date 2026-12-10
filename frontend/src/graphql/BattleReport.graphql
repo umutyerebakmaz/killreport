@@ -132,6 +132,7 @@ query BattleReports($page: Int) {
       solarSystems {
         id
         name
+        securityStatus
         constellation {
           region {
             id

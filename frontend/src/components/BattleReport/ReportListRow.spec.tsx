@@ -103,6 +103,45 @@ describe('ReportListRow', () => {
     expect(screen.getByText('Dec 5, 15:00–17:00 UTC')).toBeTruthy();
   });
 
+  it('names a region once, after all of its systems', () => {
+    const aridia = { region: { id: 10000054, name: 'Aridia' } };
+    render(
+      <ReportListRow
+        item={{
+          ...item,
+          solarSystems: [
+            {
+              id: 30004283,
+              name: 'Shafrak',
+              securityStatus: 0.4,
+              constellation: aridia,
+            },
+            {
+              id: 30004738,
+              name: '1-SMEB',
+              securityStatus: -0.4,
+              constellation: { region: { id: 10000060, name: 'Delve' } },
+            },
+            {
+              id: 30004297,
+              name: 'Efu',
+              securityStatus: 0.3,
+              constellation: aridia,
+            },
+          ],
+        }}
+      />,
+    );
+    expect(screen.getAllByRole('link', { name: 'Aridia' })).toHaveLength(1);
+    const places = screen.getByRole('list', { name: 'Systems' });
+    const lines = within(places).getAllByRole('listitem');
+    expect(lines.map((line) => line.textContent)).toEqual([
+      // Each system carries its security status, as on the killmail row.
+      'Shafrak0.4, Efu0.3·Aridia',
+      '1-SMEB-0.4·Delve',
+    ]);
+  });
+
   describe('when it was and how long it took', () => {
     beforeEach(() => {
       vi.useFakeTimers({ toFake: ['Date'] });

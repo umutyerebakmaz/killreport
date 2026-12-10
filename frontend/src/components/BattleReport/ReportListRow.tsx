@@ -1,6 +1,7 @@
 import { CalendarDateRangeIcon, ClockIcon } from '@heroicons/react/24/outline';
 import Link from 'next/link';
 
+import SecurityStatus from '@/components/SecurityStatus/SecurityStatus';
 import ShipTierCorner from '@/components/ShipTierCorner/ShipTierCorner';
 import Tooltip from '@/components/Tooltip/Tooltip';
 import EveImage from '@/components/ui/EveImage';
@@ -46,6 +47,7 @@ export interface ReportListRowItem {
   solarSystems: {
     id: number;
     name: string;
+    securityStatus?: number | null;
     constellation?: { region?: { id: number; name: string } | null } | null;
   }[];
   teamA: ListUnit[];
@@ -184,6 +186,28 @@ const SYSTEM_LINK =
 const REGION_LINK =
   'font-medium text-blue-400 transition-colors hover:text-blue-500';
 
+type ListSystem = ReportListRowItem['solarSystems'][number];
+
+/** The systems grouped by region, each region where its first system was. */
+function byRegion(systems: ListSystem[]) {
+  const groups = new Map<
+    string,
+    {
+      key: string;
+      region: { id: number; name: string } | null;
+      systems: ListSystem[];
+    }
+  >();
+  for (const system of systems) {
+    const region = system.constellation?.region ?? null;
+    const key = region ? String(region.id) : `system-${system.id}`;
+    const group = groups.get(key);
+    if (group) group.systems.push(system);
+    else groups.set(key, { key, region, systems: [system] });
+  }
+  return [...groups.values()];
+}
+
 const count = (n: number | null | undefined) =>
   n === null || n === undefined ? '—' : n.toLocaleString('en-US');
 
@@ -203,54 +227,63 @@ export default function ReportListRow({ item }: { item: ReportListRowItem }) {
         className="absolute inset-0"
       />
       <div className="min-w-0 space-y-1.5">
-        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
-          {/* Above the row's report link, like the logos, so each opens its
-              own page. */}
-          <span className="relative z-10 flex flex-wrap items-baseline gap-x-3 min-w-0">
-            {item.solarSystems.map((system) => {
-              const region = system.constellation?.region;
-              return (
-                <span
-                  key={system.id}
-                  className="inline-flex items-baseline gap-1.5"
-                >
-                  <Tooltip content="Show Solar System Info" position="top">
-                    <Link
-                      href={`/solar-systems/${system.id}`}
-                      className={SYSTEM_LINK}
-                      prefetch={false}
-                    >
-                      {system.name}
-                    </Link>
-                  </Tooltip>
-                  {region && (
-                    <>
-                      <span aria-hidden className="text-ink-muted">
-                        ·
-                      </span>
-                      <Tooltip content="Show Region Info" position="top">
+        {/* One line per region, its systems first and its name once: eight
+            systems in one region used to repeat it eight times. Above the
+            row's report link, like the logos, so each name opens its page. */}
+        <ul aria-label="Systems" className="relative z-10 space-y-0.5 w-fit">
+          {byRegion(item.solarSystems).map(({ key, region, systems }) => (
+            <li key={key} className="flex flex-wrap items-baseline gap-x-1.5">
+              <span>
+                {systems.map((system, index) => (
+                  <span key={system.id}>
+                    {index > 0 && <span className="text-ink-muted">, </span>}
+                    <span className="inline-flex items-baseline gap-1">
+                      <Tooltip content="Show Solar System Info" position="top">
                         <Link
-                          href={`/regions/${region.id}`}
-                          className={REGION_LINK}
+                          href={`/solar-systems/${system.id}`}
+                          className={SYSTEM_LINK}
                           prefetch={false}
                         >
-                          {region.name}
+                          {system.name}
                         </Link>
                       </Tooltip>
-                    </>
-                  )}
-                </span>
-              );
-            })}
-          </span>
-          <span className="inline-flex items-center gap-1.5 text-xs text-ink-muted tabular-nums">
+                      {typeof system.securityStatus === 'number' && (
+                        <SecurityStatus
+                          securityStatus={system.securityStatus}
+                        />
+                      )}
+                    </span>
+                  </span>
+                ))}
+              </span>
+              {region && (
+                <>
+                  <span aria-hidden className="text-ink-muted">
+                    ·
+                  </span>
+                  <Tooltip content="Show Region Info" position="top">
+                    <Link
+                      href={`/regions/${region.id}`}
+                      className={REGION_LINK}
+                      prefetch={false}
+                    >
+                      {region.name}
+                    </Link>
+                  </Tooltip>
+                </>
+              )}
+            </li>
+          ))}
+        </ul>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-0.5 text-xs text-ink-muted tabular-nums">
+          <span className="inline-flex items-center gap-1.5">
             <CalendarDateRangeIcon aria-hidden className="size-4 shrink-0" />
             <span>{span}</span>
             <span className="text-ink-faint">{formatTimeAgo(item.start)}</span>
           </span>
           <span
             aria-label="Duration"
-            className="inline-flex items-center gap-1 text-xs text-ink-muted tabular-nums"
+            className="inline-flex items-center gap-1"
           >
             <ClockIcon aria-hidden className="size-4 shrink-0" />
             {durationLabel(item.start, item.end)}
