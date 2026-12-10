@@ -42,3 +42,17 @@ pubsub = { path = "crates/pubsub" }
 sso = { path = "crates/sso" }
 killmail-refs = { path = "crates/killmail-refs" }
 entity-info = { path = "crates/entity-info" }
+
+# Dev builds keep line numbers for panics and backtraces but drop full debug
+# info, and dependencies carry none at all. Full debug info on every crate let
+# target/debug grow past 160 GB across rebuilds.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
+# Release already drops debug info by default; this also drops the symbol
+# table from the shipped Linux binaries.
+[profile.release]
+strip = true
