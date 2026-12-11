@@ -1,11 +1,17 @@
-// A saved battle report: the canonical system/time ranges and the two-team
-// split. Everything else in a report is computed from killmails on read.
+// A saved battle report: the canonical system/time ranges and the split into
+// two to four teams. Everything else in a report is computed from killmails
+// on read.
 model BattleReport {
   id          String   @id
   ranges      Json
   ranges_hash String   @unique
+  // A JSON array of two to four teams, each an array of unit keys:
+  // index 0 = team A, 1 = B, 2 = C, 3 = D. Was { "a": [...], "b": [...] }.
   teams       Json
   created_at  DateTime @default(now()) @db.Timestamptz
+
+  // EVE character who created the report; only they may edit its teams. Null on reports saved before ownership existed.
+  creator_character_id Int?
 
   // Totals for the report list, written when the report is created and
   // refreshed whenever it is read. Null on reports saved before they existed.
@@ -16,7 +22,7 @@ model BattleReport {
   // Written and refreshed with the totals above.
   unit_ships    Json?
   // Times the report page was opened, counted once per browser session.
-  views         Int      @default(0)
+  views         Int    @default(0)
 
   @@map("battle_reports")
 }
