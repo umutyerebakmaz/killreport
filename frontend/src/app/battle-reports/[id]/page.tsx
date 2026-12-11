@@ -95,21 +95,23 @@ function ReportView({ report }: { report: Report }) {
   return (
     <div className="space-y-4">
       <header className="p-4 border border-white/10 bg-surface">
-        <h1 className="mb-2 text-2xl font-semibold text-white">
-          Battle report
-        </h1>
-        {report.creator && (
-          <p className="flex items-center gap-2 mb-3 text-sm text-ink-muted">
-            Prepared by
-            <EveImage
-              kind="character"
-              id={report.creator.characterId}
-              name={report.creator.name}
-              size={32}
-            />
-            <span className="text-white">{report.creator.name}</span>
-          </p>
-        )}
+        <div className="flex items-start justify-between gap-4 mb-2">
+          <h1 className="text-2xl font-semibold text-white">Battle report</h1>
+          {report.creator && (
+            <div className="flex items-center gap-3 text-right">
+              <div className="text-sm">
+                <div className="text-xs text-ink-muted">Prepared by</div>
+                <div className="text-white">{report.creator.name}</div>
+              </div>
+              <EveImage
+                kind="character"
+                id={report.creator.characterId}
+                name={report.creator.name}
+                size={64}
+              />
+            </div>
+          )}
+        </div>
         <ul className="mb-3 space-y-1 text-sm">
           {report.ranges.map((range, i) => (
             <li key={i} className="flex flex-wrap items-center gap-2">
