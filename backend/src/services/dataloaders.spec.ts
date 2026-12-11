@@ -69,6 +69,10 @@ const { getKillmailLocations } = vi.hoisted(() => ({
 vi.mock('./killmail/killmail-location.service', () => ({
   getKillmailLocations,
 }));
+// The battle report raw data service reaches Redis the same way
+vi.mock('./battle-report/battle-report-data.service', () => ({
+  getBattleRaw: vi.fn(),
+}));
 // The stint stats service reaches Redis the same way
 vi.mock('./character/character-corporation-history.service', () => ({
   getCorporationHistoryStintStats: vi.fn(),

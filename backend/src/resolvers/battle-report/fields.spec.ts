@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 
 const { sync } = vi.hoisted(() => ({ sync: vi.fn(async () => undefined) }));
+// The service imports the list and raw data services, which reach Redis and
+// so the env config; that exits the process when EVE_CLIENT_ID is unset, as
+// it is in CI. These fields never touch Redis.
+vi.mock('@services/redis', () => ({
+  default: { get: vi.fn(), setex: vi.fn(), del: vi.fn() },
+}));
 vi.mock(
   '@services/battle-report/battle-report.service',
   async (importOriginal) => ({
