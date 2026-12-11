@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { prisma, redis } = vi.hoisted(() => ({
   prisma: { battleReport: { findMany: vi.fn(), count: vi.fn() } },
-  redis: { get: vi.fn(), setex: vi.fn() },
+  redis: { get: vi.fn(), setex: vi.fn(), del: vi.fn() },
 }));
 
 vi.mock('@services/prisma', () => ({ default: prisma }));
@@ -10,6 +10,7 @@ vi.mock('@services/redis', () => ({ default: redis }));
 
 import {
   BATTLE_REPORT_PAGE_SIZE,
+  invalidateBattleReportListPage,
   listBattleReports,
 } from './battle-report-list.service';
 
@@ -27,7 +28,7 @@ const row = (
       end: '2026-12-05T17:00:00.000Z',
     },
   ],
-  teams: { a: ['alliance:1'], b: ['alliance:2'] },
+  teams: [['alliance:1'], ['alliance:2']],
   kills: 292,
   pilots: 269,
   isk_destroyed: 12.76e9,
@@ -99,7 +100,7 @@ describe('listBattleReports', () => {
       pilots: null,
       iskDestroyed: null,
       unitShips: null,
-      teams: { a: ['alliance:1'], b: ['alliance:2'] },
+      teams: [['alliance:1'], ['alliance:2']],
     });
     expect(item.createdAt).toEqual(CREATED);
     expect(item.ranges[0].systemId).toBe(30004696);
@@ -139,5 +140,29 @@ describe('listBattleReports hulls', () => {
   it('carries the hulls of each unit through', async () => {
     const [item] = (await listBattleReports(1)).items;
     expect(item.unitShips).toEqual({ 'alliance:1': [[587, 3]] });
+  });
+});
+
+describe('invalidateBattleReportListPage', () => {
+  it('clears the page the report is on, counting newer reports first', async () => {
+    prisma.battleReport.count.mockResolvedValue(29);
+
+    await invalidateBattleReportListPage('0sjPh7M5aU', CREATED);
+
+    expect(prisma.battleReport.count).toHaveBeenCalledWith({
+      where: {
+        OR: [
+          { created_at: { gt: CREATED } },
+          { created_at: CREATED, id: { lt: '0sjPh7M5aU' } },
+        ],
+      },
+    });
+    expect(redis.del).toHaveBeenCalledWith('battle-report:list:2');
+  });
+
+  it('clears page 1 for the newest report', async () => {
+    prisma.battleReport.count.mockResolvedValue(0);
+    await invalidateBattleReportListPage('0sjPh7M5aU', CREATED);
+    expect(redis.del).toHaveBeenCalledWith('battle-report:list:1');
   });
 });

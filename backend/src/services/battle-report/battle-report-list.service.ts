@@ -144,3 +144,25 @@ export async function listBattleReports(
   await redis.setex(cacheKey, LIST_TTL_SECONDS, JSON.stringify(result));
   return fromCache(result);
 }
+
+/**
+ * Clears the cached list page a report is on, so a change to its teams
+ * reaches the list at once instead of after the page's TTL. The page is
+ * found the way the list orders reports, newest first and then by id; no
+ * key scan.
+ */
+export async function invalidateBattleReportListPage(
+  id: string,
+  createdAt: Date,
+): Promise<void> {
+  const before = await prisma.battleReport.count({
+    where: {
+      OR: [
+        { created_at: { gt: createdAt } },
+        { created_at: createdAt, id: { lt: id } },
+      ],
+    },
+  });
+  const page = Math.floor(before / BATTLE_REPORT_PAGE_SIZE) + 1;
+  await redis.del(`battle-report:list:${page}`);
+}

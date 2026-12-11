@@ -4,6 +4,7 @@ import logger from '@services/logger';
 import prisma from '@services/prisma';
 import { isReportId, newReportId } from '../report-id';
 import { countBattleKills, getBattleRaw } from './battle-report-data.service';
+import { invalidateBattleReportListPage } from './battle-report-list.service';
 import {
   deserializeRanges,
   parseRanges,
@@ -13,6 +14,7 @@ import {
   type RangeInput,
 } from './ranges';
 import { splitTeams, type Teams } from './team-split';
+import { teamsProblem } from './teams';
 import type { BattleRaw } from './types';
 
 const MAX_KILLS = 5000;
@@ -23,16 +25,22 @@ export interface StoredBattleReport {
   ranges: BattleRange[];
   rangesHash: string;
   teams: Teams;
+  /** The character who created it; null on reports saved before ownership. */
+  creatorCharacterId: number | null;
 }
 
-const badInput = (message: string) =>
-  new GraphQLError(message, { extensions: { code: 'BAD_USER_INPUT' } });
+const graphqlError = (code: string) => (message: string) =>
+  new GraphQLError(message, { extensions: { code } });
+const badInput = graphqlError('BAD_USER_INPUT');
+const forbidden = graphqlError('FORBIDDEN');
+const notFound = graphqlError('NOT_FOUND');
 
 function toStored(row: {
   id: string;
   ranges: unknown;
   ranges_hash: string;
   teams: unknown;
+  creator_character_id: number | null;
   created_at: Date;
 }): StoredBattleReport {
   return {
@@ -41,17 +49,20 @@ function toStored(row: {
     ranges: deserializeRanges(row.ranges as RangeInput[]),
     rangesHash: row.ranges_hash,
     teams: row.teams as Teams,
+    creatorCharacterId: row.creator_character_id,
   };
 }
 
 /**
  * Validates, dedupes by the canonical ranges hash, counts, aggregates and
- * stores a report with its automatic team split. The upsert keeps a single
- * row when two requests for the same ranges race.
+ * stores a report with its automatic team split, owned by the character who
+ * created it. The upsert keeps a single row when two requests for the same
+ * ranges race; ranges already saved return that report, its owner unchanged.
  */
 export async function createBattleReport(
   input: RangeInput[],
   now: Date,
+  creatorCharacterId: number,
 ): Promise<StoredBattleReport> {
   const ranges = parseRanges(input);
 
@@ -92,7 +103,8 @@ export async function createBattleReport(
       id: newReportId(),
       ranges: serializeRanges(ranges) as unknown as Prisma.InputJsonValue,
       ranges_hash: hash,
-      teams: { a: teams.a, b: teams.b },
+      teams,
+      creator_character_id: creatorCharacterId,
       kills: stats.kills,
       pilots: stats.pilots,
       isk_destroyed: stats.iskDestroyed,
@@ -190,6 +202,8 @@ export async function loadBattleReport(
 /**
  * The teams to show now: the saved teams stay put, units that appeared after
  * the report was saved are placed, saved units absent from the data drop out.
+ * A saved team whose units have all dropped out stays, empty, so letters do
+ * not shift.
  */
 export function resolveTeams(saved: Teams, raw: BattleRaw): Teams {
   const teams = splitTeams(
@@ -198,8 +212,35 @@ export function resolveTeams(saved: Teams, raw: BattleRaw): Teams {
     saved,
   );
   const present = new Set(raw.units.map((u) => u.key));
-  return {
-    a: teams.a.filter((key) => present.has(key)),
-    b: teams.b.filter((key) => present.has(key)),
-  };
+  return teams.map((team) => team.filter((key) => present.has(key)));
+}
+
+/**
+ * Saves new teams for a report, for its creator only. A report saved before
+ * ownership existed has no creator and cannot be edited. The list page that
+ * shows the report is cleared so the new teams reach it at once.
+ */
+export async function updateBattleReportTeams(
+  id: string,
+  teams: Teams,
+  characterId: number,
+): Promise<StoredBattleReport> {
+  const row = isReportId(id)
+    ? await prisma.battleReport.findUnique({ where: { id } })
+    : null;
+  if (!row) throw notFound(`No battle report ${id}`);
+  if (
+    row.creator_character_id === null ||
+    row.creator_character_id !== characterId
+  )
+    throw forbidden("Only the report's creator can change its teams");
+  const problem = teamsProblem(teams);
+  if (problem) throw badInput(problem);
+
+  const updated = await prisma.battleReport.update({
+    where: { id },
+    data: { teams },
+  });
+  await invalidateBattleReportListPage(id, updated.created_at);
+  return toStored(updated);
 }
