@@ -15,7 +15,7 @@ describe('splitTeams', () => {
       [edge('alliance:1', 'alliance:2', 5)],
     );
 
-    expect(teams).toEqual({ a: ['alliance:1'], b: ['alliance:2'] });
+    expect(teams).toEqual([['alliance:1'], ['alliance:2']]);
   });
 
   it('puts allies who share targets together', () => {
@@ -24,7 +24,7 @@ describe('splitTeams', () => {
       [edge('x', 'z'), edge('y', 'z')],
     );
 
-    expect(teams).toEqual({ a: ['z'], b: ['x', 'y'] });
+    expect(teams).toEqual([['z'], ['x', 'y']]);
   });
 
   it('third party joins the side it fought less', () => {
@@ -33,7 +33,7 @@ describe('splitTeams', () => {
       [edge('a1', 'b1', 8), edge('c', 'a1', 1), edge('c', 'b1', 5)],
     );
 
-    expect(teams).toEqual({ a: ['a1', 'c'], b: ['b1'] });
+    expect(teams).toEqual([['a1', 'c'], ['b1']]);
   });
 
   it('ignores self edges', () => {
@@ -42,7 +42,7 @@ describe('splitTeams', () => {
       [edge('x', 'x', 100), edge('y', 'y', 100), edge('x', 'y', 1)],
     );
 
-    expect(teams).toEqual({ a: ['x'], b: ['y'] });
+    expect(teams).toEqual([['x'], ['y']]);
   });
 
   it('units without edges go to the smaller team', () => {
@@ -51,7 +51,10 @@ describe('splitTeams', () => {
       [],
     );
 
-    expect(teams).toEqual({ a: ['u2', 'u5'], b: ['u3', 'u4'] });
+    expect(teams).toEqual([
+      ['u2', 'u5'],
+      ['u3', 'u4'],
+    ]);
   });
 
   it('refinement fixes a greedy mistake', () => {
@@ -63,26 +66,27 @@ describe('splitTeams', () => {
       [edge('p', 'r', 1), edge('q', 'r', 2)],
     );
 
-    expect(teams).toEqual({ a: ['r'], b: ['p', 'q'] });
+    expect(teams).toEqual([['r'], ['p', 'q']]);
   });
 
   it('keeps fixed units in place and only places new ones', () => {
     const teams = splitTeams(
       [unit('x', 10), unit('y', 9), unit('z', 3)],
       [edge('x', 'y', 9), edge('z', 'x', 4)],
-      { a: ['x', 'y'], b: [] },
+      [['x', 'y'], []],
     );
 
-    expect(teams).toEqual({ a: ['x', 'y'], b: ['z'] });
+    expect(teams).toEqual([['x', 'y'], ['z']]);
   });
 
   it('keeps a fixed key that is no longer among the units', () => {
-    const teams = splitTeams([unit('new', 3)], [edge('new', 'gone', 2)], {
-      a: ['gone'],
-      b: ['other'],
-    });
+    const teams = splitTeams(
+      [unit('new', 3)],
+      [edge('new', 'gone', 2)],
+      [['gone'], ['other']],
+    );
 
-    expect(teams).toEqual({ a: ['gone'], b: ['new', 'other'] });
+    expect(teams).toEqual([['gone'], ['new', 'other']]);
   });
 
   it('is deterministic', () => {
@@ -112,5 +116,35 @@ describe('splitTeams', () => {
     );
 
     expect(shuffled).toEqual(first);
+  });
+
+  it('places a new unit in the team it fought least among three', () => {
+    const teams = splitTeams(
+      [unit('a1', 5), unit('b1', 5), unit('c1', 5), unit('n', 3)],
+      [edge('n', 'a1', 2), edge('n', 'b1', 1)],
+      [['a1'], ['b1'], ['c1']],
+    );
+
+    expect(teams).toEqual([['a1'], ['b1'], ['c1', 'n']]);
+  });
+
+  it('breaks a hostility tie by the smaller team size, then the lower index', () => {
+    const teams = splitTeams(
+      [unit('a1', 9), unit('b1', 2), unit('c1', 2), unit('n', 1)],
+      [],
+      [['a1'], ['b1'], ['c1']],
+    );
+
+    expect(teams).toEqual([['a1'], ['b1', 'n'], ['c1']]);
+  });
+
+  it('keeps an empty fixed team and can fill it', () => {
+    const teams = splitTeams(
+      [unit('a1', 5), unit('b1', 5), unit('n', 1)],
+      [edge('n', 'a1', 1), edge('n', 'b1', 1)],
+      [['a1'], ['b1'], []],
+    );
+
+    expect(teams).toEqual([['a1'], ['b1'], ['n']]);
   });
 });

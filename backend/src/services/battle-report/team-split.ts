@@ -1,7 +1,5 @@
-export interface Teams {
-  a: string[];
-  b: string[];
-}
+/** Teams as unit keys; index 0 is team A, 1 team B, and so on. */
+export type Teams = string[][];
 
 export interface HostilityEdge {
   a: string;
@@ -15,13 +13,16 @@ export interface SplitUnit {
 }
 
 const MAX_REFINEMENT_ROUNDS = 10;
+/** Teams the automatic split makes when no saved teams are given. */
+const DEFAULT_TEAM_COUNT = 2;
 
 const byKey = (x: string, y: string) => (x < y ? -1 : x > y ? 1 : 0);
 
 /**
- * Splits units into two teams from who shot whom. Pure and deterministic:
- * the result does not depend on the order of `units` or `edges`. Units in
- * `fixed` stay where they are; only the others are placed and refined.
+ * Splits units into teams from who shot whom. Pure and deterministic: the
+ * result does not depend on the order of `units` or `edges`. Without `fixed`
+ * it makes two teams; with it, as many teams as `fixed` has, and units in
+ * `fixed` stay where they are while only the others are placed and refined.
  */
 export function splitTeams(
   units: SplitUnit[],
@@ -43,9 +44,10 @@ export function splitTeams(
   const sizes = new Map(units.map((u) => [u.key, u.size]));
   const sizeOf = (key: string) => sizes.get(key) ?? 0;
 
-  const teamA = new Set(fixed?.a ?? []);
-  const teamB = new Set(fixed?.b ?? []);
-  const pinned = new Set([...teamA, ...teamB]);
+  const teams: Set<string>[] = fixed
+    ? fixed.map((team) => new Set(team))
+    : Array.from({ length: DEFAULT_TEAM_COUNT }, () => new Set<string>());
+  const pinned = new Set(teams.flatMap((team) => [...team]));
 
   const hostility = (key: string, team: Set<string>) => {
     const row = adjacency.get(key);
@@ -61,32 +63,42 @@ export function splitTeams(
     for (const key of team) total += sizeOf(key);
     return total;
   };
+  /** The team the unit fought least; ties by smaller size, then lower index. */
+  const leastHostile = (key: string, bySize: boolean) => {
+    let best = 0;
+    let bestHostility = hostility(key, teams[0]);
+    let bestSize = bySize ? sizeTotal(teams[0]) : 0;
+    for (let i = 1; i < teams.length; i++) {
+      const h = hostility(key, teams[i]);
+      const size = bySize ? sizeTotal(teams[i]) : 0;
+      if (h < bestHostility || (h === bestHostility && size < bestSize)) {
+        best = i;
+        bestHostility = h;
+        bestSize = size;
+      }
+    }
+    return best;
+  };
 
   const order = [...new Set(units.map((u) => u.key))]
     .filter((key) => !pinned.has(key))
     .sort((x, y) => sizeOf(y) - sizeOf(x) || byKey(x, y));
 
-  for (const key of order) {
-    const d = hostility(key, teamA) - hostility(key, teamB);
-    let toA: boolean;
-    if (d > 0) toA = false;
-    else if (d < 0) toA = true;
-    else toA = teamA.size === 0 || sizeTotal(teamA) <= sizeTotal(teamB);
-    (toA ? teamA : teamB).add(key);
-  }
+  for (const key of order) teams[leastHostile(key, true)].add(key);
 
   for (let round = 0; round < MAX_REFINEMENT_ROUNDS; round++) {
     let moved = false;
     for (const key of order) {
-      const [own, other] = teamA.has(key) ? [teamA, teamB] : [teamB, teamA];
-      if (hostility(key, own) > hostility(key, other)) {
-        own.delete(key);
-        other.add(key);
+      const own = teams.findIndex((team) => team.has(key));
+      const best = leastHostile(key, false);
+      if (hostility(key, teams[best]) < hostility(key, teams[own])) {
+        teams[own].delete(key);
+        teams[best].add(key);
         moved = true;
       }
     }
     if (!moved) break;
   }
 
-  return { a: [...teamA].sort(byKey), b: [...teamB].sort(byKey) };
+  return teams.map((team) => [...team].sort(byKey));
 }

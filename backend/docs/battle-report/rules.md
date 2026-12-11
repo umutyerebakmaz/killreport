@@ -2,9 +2,9 @@
 
 A Battle Report is a set of time ranges in solar systems. Everything on it is
 computed from the killmails inside those ranges, except the saved `teams`:
-which units fought on side A and which on side B. This page records the rules
-that decide what a unit is, which killmails and pilots count, and how the two
-teams are found.
+which units fought on which side, two to four teams (A, B, C, D). This page
+records the rules that decide what a unit is, which killmails and pilots count,
+and how the teams are found.
 
 The rules live in code in two places, and this page must change with them:
 
@@ -49,37 +49,43 @@ a structure loss is kept.
 
 ## Team split
 
-The split runs once, when the report is created, and its result is saved as
-`teams`. Opening a report runs it again with the saved teams as `fixed`, to
-place units that did not exist at creation time. The saved record never
-changes.
+The split runs once, when the report is created, and makes two teams. Its
+result is saved as `teams`: a list of teams, each a list of unit keys,
+index 0 being team A. The report's creator can later rearrange the saved
+teams, two to four of them, and save them again. Opening a report runs the
+split with the saved teams as `fixed`, with as many teams as were saved, to
+place units that did not exist when they were saved. Reading never changes
+the saved record.
 
 **Hostility edges.** For every kill, one edge joins the victim's unit to each
 attacker's unit. The weight is the number of kills. Edges inside one unit
 (friendly fire, awox) are ignored.
 
 **Placement.** Units are visited by total participation (`size`), largest
-first, ties by key ascending. The first goes to A. For each later unit,
-`h(T)` is the sum of its edge weights to the units already in team `T`, and
-`d = h(A) - h(B)`:
+first, ties by key ascending. For each unit, `h(T)` is the sum of its edge
+weights to the units already in team `T`. The unit goes to the team with
+the smallest `h`: the one it fought least. Among teams with the same
+smallest `h`, it goes to the one with the smaller total `size` (an empty
+team's is 0); if those are equal too, to the one with the lower index.
 
-- `d > 0`: it fought A more, so it goes to B.
-- `d < 0`: it goes to A.
-- `d = 0` (no edges to either team): A if A is empty, otherwise the team with
-  the smaller total `size`; if the totals are equal, A.
+With two teams this is the rule the split always had: a unit that fought A
+more goes to B and the other way round, and a unit with no edges to either
+goes to A when A is empty, otherwise to the smaller team, A on a tie.
 
 **Refinement.** At most 10 rounds. In each round every unit that is not fixed
-is checked in the same order. A unit moves to the other team only when its
-hostility to its own team is strictly greater than its hostility to the other
-team, which lowers the hostility inside teams. Ties never flip, so a round
-with no move ends the loop. This repairs a unit that the greedy order placed
-wrongly before the units that explain it had been seen.
+is checked in the same order. A unit moves only when another team's hostility
+is strictly smaller than its own team's; it moves to the team with the
+smallest hostility, the lower index on a tie. This lowers the hostility
+inside teams. Ties never move a unit, so a round with no move ends the loop.
+This repairs a unit that the greedy order placed wrongly before the units
+that explain it had been seen.
 
 **Fixed units.** Units in `fixed` start in their saved team and are never
 moved in any round. Only the others are placed and refined. A fixed key that
-is no longer among the units is kept in the output; dropping stale saved
-units is the caller's job, not the algorithm's.
+is no longer among the units is kept in the output, and an empty fixed team
+stays in place; dropping stale saved units is the caller's job, not the
+algorithm's.
 
 **Determinism.** The same units and edges give the same teams in any input
 order: the placement order has a total order, edge weights are summed, and
-both output lists are sorted by key.
+every output team is sorted by key.
