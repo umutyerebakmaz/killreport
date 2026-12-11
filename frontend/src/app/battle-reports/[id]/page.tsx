@@ -27,7 +27,6 @@ import {
   moveUnit,
   sameTeams,
   shipsByTeam,
-  teamLetter,
   teamTotals,
   withoutEmptyTeams,
   type Teams,

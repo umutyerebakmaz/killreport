@@ -1,5 +1,6 @@
 'use client';
 
+import AuthButton from '@/components/AuthButton/AuthButton';
 import RangeRowsForm, {
   type RangeRowInitial,
 } from '@/components/BattleReport/RangeRowsForm';
@@ -7,11 +8,14 @@ import {
   useCreateBattleReportMutation,
   useSearchSolarSystemQuery,
 } from '@/generated/graphql';
+import Loader from '@/components/Loader/Loader';
+import { useAuth } from '@/hooks/useAuth';
 import { rangeFromSearchParams } from '@/utils/battleReport';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense } from 'react';
 
 function NewBattleReport() {
+  const { user, isLoading } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
   const prefill = rangeFromSearchParams(searchParams);
@@ -65,15 +69,30 @@ function NewBattleReport() {
         Add up to 10 system and time ranges, all within one 24-hour window. All
         times are UTC.
       </p>
-      {/* key: the form reads `initial` once, so a name arriving later must
+      {isLoading ? (
+        <Loader />
+      ) : !user ? (
+        // A report belongs to the character who created it. Logging in comes
+        // back to this URL, query and all, so a prefilled range survives.
+        <div className="flex flex-wrap items-center gap-4 p-4 border border-white/10 bg-surface">
+          <p className="text-sm text-white">
+            Log in with EVE Online to create a battle report.
+          </p>
+          <AuthButton />
+        </div>
+      ) : (
+        <>
+          {/* key: the form reads `initial` once, so a name arriving later must
           remount it rather than be ignored. */}
-      <RangeRowsForm
-        key={data?.solarSystem?.name ?? 'pending'}
-        initial={initial}
-        onSubmit={handleSubmit}
-        submitting={loading}
-        error={error?.message ?? null}
-      />
+          <RangeRowsForm
+            key={data?.solarSystem?.name ?? 'pending'}
+            initial={initial}
+            onSubmit={handleSubmit}
+            submitting={loading}
+            error={error?.message ?? null}
+          />
+        </>
+      )}
     </div>
   );
 }

@@ -4,6 +4,7 @@ import {
   EyeIcon,
 } from '@heroicons/react/24/outline';
 import Link from 'next/link';
+import { Fragment } from 'react';
 
 import SecurityStatus from '@/components/SecurityStatus/SecurityStatus';
 import ShipTierCorner from '@/components/ShipTierCorner/ShipTierCorner';
@@ -13,6 +14,7 @@ import {
   durationLabel,
   reportSpanLabel,
   splitForDisplay,
+  teamLetter,
   unitLabel,
 } from '@/utils/battleReport';
 import { formatTimeAgo } from '@/utils/date';
@@ -54,8 +56,8 @@ export interface ReportListRowItem {
     securityStatus?: number | null;
     constellation?: { region?: { id: number; name: string } | null } | null;
   }[];
-  teamA: ListUnit[];
-  teamB: ListUnit[];
+  /** The saved teams, team A first. */
+  teams: ListUnit[][];
   kills?: number | null;
   pilots?: number | null;
   iskDestroyed?: number | null;
@@ -292,9 +294,14 @@ export default function ReportListRow({ item }: { item: ReportListRowItem }) {
           )}
         </div>
         <div className="relative z-10 flex flex-wrap items-start gap-4 w-fit">
-          <Team label="Team A" units={item.teamA} />
-          <span className="pt-2 text-xs text-ink-faint">vs</span>
-          <Team label="Team B" units={item.teamB} />
+          {item.teams.map((units, index) => (
+            <Fragment key={index}>
+              {index > 0 && (
+                <span className="pt-2 text-xs text-ink-faint">vs</span>
+              )}
+              <Team label={`Team ${teamLetter(index)}`} units={units} />
+            </Fragment>
+          ))}
         </div>
       </div>
       <div className="grid grid-cols-3 gap-6">

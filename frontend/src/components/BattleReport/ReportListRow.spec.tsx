@@ -35,8 +35,7 @@ const item: ReportListRowItem = {
       constellation: { region: { id: 10000002, name: 'The Forge' } },
     },
   ],
-  teamA: [1, 2, 3, 4, 5, 6].map(alliance),
-  teamB: [alliance(7)],
+  teams: [[1, 2, 3, 4, 5, 6].map(alliance), [alliance(7)]],
   kills: 292,
   pilots: 269,
   iskDestroyed: 12_760_883_732,
@@ -58,20 +57,22 @@ describe('ReportListRow', () => {
       <ReportListRow
         item={{
           ...item,
-          teamA: [alliance(1)],
-          teamB: [
-            {
-              key: 'corporation:2',
-              alliance: null,
-              corporation: { id: 2, name: 'Corp Two', ticker: 'C2' },
-              character: null,
-            },
-            {
-              key: 'character:3',
-              alliance: null,
-              corporation: null,
-              character: { id: 3, name: 'Pilot Three' },
-            },
+          teams: [
+            [alliance(1)],
+            [
+              {
+                key: 'corporation:2',
+                alliance: null,
+                corporation: { id: 2, name: 'Corp Two', ticker: 'C2' },
+                character: null,
+              },
+              {
+                key: 'character:3',
+                alliance: null,
+                corporation: null,
+                character: { id: 3, name: 'Pilot Three' },
+              },
+            ],
           ],
         }}
       />,
@@ -214,8 +215,7 @@ describe('ReportListRow', () => {
 describe('ReportListRow hulls', () => {
   const withShips = (ships: ReturnType<typeof hull>[]) => ({
     ...item,
-    teamA: [{ ...alliance(1), ships }],
-    teamB: [],
+    teams: [[{ ...alliance(1), ships }], []],
   });
 
   it('draws the hulls of each team under its logos, with the count', () => {
@@ -240,11 +240,13 @@ describe('ReportListRow hulls', () => {
       <ReportListRow
         item={{
           ...item,
-          teamA: [1, 2, 3, 4, 5].map((id) => ({
-            ...alliance(id),
-            ships: [hull(12003, 'Zealot', 2)],
-          })),
-          teamB: [{ ...alliance(9), ships: [hull(587, 'Rifter', 3)] }],
+          teams: [
+            [1, 2, 3, 4, 5].map((id) => ({
+              ...alliance(id),
+              ships: [hull(12003, 'Zealot', 2)],
+            })),
+            [{ ...alliance(9), ships: [hull(587, 'Rifter', 3)] }],
+          ],
         }}
       />,
     );
@@ -278,26 +280,47 @@ describe('ReportListRow hull tiers', () => {
       <ReportListRow
         item={{
           ...item,
-          teamA: [
-            {
-              ...alliance(1),
-              ships: [
-                {
-                  count: 4,
-                  shipType: { id: 12003, name: 'Zealot', metaGroupId: 2 },
-                },
-                {
-                  count: 2,
-                  shipType: { id: 17738, name: 'Machariel', metaGroupId: 4 },
-                },
-              ],
-            },
+          teams: [
+            [
+              {
+                ...alliance(1),
+                ships: [
+                  {
+                    count: 4,
+                    shipType: { id: 12003, name: 'Zealot', metaGroupId: 2 },
+                  },
+                  {
+                    count: 2,
+                    shipType: { id: 17738, name: 'Machariel', metaGroupId: 4 },
+                  },
+                ],
+              },
+            ],
+            [],
           ],
-          teamB: [],
         }}
       />,
     );
     expect(container.querySelector('.from-tier-t2')).not.toBeNull();
     expect(container.querySelector('.from-tier-faction')).not.toBeNull();
+  });
+});
+
+describe('ReportListRow with more teams', () => {
+  it('shows every team, with vs between them', () => {
+    render(
+      <ReportListRow
+        item={{
+          ...item,
+          teams: [1, 2, 3].map((id) => [
+            { ...alliance(id), ships: [hull(587, 'Rifter', 1)] },
+          ]),
+        }}
+      />,
+    );
+    expect(screen.getByRole('list', { name: 'Team A ships' })).toBeTruthy();
+    expect(screen.getByRole('list', { name: 'Team B ships' })).toBeTruthy();
+    expect(screen.getByRole('list', { name: 'Team C ships' })).toBeTruthy();
+    expect(screen.getAllByText('vs')).toHaveLength(2);
   });
 });
