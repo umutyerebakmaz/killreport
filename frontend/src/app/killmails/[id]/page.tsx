@@ -11,6 +11,7 @@ import { killmailTrackEntries } from '@/utils/trackDialogEntries';
 import SummaryRow from '@/components/ui/SummaryRow';
 import PilotFlagBadges from '@/components/PilotFlagBadges/PilotFlagBadges';
 import { useCharacterFlagsQuery, useKillmailQuery } from '@/generated/graphql';
+import { battleReportNewUrl } from '@/utils/battleReport';
 import { formatEveDateTime, formatTimeAgo } from '@/utils/date';
 import { celestialName } from '@/utils/celestialName';
 import { formatDistance } from '@/utils/formatDistance';
@@ -141,6 +142,15 @@ export default function KillmailDetailPage({
                   </>
                 )}
               </button>
+              {km.solarSystem?.id && (
+                <Link
+                  href={battleReportNewUrl(km.solarSystem.id, km.killmailTime)}
+                  className="button button-secondary button-sm"
+                  prefetch={false}
+                >
+                  Battle Report
+                </Link>
+              )}
             </div>
             {signedIn && (
               <div className="pb-6">

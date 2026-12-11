@@ -1,0 +1,69 @@
+import type { HostilityEdge } from './team-split';
+
+/**
+ * A unit is what gets assigned to a team: an alliance, a corporation without
+ * an alliance, or a pilot in an NPC corporation (see
+ * docs/battle-report/rules.md). Only the ID that names the unit is set.
+ */
+export interface BattleUnit {
+  key: string;
+  allianceId: number | null;
+  corporationId: number | null;
+  characterId: number | null;
+  /** Distinct pilots whose unit this is; structures are not pilots. */
+  pilots: number;
+  iskLost: number;
+  shipsLost: number;
+  damageDealt: number;
+  /** Distinct kills the unit was on, as victim or attacker: its team-split size. */
+  involvedKills: number;
+}
+
+export interface BattlePilotShip {
+  /** 0 when the killmail does not name the attacker's ship. */
+  shipTypeId: number;
+  damageDealt: number;
+  /** Distinct kills the pilot was an attacker on in this ship. */
+  kills: number;
+  lossValue: number | null;
+  lossKillmailId: number | null;
+}
+
+export interface BattlePilot {
+  characterId: number;
+  unitKey: string;
+  corporationId: number;
+  allianceId: number | null;
+  ships: BattlePilotShip[];
+}
+
+export interface BattleShip {
+  unitKey: string;
+  shipTypeId: number;
+  pilots: number;
+  lost: number;
+  iskLost: number;
+}
+
+export interface BattleLoss {
+  killmailId: number;
+  time: string;
+  unitKey: string;
+  characterId: number | null;
+  corporationId: number;
+  allianceId: number | null;
+  shipTypeId: number;
+  value: number;
+}
+
+export interface BattleRaw {
+  killCount: number;
+  firstKillAt: string | null;
+  lastKillAt: string | null;
+  systemIds: number[];
+  units: BattleUnit[];
+  pilots: BattlePilot[];
+  ships: BattleShip[];
+  losses: BattleLoss[];
+  edges: HostilityEdge[];
+}

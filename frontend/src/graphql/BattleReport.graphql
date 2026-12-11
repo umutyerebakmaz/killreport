@@ -1,0 +1,203 @@
+query BattleReport($id: ID!) {
+  battleReport(id: $id) {
+    id
+    createdAt
+    ranges {
+      solarSystem {
+        id
+        name
+        securityStatus
+        constellation {
+          region {
+            id
+            name
+          }
+        }
+      }
+      start
+      end
+    }
+    summary {
+      killCount
+      pilotCount
+      iskLost
+      firstKillAt
+      lastKillAt
+    }
+    teams
+    canEdit
+    creator {
+      characterId
+      name
+    }
+    units {
+      key
+      alliance {
+        id
+        name
+        ticker
+      }
+      corporation {
+        id
+        name
+        ticker
+      }
+      character {
+        id
+        name
+      }
+      pilots
+      iskLost
+      shipsLost
+      damageDealt
+    }
+    pilots {
+      characterId
+      character {
+        id
+        name
+      }
+      unitKey
+      corporationId
+      corporation {
+        id
+        name
+        ticker
+      }
+      alliance {
+        id
+        name
+        ticker
+      }
+      ships {
+        shipType {
+          id
+          name
+        }
+        damageDealt
+        kills
+        lossValue
+        lossKillmailId
+      }
+    }
+    ships {
+      unitKey
+      shipType {
+        id
+        name
+      }
+      pilots
+      lost
+      iskLost
+    }
+    losses {
+      killmailId
+      time
+      unitKey
+      character {
+        id
+        name
+      }
+      corporationId
+      corporation {
+        id
+        name
+        ticker
+      }
+      alliance {
+        id
+        name
+        ticker
+      }
+      shipType {
+        id
+        name
+      }
+      value
+    }
+  }
+}
+
+mutation CreateBattleReport($ranges: [BattleReportRangeInput!]!) {
+  createBattleReport(ranges: $ranges) {
+    id
+  }
+}
+
+query BattleReports($page: Int) {
+  battleReports(page: $page) {
+    items {
+      id
+      createdAt
+      start
+      end
+      solarSystems {
+        id
+        name
+        securityStatus
+        constellation {
+          region {
+            id
+            name
+          }
+        }
+      }
+      teams {
+        ...BattleReportTeamUnitFields
+      }
+      kills
+      pilots
+      iskDestroyed
+      views
+    }
+    pageInfo {
+      currentPage
+      totalPages
+      totalCount
+      hasNextPage
+      hasPreviousPage
+    }
+  }
+}
+
+fragment BattleReportTeamUnitFields on BattleReportTeamUnit {
+  key
+  ships {
+    count
+    shipType {
+      id
+      name
+      metaGroupId
+      dogmaAttributes(ids: [422, 1692]) {
+        attribute_id
+        value
+      }
+    }
+  }
+  alliance {
+    id
+    name
+    ticker
+  }
+  corporation {
+    id
+    name
+    ticker
+  }
+  character {
+    id
+    name
+  }
+}
+
+mutation RecordBattleReportView($id: ID!) {
+  recordBattleReportView(id: $id)
+}
+
+mutation UpdateBattleReportTeams($id: ID!, $teams: [[String!]!]!) {
+  updateBattleReportTeams(id: $id, teams: $teams) {
+    id
+    teams
+    canEdit
+  }
+}

@@ -1,6 +1,11 @@
 'use client';
 
-import { eveImageUrl, type EveImageKind } from '@/utils/eveImageUrl';
+import {
+  eveImageUrl,
+  fetchSize,
+  servedSize,
+  type EveImageKind,
+} from '@/utils/eveImageUrl';
 import Image from 'next/image';
 import { useState, type CSSProperties } from 'react';
 
@@ -43,11 +48,13 @@ export type EveImageProps = {
 /**
  * Every image this app loads from the EVE image server.
  *
- * `unoptimized`, because the server already serves the exact size asked for:
- * routing it through `/_next/image` would spend CPU re-encoding what is
- * already right. What next/image is here for is the explicit width and height
- * — 56 of the 59 `<img>` elements this replaced had none, so every one of them
- * shifted its row as it loaded — and lazy loading.
+ * Never through `/_next/image`: the server already serves the exact size
+ * asked for, and re-encoding it would spend CPU on what is already right. A
+ * fixed size uses a loader that names the server's own URL, which is how it
+ * gets its 1x/2x srcset; a filled image is `unoptimized`. What next/image is
+ * here for is the explicit width and height — 56 of the 59 `<img>` elements
+ * this replaced had none, so every one of them shifted its row as it loaded —
+ * the srcset, and lazy loading.
  */
 export default function EveImage({
   kind,
@@ -106,9 +113,32 @@ export default function EveImage({
     );
   }
 
+  /*
+   * A fixed size gets a `1x, 2x` srcset from next/image through this loader:
+   * a standard display downloads the drawn size and shows it pixel for pixel,
+   * a retina one downloads twice it. Every display used to get twice the
+   * size, and a 1x screen drew a 64px icon scaled into 32px, which looks soft.
+   * The loader only names the server's own URL, so nothing passes through
+   * /_next/image.
+   */
+  const loader = ({ width }: { width: number }) =>
+    eveImageUrl({
+      kind,
+      id,
+      size,
+      singleton,
+      blueprint,
+      icon: isFallback,
+      // next/image offers candidates from its own width list, which jumps
+      // past powers of two (384 → 640). Up to the drawn size is the 1x copy,
+      // anything larger the 2x one, whatever width it was offered as.
+      fetch: width <= size ? servedSize(size) : fetchSize(size),
+    });
+
   return (
     <Image
       src={src}
+      loader={loader}
       alt={name}
       width={size}
       height={size}
@@ -117,7 +147,6 @@ export default function EveImage({
       priority={priority}
       onLoad={onLoad}
       onError={onError}
-      unoptimized
     />
   );
 }

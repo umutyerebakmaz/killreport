@@ -38,6 +38,7 @@ const { prismaMock, MODELS } = vi.hoisted(() => {
     'allianceSnapshot',
     'sovereigntyMapCurrent',
     'faction',
+    'user',
   ] as const;
   const prismaMock = Object.fromEntries(
     MODELS.map((name) => [name, { findMany: vi.fn(), groupBy: vi.fn() }]),
@@ -67,6 +68,10 @@ const { getKillmailLocations } = vi.hoisted(() => ({
 }));
 vi.mock('./killmail/killmail-location.service', () => ({
   getKillmailLocations,
+}));
+// The battle report raw data service reaches Redis the same way
+vi.mock('./battle-report/battle-report-data.service', () => ({
+  getBattleRaw: vi.fn(),
 }));
 // The stint stats service reaches Redis the same way
 vi.mock('./character/character-corporation-history.service', () => ({
@@ -699,6 +704,29 @@ describe('sovereigntySystemCountByAlliance loader', () => {
   });
 });
 
+describe('createUserByCharacterIdLoader', () => {
+  it('reads only the id and name, in key order, null for an unknown character', async () => {
+    prismaMock.user.findMany.mockResolvedValue([
+      { character_id: 2, character_name: 'Two' },
+      { character_id: 1, character_name: 'One' },
+    ]);
+    const loader = loaders.createUserByCharacterIdLoader();
+
+    const result = await Promise.all([1, 3, 2].map((id) => loader.load(id)));
+
+    expect(result).toEqual([
+      { characterId: 1, name: 'One' },
+      null,
+      { characterId: 2, name: 'Two' },
+    ]);
+    expect(prismaMock.user.findMany).toHaveBeenCalledTimes(1);
+    expect(prismaMock.user.findMany).toHaveBeenCalledWith({
+      where: { character_id: { in: [1, 3, 2] } },
+      select: { character_id: true, character_name: true },
+    });
+  });
+});
+
 describe('createDataLoaders', () => {
   it('builds every loader the resolvers expect', () => {
     const { loaders: ctx } = loaders.createDataLoaders();
@@ -709,6 +737,7 @@ describe('createDataLoaders', () => {
         'allianceSnapshot',
         'asteroidBeltsByPlanet',
         'attackers',
+        'battleReportRaw',
         'bloodline',
         'category',
         'character',
@@ -746,6 +775,7 @@ describe('createDataLoaders', () => {
         'typeDogmaAttributes',
         'typeDogmaEffects',
         'typesByGroup',
+        'userByCharacterId',
         'victim',
       ].sort(),
     );

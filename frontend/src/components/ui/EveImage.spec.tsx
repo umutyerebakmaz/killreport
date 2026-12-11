@@ -21,6 +21,16 @@ describe('EveImage', () => {
     );
   });
 
+  it('lets a standard display take the drawn size and a retina one twice it', () => {
+    render(<EveImage kind="type" id={12003} name="Zealot" size={32} />);
+
+    expect(screen.getByAltText('Zealot')).toHaveAttribute(
+      'srcset',
+      'https://images.evetech.net/types/12003/icon?size=32 1x, ' +
+        'https://images.evetech.net/types/12003/icon?size=64 2x',
+    );
+  });
+
   it('keeps the caller class', () => {
     render(
       <EveImage

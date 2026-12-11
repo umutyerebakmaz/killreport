@@ -1,5 +1,5 @@
-import { randomBytes } from 'node:crypto';
 import redis from '@services/redis';
+import { isReportId, newReportId } from '@services/report-id';
 import type { IntelResult } from './types';
 
 export type IntelReportTtl = 'ONE_HOUR' | 'ONE_DAY' | 'ONE_WEEK';
@@ -16,23 +16,6 @@ const TTL_SECONDS: Record<IntelReportTtl, number> = {
   ONE_DAY: 86400,
   ONE_WEEK: 604800,
 };
-
-const ID_LENGTH = 10;
-const ID_PATTERN = /^[0-9A-Za-z]{10}$/;
-const BASE62 = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
-/** The largest multiple of 62 below 256: bytes past it are dropped to keep every character equally likely. */
-const UNBIASED_LIMIT = 248;
-
-function newReportId(): string {
-  let id = '';
-  while (id.length < ID_LENGTH) {
-    for (const byte of randomBytes(16)) {
-      if (byte < UNBIASED_LIMIT && id.length < ID_LENGTH)
-        id += BASE62[byte % 62];
-    }
-  }
-  return id;
-}
 
 const reportKey = (id: string) => `intel:report:${id}`;
 
@@ -60,7 +43,7 @@ export async function saveIntelReport(
 export async function loadIntelReport(
   id: string,
 ): Promise<StoredIntelReport | null> {
-  if (!ID_PATTERN.test(id)) return null;
+  if (!isReportId(id)) return null;
   const value = await redis.get(reportKey(id));
   return value === null ? null : (JSON.parse(value) as StoredIntelReport);
 }

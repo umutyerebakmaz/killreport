@@ -288,7 +288,7 @@ export default function Calendar({ value, onSelect, min, max }: CalendarProps) {
                   onClick={() => !disabled && onSelect(cell.iso)}
                   className={`size-9 text-sm transition-colors ${
                     selected
-                      ? 'bg-blue-600 text-white'
+                      ? 'bg-accent text-accent-ink font-medium'
                       : disabled
                         ? 'text-gray-700 cursor-not-allowed'
                         : cell.inMonth

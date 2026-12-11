@@ -173,6 +173,14 @@ export const TTL_PER_SCHEMA_COORDINATE: Record<string, number> = {
   'Query.intelAnalysis': 0,
   'Query.intelReport': 0,
   'Query.characterFlags': 0,
+
+  // The response cache stays off while the feature is in development. The raw
+  // battle data has its own Redis cache in the data service
+  // (`battle-report:raw:{rangesHash}`, 300 s / 3600 s).
+  'Query.battleReport': 0,
+  // The list page caches itself in the list service
+  // (`battle-report:list:{page}`, 60 s).
+  'Query.battleReports': 0,
 };
 
 /**

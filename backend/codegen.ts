@@ -37,6 +37,28 @@ const config: CodegenConfig = {
             '@services/intel/types#IntelShipUse as IntelShipUseModel',
           IntelFlagCount:
             '@services/intel/types#IntelFlagCount as IntelFlagCountModel',
+          BattleReport:
+            '@services/battle-report/battle-report.service#StoredBattleReport as StoredBattleReportModel',
+          BattleReportRange:
+            '@services/battle-report/ranges#BattleRange as BattleRangeModel',
+          BattleReportUnit:
+            '@services/battle-report/types#BattleUnit as BattleUnitModel',
+          BattleReportPilot:
+            '@services/battle-report/types#BattlePilot as BattlePilotModel',
+          BattleReportPilotShip:
+            '@services/battle-report/types#BattlePilotShip as BattlePilotShipModel',
+          BattleReportShip:
+            '@services/battle-report/types#BattleShip as BattleShipModel',
+          BattleReportLoss:
+            '@services/battle-report/types#BattleLoss as BattleLossModel',
+          BattleReportList:
+            '@services/battle-report/battle-report-list.service#BattleReportListPage as BattleReportListPageModel',
+          BattleReportListItem:
+            '@services/battle-report/battle-report-list.service#BattleReportListItem as BattleReportListItemModel',
+          BattleReportTeamUnit:
+            '@services/battle-report/battle-report-list.service#TeamUnitRef as TeamUnitRefModel',
+          BattleReportUnitShip:
+            '@services/battle-report/battle-report-list.service#TeamUnitShip as TeamUnitShipModel',
         },
       },
     },

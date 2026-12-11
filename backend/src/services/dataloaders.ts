@@ -8,6 +8,9 @@ import {
   type KillmailLocation,
 } from './killmail/killmail-location.service';
 import { getKillmailPriceInfo } from './killmail/unit-prices.service';
+import { getBattleRaw } from './battle-report/battle-report-data.service';
+import type { StoredBattleReport } from './battle-report/battle-report.service';
+import type { BattleRaw } from './battle-report/types';
 import logger from './logger';
 import prisma from './prisma';
 import type { PriceInfo } from '@utils/unit-price';
@@ -479,6 +482,8 @@ export interface DataLoaderContext {
     killmailLocation: DataLoader<number, KillmailLocation | null>;
     killmailPrices: DataLoader<number, Map<number, PriceInfo>>;
     corporationHistoryStintStats: DataLoader<number, Map<number, StintStats>>;
+    battleReportRaw: DataLoader<StoredBattleReport, BattleRaw, string>;
+    userByCharacterId: DataLoader<number, UserName | null>;
   };
 }
 
@@ -527,6 +532,8 @@ export const createDataLoaders = (): DataLoaderContext => ({
     killmailLocation: createKillmailLocationLoader(),
     killmailPrices: createKillmailPricesLoader(),
     corporationHistoryStintStats: createCorporationHistoryStintStatsLoader(),
+    battleReportRaw: createBattleReportRawLoader(),
+    userByCharacterId: createUserByCharacterIdLoader(),
   },
 });
 
@@ -1336,3 +1343,42 @@ export const createPlanetLoader = () => {
     return planetIds.map((id) => map.get(id) || null);
   });
 };
+
+/**
+ * Battle Report raw data DataLoader: the numbers every field of one report
+ * reads are computed once per request, keyed by the report's ranges hash.
+ */
+export const createBattleReportRawLoader = () =>
+  new DataLoader<StoredBattleReport, BattleRaw, string>(
+    async (reports) =>
+      Promise.all(
+        reports.map((report) => getBattleRaw(report.ranges, new Date())),
+      ),
+    { cacheKeyFn: (report) => report.rangesHash },
+  );
+
+/** A logged-in character's ID and name, without anything else from users. */
+export interface UserName {
+  characterId: number;
+  name: string;
+}
+
+/**
+ * User name DataLoader: the name a character logged in with, for a battle
+ * report's creator. Reads only the two columns it needs; users also holds
+ * tokens.
+ */
+export const createUserByCharacterIdLoader = () =>
+  new DataLoader<number, UserName | null>(async (characterIds) => {
+    const users = await prisma.user.findMany({
+      where: { character_id: { in: [...characterIds] } },
+      select: { character_id: true, character_name: true },
+    });
+    const byId = new Map(
+      users.map((u) => [
+        u.character_id,
+        { characterId: u.character_id, name: u.character_name },
+      ]),
+    );
+    return characterIds.map((id) => byId.get(id) ?? null);
+  });

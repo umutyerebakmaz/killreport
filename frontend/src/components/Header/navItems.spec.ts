@@ -15,15 +15,19 @@ describe('NAV', () => {
       'ENTITIES',
       'LEADERBOARDS',
       'SOVEREIGNTY',
-      'INTEL',
+      'TOOLS',
     ]);
   });
 
-  it('links INTEL to the intel report page', () => {
-    expect(NAV.find((entry) => entry.label === 'INTEL')).toEqual({
-      label: 'INTEL',
-      href: '/intel',
-    });
+  it('gathers Intel and Battle Reports under TOOLS', () => {
+    const tools = NAV.filter(isNavGroup).find(
+      (group) => group.label === 'TOOLS',
+    );
+    expect(tools?.items.map((item) => [item.label, item.href])).toEqual([
+      ['INTEL', '/intel'],
+      ['BATTLE REPORTS', '/battle-reports'],
+    ]);
+    expect(tools?.match).toEqual(['/intel', '/battle-reports']);
   });
 
   it('opens KILLMAILS on the unfiltered list', () => {
