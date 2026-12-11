@@ -3,7 +3,7 @@ import {
   formatLossTime,
   spansMultipleUtcDays,
   pilotLabel,
-  type Side,
+  teamLetter,
   UNKNOWN_SHIP,
 } from '@/utils/battleReport';
 import { formatISK } from '@/utils/formatISK';
@@ -59,24 +59,26 @@ function LossList({ rows, withDate }: { rows: LossRow[]; withDate: boolean }) {
 
 export default function TimelineTab({
   losses,
+  grid,
 }: {
-  losses: Record<Side, LossRow[]>;
+  /** Losses per team, team A first. */
+  losses: LossRow[][];
+  /** The page's team grid classes, so columns line up with the team cards. */
+  grid: string;
 }) {
-  const withDate = spansMultipleUtcDays(
-    [...losses.a, ...losses.b].map((loss) => loss.time),
-  );
+  const withDate = spansMultipleUtcDays(losses.flat().map((loss) => loss.time));
   return (
     <div>
       <p className="px-4 py-2 text-xs text-ink-muted">Times are UTC.</p>
-      <div className="grid md:grid-cols-2 md:divide-x md:divide-white/10">
-        <div>
-          <h3 className="px-4 py-1 text-xs text-ink-muted">Team A losses</h3>
-          <LossList rows={losses.a} withDate={withDate} />
-        </div>
-        <div>
-          <h3 className="px-4 py-1 text-xs text-ink-muted">Team B losses</h3>
-          <LossList rows={losses.b} withDate={withDate} />
-        </div>
+      <div className={`grid ${grid} md:divide-x md:divide-white/10`}>
+        {losses.map((rows, index) => (
+          <div key={index}>
+            <h3 className="px-4 py-1 text-xs text-ink-muted">
+              Team {teamLetter(index)} losses
+            </h3>
+            <LossList rows={rows} withDate={withDate} />
+          </div>
+        ))}
       </div>
     </div>
   );

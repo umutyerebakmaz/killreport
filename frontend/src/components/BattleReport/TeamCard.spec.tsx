@@ -31,7 +31,13 @@ const units = [
 describe('TeamCard', () => {
   it('shows totals and unit names, with a fallback for unfetched entities', () => {
     render(
-      <TeamCard side="a" totals={totals} units={units} onMove={vi.fn()} />,
+      <TeamCard
+        index={0}
+        teamCount={2}
+        totals={totals}
+        units={units}
+        onMove={vi.fn()}
+      />,
     );
     expect(screen.getByText('Goonswarm')).toBeInTheDocument();
     expect(screen.getByText('Character 9')).toBeInTheDocument();
@@ -43,7 +49,8 @@ describe('TeamCard', () => {
   it('shows a dash when efficiency is unknown', () => {
     render(
       <TeamCard
-        side="b"
+        index={1}
+        teamCount={2}
         totals={{ ...totals, efficiency: null }}
         units={[]}
         onMove={vi.fn()}
@@ -52,10 +59,37 @@ describe('TeamCard', () => {
     expect(screen.getByText('-')).toBeInTheDocument();
   });
 
-  it('calls onMove with the unit key when its arrow is clicked', () => {
+  it('is titled by its letter', () => {
+    render(
+      <TeamCard
+        index={2}
+        teamCount={3}
+        totals={totals}
+        units={[]}
+        onMove={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole('heading', { name: 'Team C' })).toBeInTheDocument();
+  });
+
+  it('offers a move to every other team and calls onMove with its index', () => {
     const onMove = vi.fn();
-    render(<TeamCard side="a" totals={totals} units={units} onMove={onMove} />);
-    fireEvent.click(screen.getByRole('button', { name: /Move Goonswarm/ }));
-    expect(onMove).toHaveBeenCalledWith('alliance:1');
+    render(
+      <TeamCard
+        index={2}
+        teamCount={4}
+        totals={totals}
+        units={[units[0]]}
+        onMove={onMove}
+      />,
+    );
+    const moves = screen.getAllByRole('button', { name: /Move Goonswarm/ });
+    expect(moves.map((b) => b.getAttribute('aria-label'))).toEqual([
+      'Move Goonswarm to team A',
+      'Move Goonswarm to team B',
+      'Move Goonswarm to team D',
+    ]);
+    fireEvent.click(moves[2]);
+    expect(onMove).toHaveBeenCalledWith('alliance:1', 3);
   });
 });

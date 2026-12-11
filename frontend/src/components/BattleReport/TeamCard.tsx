@@ -2,12 +2,11 @@ import UnitImage from './UnitImage';
 import {
   sortUnits,
   unitLabel,
-  type Side,
+  teamLetter,
   type TeamTotals,
 } from '@/utils/battleReport';
 import { formatISK } from '@/utils/formatISK';
 import { formatPercent } from '@/utils/formatPercent';
-import { ArrowLeftIcon, ArrowRightIcon } from '@heroicons/react/24/outline';
 
 export interface TeamCardUnit {
   key: string;
@@ -21,28 +20,33 @@ export interface TeamCardUnit {
 }
 
 interface TeamCardProps {
-  side: Side;
+  /** Position of the team: 0 is team A. */
+  index: number;
+  /** How many teams the report shows, for the move buttons. */
+  teamCount: number;
   totals: TeamTotals;
   units: TeamCardUnit[];
-  /** Moves the unit to the other team; the page owns the state. */
-  onMove: (key: string) => void;
+  /** Moves the unit to team `target`; the page owns the state. */
+  onMove: (key: string, target: number) => void;
 }
 
 export default function TeamCard({
-  side,
+  index,
+  teamCount,
   totals,
   units,
   onMove,
 }: TeamCardProps) {
-  const other = side === 'a' ? 'B' : 'A';
-  const Arrow = side === 'a' ? ArrowRightIcon : ArrowLeftIcon;
+  const targets = Array.from({ length: teamCount }, (_, i) => i).filter(
+    (i) => i !== index,
+  );
   const sorted = sortUnits(units);
 
   return (
     <section className="border border-white/10 bg-surface">
       <header className="px-4 py-3 border-b border-white/10">
         <h2 className="mb-2 text-lg font-semibold text-white">
-          Team {side.toUpperCase()}
+          Team {teamLetter(index)}
         </h2>
         <dl className="grid grid-cols-3 gap-2 text-sm tabular-nums">
           <div>
@@ -91,15 +95,23 @@ export default function TeamCard({
                   {unit.shipsLost} ships lost
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => onMove(unit.key)}
-                aria-label={`Move ${name} to team ${other}`}
-                title={`Move to team ${other}`}
-                className="p-1 text-ink-muted hover:bg-surface-inset hover:text-white"
-              >
-                <Arrow className="size-5" />
-              </button>
+              <div className="flex shrink-0 gap-1">
+                {targets.map((target) => {
+                  const letter = teamLetter(target);
+                  return (
+                    <button
+                      key={target}
+                      type="button"
+                      onClick={() => onMove(unit.key, target)}
+                      aria-label={`Move ${name} to team ${letter}`}
+                      title={`Move to team ${letter}`}
+                      className="px-1.5 py-0.5 text-xs border border-white/10 text-ink-muted hover:bg-surface-inset hover:text-white"
+                    >
+                      {letter}
+                    </button>
+                  );
+                })}
+              </div>
             </li>
           );
         })}

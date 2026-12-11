@@ -8,21 +8,28 @@ import {
 } from '@/components/BattleReport';
 import Loader from '@/components/Loader/Loader';
 import SecurityStatus from '@/components/SecurityStatus/SecurityStatus';
+import EveImage from '@/components/ui/EveImage';
 import {
   useBattleReportQuery,
   useRecordBattleReportViewMutation,
+  useUpdateBattleReportTeamsMutation,
   type BattleReportQuery,
 } from '@/generated/graphql';
 import {
-  bySide,
+  addTeam,
+  byTeam,
   claimReportView,
   durationLabel,
   isoToDisplay,
   killTimeLabel,
   lossesByTeam,
+  MAX_TEAMS,
   moveUnit,
+  sameTeams,
   shipsByTeam,
+  teamLetter,
   teamTotals,
+  withoutEmptyTeams,
   type Teams,
 } from '@/utils/battleReport';
 import { formatISK } from '@/utils/formatISK';
@@ -32,6 +39,13 @@ import { useEffect, useState } from 'react';
 type Report = NonNullable<BattleReportQuery['battleReport']>;
 type TabId = 'pilots' | 'ships' | 'timeline';
 
+/** Columns per team count; literal strings so Tailwind sees every class. */
+const TEAM_GRID: Record<number, string> = {
+  2: 'md:grid-cols-2',
+  3: 'md:grid-cols-2 lg:grid-cols-3',
+  4: 'md:grid-cols-2 lg:grid-cols-4',
+};
+
 const TABS: { id: TabId; label: string }[] = [
   { id: 'pilots', label: 'Pilots' },
   { id: 'ships', label: 'Ships' },
@@ -39,19 +53,39 @@ const TABS: { id: TabId; label: string }[] = [
 ];
 
 function ReportView({ report }: { report: Report }) {
-  // The saved split is only the starting point; moves live on this screen.
-  const [teams, setTeams] = useState<Teams>({
-    a: report.teams.a,
-    b: report.teams.b,
-  });
+  // `saved` is what the server holds; `teams` is what this screen shows.
+  // Only the creator can make one the other.
+  const [saved, setSaved] = useState<Teams>(report.teams);
+  const [teams, setTeams] = useState<Teams>(report.teams);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [updateTeams, { loading: saving }] =
+    useUpdateBattleReportTeamsMutation();
+  const changed = !sameTeams(teams, saved);
+  const grid = TEAM_GRID[teams.length] ?? TEAM_GRID[2];
+
+  const save = async () => {
+    setSaveError(null);
+    try {
+      const result = await updateTeams({
+        variables: { id: report.id, teams: withoutEmptyTeams(teams) },
+      });
+      const next = result.data?.updateBattleReportTeams.teams;
+      if (next) {
+        setSaved(next);
+        setTeams(next);
+      }
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : String(error));
+    }
+  };
   const [tab, setTab] = useState<TabId>('pilots');
 
   const totals = teamTotals(report.units, teams);
-  const units = bySide(
+  const units = byTeam(
     report.units.map((u) => ({ ...u, unitKey: u.key })),
     teams,
   );
-  const pilots = bySide(report.pilots, teams);
+  const pilots = byTeam(report.pilots, teams);
   const ships = shipsByTeam(report.ships, teams);
   const losses = lossesByTeam(report.losses, teams);
   const duration = durationLabel(
@@ -65,6 +99,18 @@ function ReportView({ report }: { report: Report }) {
         <h1 className="mb-2 text-2xl font-semibold text-white">
           Battle report
         </h1>
+        {report.creator && (
+          <p className="flex items-center gap-2 mb-3 text-sm text-ink-muted">
+            Prepared by
+            <EveImage
+              kind="character"
+              id={report.creator.characterId}
+              name={report.creator.name}
+              size={32}
+            />
+            <span className="text-white">{report.creator.name}</span>
+          </p>
+        )}
         <ul className="mb-3 space-y-1 text-sm">
           {report.ranges.map((range, i) => (
             <li key={i} className="flex flex-wrap items-center gap-2">
@@ -115,14 +161,58 @@ function ReportView({ report }: { report: Report }) {
         </dl>
       </header>
 
-      <div className="grid gap-4 md:grid-cols-2">
-        {(['a', 'b'] as const).map((side) => (
+      <div className="flex flex-wrap items-center gap-3 text-sm">
+        {teams.length < MAX_TEAMS && (
+          <button
+            type="button"
+            onClick={() => setTeams((current) => addTeam(current))}
+            className="px-3 py-1 border border-white/10 text-ink-muted hover:bg-surface-inset hover:text-white"
+          >
+            Add team
+          </button>
+        )}
+        {changed && report.canEdit && (
+          <>
+            <button
+              type="button"
+              onClick={save}
+              disabled={saving}
+              className="px-3 py-1 text-white bg-orange-600 hover:bg-orange-500 disabled:opacity-50"
+            >
+              Save teams
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setTeams(saved);
+                setSaveError(null);
+              }}
+              className="px-3 py-1 border border-white/10 text-ink-muted hover:bg-surface-inset hover:text-white"
+            >
+              Undo
+            </button>
+          </>
+        )}
+        {changed && !report.canEdit && (
+          <span className="text-ink-muted">
+            Changes are not saved: only the report&apos;s creator can save
+            teams.
+          </span>
+        )}
+        {saveError && <span className="text-red-400">{saveError}</span>}
+      </div>
+
+      <div className={`grid gap-4 ${grid}`}>
+        {teams.map((_, index) => (
           <TeamCard
-            key={side}
-            side={side}
-            totals={totals[side]}
-            units={units[side]}
-            onMove={(key) => setTeams((current) => moveUnit(current, key))}
+            key={index}
+            index={index}
+            teamCount={teams.length}
+            totals={totals[index]}
+            units={units[index]}
+            onMove={(key, target) =>
+              setTeams((current) => moveUnit(current, key, target))
+            }
           />
         ))}
       </div>
@@ -148,18 +238,20 @@ function ReportView({ report }: { report: Report }) {
         </div>
         <div role="tabpanel">
           {tab === 'pilots' && (
-            <div className="grid md:grid-cols-2 md:divide-x md:divide-white/10">
-              <PilotsTab pilots={pilots.a} />
-              <PilotsTab pilots={pilots.b} />
+            <div className={`grid ${grid} md:divide-x md:divide-white/10`}>
+              {pilots.map((rows, index) => (
+                <PilotsTab key={index} pilots={rows} />
+              ))}
             </div>
           )}
           {tab === 'ships' && (
-            <div className="grid md:grid-cols-2 md:divide-x md:divide-white/10">
-              <ShipsTab ships={ships.a} />
-              <ShipsTab ships={ships.b} />
+            <div className={`grid ${grid} md:divide-x md:divide-white/10`}>
+              {ships.map((rows, index) => (
+                <ShipsTab key={index} ships={rows} />
+              ))}
             </div>
           )}
-          {tab === 'timeline' && <TimelineTab losses={losses} />}
+          {tab === 'timeline' && <TimelineTab losses={losses} grid={grid} />}
         </div>
       </section>
     </div>

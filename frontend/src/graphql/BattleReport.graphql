@@ -24,9 +24,11 @@ query BattleReport($id: ID!) {
       firstKillAt
       lastKillAt
     }
-    teams {
-      a
-      b
+    teams
+    canEdit
+    creator {
+      characterId
+      name
     }
     units {
       key
@@ -140,10 +142,7 @@ query BattleReports($page: Int) {
           }
         }
       }
-      teamA {
-        ...BattleReportTeamUnitFields
-      }
-      teamB {
+      teams {
         ...BattleReportTeamUnitFields
       }
       kills
@@ -193,4 +192,12 @@ fragment BattleReportTeamUnitFields on BattleReportTeamUnit {
 
 mutation RecordBattleReportView($id: ID!) {
   recordBattleReportView(id: $id)
+}
+
+mutation UpdateBattleReportTeams($id: ID!, $teams: [[String!]!]!) {
+  updateBattleReportTeams(id: $id, teams: $teams) {
+    id
+    teams
+    canEdit
+  }
 }
