@@ -1,9 +1,8 @@
-export type Side = 'a' | 'b';
+/** Teams as unit keys; index 0 is team A, 1 team B, and so on. */
+export type Teams = string[][];
 
-export interface Teams {
-  a: string[];
-  b: string[];
-}
+/** A report has at most this many teams. */
+export const MAX_TEAMS = 4;
 
 interface UnitTotals {
   key: string;
@@ -18,64 +17,79 @@ export interface TeamTotals {
   iskLost: number;
   shipsLost: number;
   damageDealt: number;
-  /** Enemy losses / (own + enemy losses); null when neither side lost ISK. */
+  /** Losses of every other team / all losses; null when nobody lost ISK. */
   efficiency: number | null;
 }
 
 const HOUR_MS = 60 * 60 * 1000;
 
-export function sideOf(teams: Teams, key: string): Side {
-  return teams.b.includes(key) ? 'b' : 'a';
+/** `A` for team 0, `B` for team 1, and so on. */
+export function teamLetter(index: number): string {
+  return String.fromCharCode(65 + index);
 }
 
-export function moveUnit(teams: Teams, key: string): Teams {
-  if (teams.b.includes(key)) {
-    return { a: [...teams.a, key], b: teams.b.filter((k) => k !== key) };
-  }
-  return { a: teams.a.filter((k) => k !== key), b: [...teams.b, key] };
+/** Moves a unit to team `target`; returns new teams, the input untouched. */
+export function moveUnit(teams: Teams, key: string, target: number): Teams {
+  return teams.map((team, index) => {
+    const rest = team.filter((k) => k !== key);
+    return index === target ? [...rest, key] : rest;
+  });
 }
 
-export function teamTotals(
-  units: UnitTotals[],
-  teams: Teams,
-): Record<Side, TeamTotals> {
-  const sums: Record<Side, Omit<TeamTotals, 'efficiency'>> = {
-    a: { pilots: 0, iskLost: 0, shipsLost: 0, damageDealt: 0 },
-    b: { pilots: 0, iskLost: 0, shipsLost: 0, damageDealt: 0 },
-  };
-  const placed = {
-    a: new Set(teams.a),
-    b: new Set(teams.b),
-  };
+/** Adds an empty team at the end, unless there are already MAX_TEAMS. */
+export function addTeam(teams: Teams): Teams {
+  return teams.length >= MAX_TEAMS ? teams : [...teams, []];
+}
+
+/** The teams to save: an empty team is not saved, later letters move up. */
+export function withoutEmptyTeams(teams: Teams): Teams {
+  return teams.filter((team) => team.length > 0);
+}
+
+/** Same teams in the same order; the order inside a team does not matter. */
+export function sameTeams(x: Teams, y: Teams): boolean {
+  if (x.length !== y.length) return false;
+  return x.every((team, index) => {
+    const other = new Set(y[index]);
+    return team.length === other.size && team.every((key) => other.has(key));
+  });
+}
+
+export function teamTotals(units: UnitTotals[], teams: Teams): TeamTotals[] {
+  const sums = teams.map(() => ({
+    pilots: 0,
+    iskLost: 0,
+    shipsLost: 0,
+    damageDealt: 0,
+  }));
+  const teamOf = new Map<string, number>();
+  teams.forEach((team, index) => team.forEach((key) => teamOf.set(key, index)));
   for (const unit of units) {
-    const side: Side | null = placed.a.has(unit.key)
-      ? 'a'
-      : placed.b.has(unit.key)
-        ? 'b'
-        : null;
-    if (!side) continue;
-    sums[side].pilots += unit.pilots;
-    sums[side].iskLost += unit.iskLost;
-    sums[side].shipsLost += unit.shipsLost;
-    sums[side].damageDealt += unit.damageDealt;
+    const index = teamOf.get(unit.key);
+    if (index === undefined) continue;
+    sums[index].pilots += unit.pilots;
+    sums[index].iskLost += unit.iskLost;
+    sums[index].shipsLost += unit.shipsLost;
+    sums[index].damageDealt += unit.damageDealt;
   }
-  const total = sums.a.iskLost + sums.b.iskLost;
-  return {
-    a: { ...sums.a, efficiency: total > 0 ? sums.b.iskLost / total : null },
-    b: { ...sums.b, efficiency: total > 0 ? sums.a.iskLost / total : null },
-  };
+  const total = sums.reduce((sum, team) => sum + team.iskLost, 0);
+  return sums.map((team) => ({
+    ...team,
+    efficiency: total > 0 ? (total - team.iskLost) / total : null,
+  }));
 }
 
-export function bySide<T extends { unitKey: string }>(
+/** Rows grouped by the team of their unit; rows of unplaced units are left out. */
+export function byTeam<T extends { unitKey: string }>(
   rows: T[],
   teams: Teams,
-): Record<Side, T[]> {
-  const result: Record<Side, T[]> = { a: [], b: [] };
-  const a = new Set(teams.a);
-  const b = new Set(teams.b);
+): T[][] {
+  const result: T[][] = teams.map(() => []);
+  const teamOf = new Map<string, number>();
+  teams.forEach((team, index) => team.forEach((key) => teamOf.set(key, index)));
   for (const row of rows) {
-    if (a.has(row.unitKey)) result.a.push(row);
-    else if (b.has(row.unitKey)) result.b.push(row);
+    const index = teamOf.get(row.unitKey);
+    if (index !== undefined) result[index].push(row);
   }
   return result;
 }
@@ -215,7 +229,7 @@ export interface ShipRow {
 }
 
 /**
- * One row per (team, hull): the per-unit rows of every unit on a side folded
+ * One row per (team, hull): the per-unit rows of every unit on a team folded
  * together, biggest ISK loss first. Unplaced units are left out.
  */
 export function shipsByTeam(
@@ -227,8 +241,7 @@ export function shipsByTeam(
     iskLost: number;
   }[],
   teams: Teams,
-): Record<Side, ShipRow[]> {
-  const sides = bySide(ships, teams);
+): ShipRow[][] {
   const fold = (rows: typeof ships): ShipRow[] => {
     const merged = new Map<string, ShipRow>();
     for (const row of rows) {
@@ -253,17 +266,16 @@ export function shipsByTeam(
       (x, y) => y.iskLost - x.iskLost || y.pilots - x.pilots,
     );
   };
-  return { a: fold(sides.a), b: fold(sides.b) };
+  return byTeam(ships, teams).map(fold);
 }
 
 /** Losses of each team, oldest first. */
 export function lossesByTeam<T extends { unitKey: string; time: string }>(
   losses: T[],
   teams: Teams,
-): Record<Side, T[]> {
-  const sides = bySide(losses, teams);
+): T[][] {
   const byTime = (x: T, y: T) => Date.parse(x.time) - Date.parse(y.time);
-  return { a: [...sides.a].sort(byTime), b: [...sides.b].sort(byTime) };
+  return byTeam(losses, teams).map((rows) => [...rows].sort(byTime));
 }
 
 /** ISO 8601 time -> `HH:mm:ss`, always in UTC. */

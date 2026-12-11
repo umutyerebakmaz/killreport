@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import {
   battleReportNewUrl,
-  bySide,
+  addTeam,
+  byTeam,
   claimReportView,
   displayToIso,
   durationLabel,
@@ -19,13 +20,15 @@ import {
   reportSpanLabel,
   splitForDisplay,
   shipsByTeam,
-  sideOf,
+  sameTeams,
+  teamLetter,
+  withoutEmptyTeams,
   sortPilots,
   teamTotals,
   unitLabel,
 } from './battleReport';
 
-const teams = { a: ['alliance:1', 'corporation:2'], b: ['alliance:3'] };
+const teams = [['alliance:1', 'corporation:2'], ['alliance:3']];
 const unit = (
   key: string,
   pilots: number,
@@ -45,61 +48,89 @@ describe('teamTotals', () => {
       ],
       teams,
     );
-    expect(totals.a).toMatchObject({
+    expect(totals[0]).toMatchObject({
       pilots: 15,
       iskLost: 150,
       shipsLost: 3,
       damageDealt: 1500,
     });
-    expect(totals.b).toMatchObject({
+    expect(totals[1]).toMatchObject({
       pilots: 7,
       iskLost: 300,
       shipsLost: 4,
       damageDealt: 700,
     });
-    expect(totals.a.efficiency).toBeCloseTo(300 / 450);
-    expect(totals.b.efficiency).toBeCloseTo(150 / 450);
+    expect(totals[0].efficiency).toBeCloseTo(300 / 450);
+    expect(totals[1].efficiency).toBeCloseTo(150 / 450);
   });
 
   it('gives 1 and 0 when only one side lost anything', () => {
     const totals = teamTotals([unit('alliance:3', 7, 300, 4, 0)], teams);
-    expect(totals.a.efficiency).toBe(1);
-    expect(totals.b.efficiency).toBe(0);
+    expect(totals[0].efficiency).toBe(1);
+    expect(totals[1].efficiency).toBe(0);
+  });
+
+  it('counts every other team as the enemy with three teams', () => {
+    const three = [['u1'], ['u2'], ['u3'], []];
+    const totals = teamTotals(
+      [
+        unit('u1', 1, 100, 1, 0),
+        unit('u2', 1, 300, 1, 0),
+        unit('u3', 1, 600, 1, 0),
+      ],
+      three,
+    );
+    expect(totals.map((t) => t.efficiency)).toEqual([0.9, 0.7, 0.4, 1]);
+    expect(totals[3].pilots).toBe(0);
   });
 
   it('gives null when neither side lost anything', () => {
     const totals = teamTotals([unit('alliance:1', 1, 0, 0, 5)], teams);
-    expect(totals.a.efficiency).toBeNull();
-    expect(totals.b.efficiency).toBeNull();
+    expect(totals[0].efficiency).toBeNull();
+    expect(totals[1].efficiency).toBeNull();
   });
 });
 
-describe('moveUnit and sideOf', () => {
-  it('moves a unit to the other team', () => {
-    const moved = moveUnit(teams, 'alliance:1');
-    expect(moved.a).toEqual(['corporation:2']);
-    expect(moved.b).toEqual(['alliance:3', 'alliance:1']);
-    expect(sideOf(moved, 'alliance:1')).toBe('b');
+describe('team editing', () => {
+  it('names teams by letter', () => {
+    expect(teamLetter(0)).toBe('A');
+    expect(teamLetter(2)).toBe('C');
   });
 
-  it('returns to the start after two moves and does not mutate', () => {
-    const back = moveUnit(moveUnit(teams, 'alliance:3'), 'alliance:3');
-    expect(back.a.slice().sort()).toEqual(teams.a.slice().sort());
-    expect(back.b).toEqual(teams.b);
-    expect(teams.b).toEqual(['alliance:3']);
+  it('moves a unit to the chosen team without mutating', () => {
+    expect(moveUnit([['x', 'y'], ['z']], 'y', 1)).toEqual([['x'], ['z', 'y']]);
+    expect(moveUnit([['x'], ['z'], []], 'x', 2)).toEqual([[], ['z'], ['x']]);
+    expect(teams).toEqual([['alliance:1', 'corporation:2'], ['alliance:3']]);
+    moveUnit(teams, 'alliance:3', 0);
+    expect(teams[1]).toEqual(['alliance:3']);
+  });
+
+  it('adds an empty team, up to four', () => {
+    expect(addTeam([['x'], ['y']])).toEqual([['x'], ['y'], []]);
+    expect(addTeam([['a'], ['b'], ['c'], ['d']])).toHaveLength(4);
+  });
+
+  it('drops empty teams for saving', () => {
+    expect(withoutEmptyTeams([['x'], [], ['y']])).toEqual([['x'], ['y']]);
+  });
+
+  it('compares teams in order, ignoring order inside a team', () => {
+    expect(sameTeams([['x', 'y'], ['z']], [['y', 'x'], ['z']])).toBe(true);
+    expect(sameTeams([['x'], ['z']], [['z'], ['x']])).toBe(false);
+    expect(sameTeams([['x'], ['z']], [['x'], ['z'], []])).toBe(false);
   });
 });
 
-describe('bySide', () => {
+describe('byTeam', () => {
   it('splits rows by their unit key', () => {
     const rows = [
       { unitKey: 'alliance:1' },
       { unitKey: 'alliance:3' },
       { unitKey: 'alliance:99' },
     ];
-    const split = bySide(rows, teams);
-    expect(split.a).toEqual([rows[0]]);
-    expect(split.b).toEqual([rows[1]]);
+    const split = byTeam(rows, teams);
+    expect(split[0]).toEqual([rows[0]]);
+    expect(split[1]).toEqual([rows[1]]);
   });
 });
 
@@ -265,10 +296,10 @@ describe('shipsByTeam', () => {
       },
     ];
     const result = shipsByTeam(rows, teams);
-    expect(result.a).toEqual([
+    expect(result[0]).toEqual([
       { shipTypeId: 1, name: 'Rifter', pilots: 5, lost: 3, iskLost: 30 },
     ]);
-    expect(result.b).toEqual([
+    expect(result[1]).toEqual([
       {
         shipTypeId: null,
         name: 'Unknown ship',
@@ -290,11 +321,11 @@ describe('lossesByTeam and time helpers', () => {
       ],
       teams,
     );
-    expect(result.a.map((l) => l.time)).toEqual([
+    expect(result[0].map((l) => l.time)).toEqual([
       '2026-12-08T12:01:00Z',
       '2026-12-08T12:05:00Z',
     ]);
-    expect(result.b).toHaveLength(1);
+    expect(result[1]).toHaveLength(1);
   });
   it('formats UTC time and duration', () => {
     expect(isoToUtcTime('2026-12-08T12:05:09Z')).toBe('12:05:09');
