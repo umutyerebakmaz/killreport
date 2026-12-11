@@ -16,6 +16,7 @@ import {
   battleStats,
   createBattleReport,
   loadBattleReport,
+  recordBattleReportView,
   resolveTeams,
   syncBattleReportStats,
   unitShips,
@@ -289,5 +290,25 @@ describe('unitShips', () => {
     const r = raw([]);
     r.ships = [ship('alliance:1', 0, 3), ship('alliance:1', 587, 1)];
     expect(unitShips(r)).toEqual({ 'alliance:1': [[587, 1]] });
+  });
+});
+
+describe('recordBattleReportView', () => {
+  it('adds one view to the report in a single update', async () => {
+    prisma.$executeRaw.mockResolvedValueOnce(1);
+    await expect(recordBattleReportView('abcDEF1234')).resolves.toBe(true);
+    expect(prisma.$executeRaw).toHaveBeenCalledTimes(1);
+    const sql = (prisma.$executeRaw.mock.calls[0][0] as string[]).join('?');
+    expect(sql).toMatch(/views = views \+ 1/);
+  });
+
+  it('reports false for an id no report has', async () => {
+    prisma.$executeRaw.mockResolvedValueOnce(0);
+    await expect(recordBattleReportView('zzzzzzzzzz')).resolves.toBe(false);
+  });
+
+  it('writes nothing for an id that cannot be a report id', async () => {
+    await expect(recordBattleReportView('../etc')).resolves.toBe(false);
+    expect(prisma.$executeRaw).not.toHaveBeenCalled();
   });
 });

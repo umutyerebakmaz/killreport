@@ -32,6 +32,7 @@ const row = (
   pilots: 269,
   isk_destroyed: 12.76e9,
   unit_ships: { 'alliance:1': [[587, 3]] },
+  views: 12,
   ...stats,
 });
 
@@ -124,6 +125,13 @@ describe('listBattleReports', () => {
     expect(page.items[0].ranges[0].start).toEqual(
       new Date('2026-12-05T15:00:00.000Z'),
     );
+  });
+});
+
+describe('listBattleReports views', () => {
+  it('carries the view count through', async () => {
+    const [item] = (await listBattleReports(1)).items;
+    expect(item.views).toBe(12);
   });
 });
 

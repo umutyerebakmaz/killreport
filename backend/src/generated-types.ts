@@ -262,6 +262,8 @@ export type BattleReportListItem = {
   teamA: Array<BattleReportTeamUnit>;
   /** Team B's units, in saved order. */
   teamB: Array<BattleReportTeamUnit>;
+  /** Times the report page was opened, once per browser session. */
+  views: Scalars['Int']['output'];
 };
 
 /** One ship lost in a Battle Report. */
@@ -1479,6 +1481,12 @@ export type Mutation = {
   login: AuthUrl;
   /** Ends this session and clears the cookie */
   logout: Scalars['Boolean']['output'];
+  /**
+   * Counts one view of a report. The report page calls it once per browser
+   * session; nothing about the visitor is stored. False when no report has
+   * the ID.
+   */
+  recordBattleReportView: Scalars['Boolean']['output'];
   refreshCharacter: RefreshCharacterResult;
   /** Gets a fresh EVE access token using the session cookie */
   refreshSession: AuthPayload;
@@ -1543,6 +1551,11 @@ export type MutationCreateUserArgs = {
 
 export type MutationLoginArgs = {
   returnTo?: InputMaybe<Scalars['String']['input']>;
+};
+
+
+export type MutationRecordBattleReportViewArgs = {
+  id: Scalars['ID']['input'];
 };
 
 
@@ -3770,6 +3783,7 @@ export type BattleReportListItemResolvers<ContextType = any, ParentType extends 
   start?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   teamA?: Resolver<Array<ResolversTypes['BattleReportTeamUnit']>, ParentType, ContextType>;
   teamB?: Resolver<Array<ResolversTypes['BattleReportTeamUnit']>, ParentType, ContextType>;
+  views?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
 };
 
 export type BattleReportLossResolvers<ContextType = any, ParentType extends ResolversParentTypes['BattleReportLoss'] = ResolversParentTypes['BattleReportLoss']> = {
@@ -4418,6 +4432,7 @@ export type MutationResolvers<ContextType = any, ParentType extends ResolversPar
   createUser?: Resolver<ResolversTypes['CreateUserPayload'], ParentType, ContextType, RequireFields<MutationCreateUserArgs, 'input'>>;
   login?: Resolver<ResolversTypes['AuthUrl'], ParentType, ContextType, Partial<MutationLoginArgs>>;
   logout?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  recordBattleReportView?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType, RequireFields<MutationRecordBattleReportViewArgs, 'id'>>;
   refreshCharacter?: Resolver<ResolversTypes['RefreshCharacterResult'], ParentType, ContextType, RequireFields<MutationRefreshCharacterArgs, 'characterId'>>;
   refreshSession?: Resolver<ResolversTypes['AuthPayload'], ParentType, ContextType>;
   removeDiscordWebhook?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType, RequireFields<MutationRemoveDiscordWebhookArgs, 'id' | 'type'>>;

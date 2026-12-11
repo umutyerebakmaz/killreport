@@ -167,6 +167,18 @@ export async function syncBattleReportStats(
   }
 }
 
+/**
+ * Counts one view of a report. The page calls it once per browser session,
+ * so a reload does not count again; nothing about the visitor is stored.
+ * False when no report has the id.
+ */
+export async function recordBattleReportView(id: string): Promise<boolean> {
+  if (!isReportId(id)) return false;
+  const updated = await prisma.$executeRaw`
+    UPDATE battle_reports SET views = views + 1 WHERE id = ${id}`;
+  return updated > 0;
+}
+
 export async function loadBattleReport(
   id: string,
 ): Promise<StoredBattleReport | null> {

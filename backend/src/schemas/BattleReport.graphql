@@ -23,6 +23,13 @@ extend type Mutation {
   outside the limits.
   """
   createBattleReport(ranges: [BattleReportRangeInput!]!): BattleReport!
+
+  """
+  Counts one view of a report. The report page calls it once per browser
+  session; nothing about the visitor is stored. False when no report has
+  the ID.
+  """
+  recordBattleReportView(id: ID!): Boolean!
 }
 
 "One time range of a Battle Report, in a single solar system."
@@ -208,6 +215,8 @@ type BattleReportListItem {
   pilots: Int
   "Value of every ship and structure lost, in ISK; null like kills."
   iskDestroyed: Float
+  "Times the report page was opened, once per browser session."
+  views: Int!
 }
 
 "A unit of a saved team: exactly one of alliance, corporation or character is meant."

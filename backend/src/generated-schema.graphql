@@ -235,6 +235,9 @@ type BattleReportListItem {
 
   """Team B's units, in saved order."""
   teamB: [BattleReportTeamUnit!]!
+
+  """Times the report page was opened, once per browser session."""
+  views: Int!
 }
 
 """One ship lost in a Battle Report."""
@@ -1545,6 +1548,13 @@ type Mutation {
 
   """Ends this session and clears the cookie"""
   logout: Boolean!
+
+  """
+  Counts one view of a report. The report page calls it once per browser
+  session; nothing about the visitor is stored. False when no report has
+  the ID.
+  """
+  recordBattleReportView(id: ID!): Boolean!
   refreshCharacter(characterId: Int!): RefreshCharacterResult!
 
   """Gets a fresh EVE access token using the session cookie"""

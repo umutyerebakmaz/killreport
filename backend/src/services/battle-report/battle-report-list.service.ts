@@ -25,6 +25,8 @@ export interface BattleReportListItem {
   iskDestroyed: number | null;
   /** Hulls per unit key; null like the totals until the report is read. */
   unitShips: UnitShips | null;
+  /** Report page opens, once per browser session. */
+  views: number;
 }
 
 export interface BattleReportListPage {
@@ -114,6 +116,7 @@ export async function listBattleReports(
         pilots: true,
         isk_destroyed: true,
         unit_ships: true,
+        views: true,
       },
     }),
     prisma.battleReport.count(),
@@ -131,6 +134,7 @@ export async function listBattleReports(
       pilots: row.pilots,
       iskDestroyed: row.isk_destroyed,
       unitShips: row.unit_ships as unknown as UnitShips | null,
+      views: row.views,
     })),
     currentPage,
     totalPages: Math.ceil(totalCount / BATTLE_REPORT_PAGE_SIZE),

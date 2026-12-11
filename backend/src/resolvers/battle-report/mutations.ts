@@ -1,5 +1,8 @@
 import type { MutationResolvers } from '@generated-types';
-import { createBattleReport } from '@services/battle-report/battle-report.service';
+import {
+  createBattleReport,
+  recordBattleReportView,
+} from '@services/battle-report/battle-report.service';
 
 export const battleReportMutations: MutationResolvers = {
   createBattleReport: (_, { ranges }) =>
@@ -11,4 +14,5 @@ export const battleReportMutations: MutationResolvers = {
       })),
       new Date(),
     ),
+  recordBattleReportView: (_, { id }) => recordBattleReportView(id),
 };
