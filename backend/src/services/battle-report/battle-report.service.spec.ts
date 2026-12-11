@@ -220,6 +220,13 @@ describe('updateBattleReportTeams', () => {
   const THREE = [['alliance:1'], ['alliance:2'], ['corporation:3']];
 
   beforeEach(() => {
+    data.getBattleRaw.mockResolvedValue(
+      raw([
+        unit('alliance:1', 3),
+        unit('alliance:2', 2),
+        unit('corporation:3', 1),
+      ]),
+    );
     prisma.battleReport.findUnique.mockResolvedValue(SAVED);
     prisma.battleReport.update.mockImplementation(
       async ({ data: changes }: { data: Record<string, unknown> }) => ({
@@ -239,8 +246,43 @@ describe('updateBattleReportTeams', () => {
     });
     expect(list.invalidateBattleReportListPage).toHaveBeenCalledWith(
       'abcDEF1234',
-      NOW,
     );
+  });
+
+  it('is BAD_USER_INPUT for a unit that is not in the report', async () => {
+    await expect(
+      updateBattleReportTeams(
+        'abcDEF1234',
+        [['alliance:1'], ['alliance:2', 'alliance:99']],
+        777,
+      ),
+    ).rejects.toMatchObject({
+      extensions: { code: 'BAD_USER_INPUT' },
+      message: expect.stringContaining('alliance:99'),
+    });
+    expect(prisma.battleReport.update).not.toHaveBeenCalled();
+  });
+
+  it('accepts a saved unit that is no longer in the data', async () => {
+    prisma.battleReport.findUnique.mockResolvedValue({
+      ...SAVED,
+      teams: [['alliance:1', 'alliance:9'], ['alliance:2']],
+    });
+    const teams = [['alliance:1'], ['alliance:2'], ['alliance:9']];
+
+    await expect(
+      updateBattleReportTeams('abcDEF1234', teams, 777),
+    ).resolves.toMatchObject({ teams });
+  });
+
+  it('still reports the save when clearing the list page fails', async () => {
+    list.invalidateBattleReportListPage.mockRejectedValueOnce(
+      new Error('redis down'),
+    );
+
+    await expect(
+      updateBattleReportTeams('abcDEF1234', THREE, 777),
+    ).resolves.toMatchObject({ teams: THREE });
   });
 
   it('is FORBIDDEN for another character', async () => {

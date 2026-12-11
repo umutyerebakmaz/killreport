@@ -236,11 +236,28 @@ export async function updateBattleReportTeams(
     throw forbidden("Only the report's creator can change its teams");
   const problem = teamsProblem(teams);
   if (problem) throw badInput(problem);
+  // Only units of this fight: the ones in its killmails now, and saved ones
+  // that have since dropped out. Any other key would show on the public list
+  // but never on the report itself.
+  const stored = toStored(row);
+  const raw = await getBattleRaw(stored.ranges, new Date());
+  const known = new Set([
+    ...raw.units.map((u) => u.key),
+    ...stored.teams.flat(),
+  ]);
+  const stranger = teams.flat().find((key) => !known.has(key));
+  if (stranger) throw badInput(`Not in this report: ${stranger}`);
 
   const updated = await prisma.battleReport.update({
     where: { id },
     data: { teams },
   });
-  await invalidateBattleReportListPage(id, updated.created_at);
+  // The teams are saved; a list that stays stale until its TTL is not worth
+  // failing the save over.
+  try {
+    await invalidateBattleReportListPage(id);
+  } catch (error) {
+    logger.warn(`Battle report ${id}: list page not cleared`, { error });
+  }
   return toStored(updated);
 }

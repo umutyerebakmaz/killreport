@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { prisma, redis } = vi.hoisted(() => ({
-  prisma: { battleReport: { findMany: vi.fn(), count: vi.fn() } },
+  prisma: {
+    battleReport: { findMany: vi.fn(), count: vi.fn() },
+    $queryRaw: vi.fn(),
+  },
   redis: { get: vi.fn(), setex: vi.fn(), del: vi.fn() },
 }));
 
@@ -144,25 +147,33 @@ describe('listBattleReports hulls', () => {
 });
 
 describe('invalidateBattleReportListPage', () => {
-  it('clears the page the report is on, counting newer reports first', async () => {
-    prisma.battleReport.count.mockResolvedValue(29);
+  it('clears the page the report is on, counting newer reports in SQL', async () => {
+    prisma.$queryRaw.mockResolvedValue([{ before: 29 }]);
 
-    await invalidateBattleReportListPage('0sjPh7M5aU', CREATED);
+    await invalidateBattleReportListPage('0sjPh7M5aU');
 
-    expect(prisma.battleReport.count).toHaveBeenCalledWith({
-      where: {
-        OR: [
-          { created_at: { gt: CREATED } },
-          { created_at: CREATED, id: { lt: '0sjPh7M5aU' } },
-        ],
-      },
-    });
+    // The row's own created_at is read in SQL: a JS Date would cut its
+    // microseconds and count the report as newer than itself.
+    const sql = prisma.$queryRaw.mock.calls[0][0].join('?');
+    expect(sql).toMatch(/SELECT created_at FROM battle_reports WHERE id = \?/);
+    expect(prisma.$queryRaw.mock.calls[0]).toContain('0sjPh7M5aU');
     expect(redis.del).toHaveBeenCalledWith('battle-report:list:2');
   });
 
   it('clears page 1 for the newest report', async () => {
-    prisma.battleReport.count.mockResolvedValue(0);
-    await invalidateBattleReportListPage('0sjPh7M5aU', CREATED);
+    prisma.$queryRaw.mockResolvedValue([{ before: 0 }]);
+    await invalidateBattleReportListPage('0sjPh7M5aU');
     expect(redis.del).toHaveBeenCalledWith('battle-report:list:1');
+  });
+
+  it('clears page 1 for the 25th report and page 2 for the 26th', async () => {
+    prisma.$queryRaw.mockResolvedValueOnce([{ before: 24 }]);
+    await invalidateBattleReportListPage('0sjPh7M5aU');
+    prisma.$queryRaw.mockResolvedValueOnce([{ before: 25 }]);
+    await invalidateBattleReportListPage('0sjPh7M5aU');
+    expect(redis.del.mock.calls).toEqual([
+      ['battle-report:list:1'],
+      ['battle-report:list:2'],
+    ]);
   });
 });

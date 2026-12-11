@@ -149,20 +149,19 @@ export async function listBattleReports(
  * Clears the cached list page a report is on, so a change to its teams
  * reaches the list at once instead of after the page's TTL. The page is
  * found the way the list orders reports, newest first and then by id; no
- * key scan.
+ * key scan. The report's own created_at is read in SQL: a JS Date keeps only
+ * milliseconds, and against the stored microseconds the report would count
+ * as newer than itself.
  */
 export async function invalidateBattleReportListPage(
   id: string,
-  createdAt: Date,
 ): Promise<void> {
-  const before = await prisma.battleReport.count({
-    where: {
-      OR: [
-        { created_at: { gt: createdAt } },
-        { created_at: createdAt, id: { lt: id } },
-      ],
-    },
-  });
+  const [{ before }] = await prisma.$queryRaw<{ before: number }[]>`
+    WITH self AS (SELECT created_at FROM battle_reports WHERE id = ${id})
+    SELECT count(*)::int AS before
+    FROM battle_reports, self
+    WHERE battle_reports.created_at > self.created_at
+      OR (battle_reports.created_at = self.created_at AND battle_reports.id < ${id})`;
   const page = Math.floor(before / BATTLE_REPORT_PAGE_SIZE) + 1;
   await redis.del(`battle-report:list:${page}`);
 }
