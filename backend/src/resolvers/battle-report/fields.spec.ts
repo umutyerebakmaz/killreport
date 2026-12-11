@@ -56,10 +56,11 @@ const report = {
   createdAt: new Date('2026-12-06T00:00:00Z'),
   ranges: [],
   rangesHash: 'h',
-  teams: { a: ['alliance:1'], b: [] as string[] },
+  teams: [['alliance:1'], []] as string[][],
+  creatorCharacterId: 777 as number | null,
 };
 
-function context(rawData: object = raw) {
+function context(rawData: object = raw, characterId: number | null = null) {
   return {
     loaders: {
       battleReportRaw: { load: vi.fn(async () => rawData) },
@@ -80,7 +81,11 @@ function context(rawData: object = raw) {
       },
       type: { load: vi.fn(async (id: number) => ({ id })) },
       solarSystem: { load: vi.fn(async (id: number) => ({ id })) },
+      userByCharacterId: {
+        load: vi.fn(async (id: number) => ({ characterId: id, name: 'Pilot' })),
+      },
     },
+    user: characterId === null ? undefined : { characterId },
   };
 }
 
@@ -98,11 +103,8 @@ describe('battleReportFields', () => {
 
   it('places a unit that appeared after saving and keeps the saved team', async () => {
     const teams = await call(battleReportFields.teams, report, context());
-    expect(teams.a).toContain('alliance:1');
-    expect([...teams.a, ...teams.b].sort()).toEqual([
-      'alliance:1',
-      'alliance:2',
-    ]);
+    expect(teams[0]).toContain('alliance:1');
+    expect(teams.flat().sort()).toEqual(['alliance:1', 'alliance:2']);
   });
 
   it('counts pilots in the summary from the pilot list', async () => {
@@ -114,6 +116,46 @@ describe('battleReportFields', () => {
       firstKillAt: raw.firstKillAt,
       lastKillAt: raw.lastKillAt,
     });
+  });
+
+  it('lets only the creator edit', () => {
+    expect(call(battleReportFields.canEdit, report, context(raw, 777))).toBe(
+      true,
+    );
+    expect(call(battleReportFields.canEdit, report, context(raw, 778))).toBe(
+      false,
+    );
+    expect(call(battleReportFields.canEdit, report, context(raw, null))).toBe(
+      false,
+    );
+    expect(
+      call(
+        battleReportFields.canEdit,
+        { ...report, creatorCharacterId: null },
+        context(raw, 777),
+      ),
+    ).toBe(false);
+  });
+
+  it('names the creator through the users loader', async () => {
+    const ctx = context();
+    expect(await call(battleReportFields.creator, report, ctx)).toEqual({
+      characterId: 777,
+      name: 'Pilot',
+    });
+    expect(ctx.loaders.userByCharacterId.load).toHaveBeenCalledWith(777);
+  });
+
+  it('has no creator on a report saved before ownership', async () => {
+    const ctx = context();
+    expect(
+      await call(
+        battleReportFields.creator,
+        { ...report, creatorCharacterId: null },
+        ctx,
+      ),
+    ).toBeNull();
+    expect(ctx.loaders.userByCharacterId.load).not.toHaveBeenCalled();
   });
 
   it('formats createdAt as an ISO string', () => {
@@ -230,10 +272,7 @@ const listItem = {
       end: new Date('2026-12-05T12:30:00Z'),
     },
   ],
-  teams: {
-    a: ['alliance:1', 'corporation:2', 'character:3'],
-    b: [] as string[],
-  },
+  teams: [['alliance:1', 'corporation:2', 'character:3'], ['alliance:4']],
   kills: null,
   pilots: null,
   iskDestroyed: null,
@@ -262,41 +301,39 @@ describe('battleReportListItemFields', () => {
   });
 
   it('turns team keys into units with only their own id set', () => {
-    expect(call(battleReportListItemFields.teamA, listItem, context())).toEqual(
-      [
-        {
-          key: 'alliance:1',
-          allianceId: 1,
-          corporationId: null,
-          characterId: null,
-          ships: [{ shipTypeId: 587, count: 3 }],
-        },
-        {
-          key: 'corporation:2',
-          allianceId: null,
-          corporationId: 2,
-          characterId: null,
-          ships: [],
-        },
-        {
-          key: 'character:3',
-          allianceId: null,
-          corporationId: null,
-          characterId: 3,
-          ships: [],
-        },
-      ],
-    );
-    expect(call(battleReportListItemFields.teamB, listItem, context())).toEqual(
-      [],
-    );
+    const teams = call(battleReportListItemFields.teams, listItem, context());
+    expect(teams).toHaveLength(2);
+    expect(teams[0]).toEqual([
+      {
+        key: 'alliance:1',
+        allianceId: 1,
+        corporationId: null,
+        characterId: null,
+        ships: [{ shipTypeId: 587, count: 3 }],
+      },
+      {
+        key: 'corporation:2',
+        allianceId: null,
+        corporationId: 2,
+        characterId: null,
+        ships: [],
+      },
+      {
+        key: 'character:3',
+        allianceId: null,
+        corporationId: null,
+        characterId: 3,
+        ships: [],
+      },
+    ]);
+    expect(teams[1].map((u: { key: string }) => u.key)).toEqual(['alliance:4']);
   });
 });
 
 describe('hulls of a report whose totals are not stored yet', () => {
   it('gives every unit an empty ship list', () => {
-    const [unit] = call(
-      battleReportListItemFields.teamA,
+    const [[unit]] = call(
+      battleReportListItemFields.teams,
       { ...listItem, unitShips: null },
       context(),
     );

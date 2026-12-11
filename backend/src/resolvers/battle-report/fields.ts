@@ -85,6 +85,13 @@ export const battleReportFields: BattleReportResolvers = {
   },
   teams: async (parent, _, context) =>
     resolveTeams(parent.teams, await rawOf(parent, context)),
+  canEdit: (parent, _, context) =>
+    parent.creatorCharacterId !== null &&
+    context.user?.characterId === parent.creatorCharacterId,
+  creator: (parent, _, context) =>
+    parent.creatorCharacterId === null
+      ? null
+      : context.loaders.userByCharacterId.load(parent.creatorCharacterId),
   units: async (parent, _, context) => (await rawOf(parent, context)).units,
   pilots: async (parent, _, context) => (await rawOf(parent, context)).pilots,
   ships: async (parent, _, context) => (await rawOf(parent, context)).ships,
@@ -161,10 +168,10 @@ export const battleReportListItemFields: BattleReportListItemResolvers = {
         context.loaders.solarSystem.load(id),
       ),
     ),
-  teamA: (parent) =>
-    parent.teams.a.map((key) => teamUnitRef(key, parent.unitShips?.[key])),
-  teamB: (parent) =>
-    parent.teams.b.map((key) => teamUnitRef(key, parent.unitShips?.[key])),
+  teams: (parent) =>
+    parent.teams.map((team) =>
+      team.map((key) => teamUnitRef(key, parent.unitShips?.[key])),
+    ),
 };
 
 export const battleReportUnitShipFields: BattleReportUnitShipResolvers = {

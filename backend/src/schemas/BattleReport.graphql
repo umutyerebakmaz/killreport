@@ -18,9 +18,10 @@ extend type Mutation {
   Saves a Battle Report for one to ten time ranges (UTC, all within one
   24-hour window from the earliest start to the latest end, 1 to 5000
   killmails). Ranges that overlap in the same system are
-  merged, and the same ranges always return the same report. Fails with
-  BAD_USER_INPUT on invalid ranges, an unknown solar system or a kill count
-  outside the limits.
+  merged, and the same ranges always return the same report, whoever asks.
+  Requires login: a new report belongs to the character who created it.
+  Fails with UNAUTHENTICATED without login, and with BAD_USER_INPUT on invalid
+  ranges, an unknown solar system or a kill count outside the limits.
   """
   createBattleReport(ranges: [BattleReportRangeInput!]!): BattleReport!
 
@@ -30,6 +31,15 @@ extend type Mutation {
   the ID.
   """
   recordBattleReportView(id: ID!): Boolean!
+
+  """
+  Saves a report's teams: two to four, none empty, each unit on one team
+  only, in team order (A first). Only the report's creator may: fails with
+  UNAUTHENTICATED without login, FORBIDDEN for anyone else and on reports
+  saved before reports had a creator, NOT_FOUND for an unknown report and
+  BAD_USER_INPUT for teams that break the rules.
+  """
+  updateBattleReportTeams(id: ID!, teams: [[String!]!]!): BattleReport!
 }
 
 "One time range of a Battle Report, in a single solar system."
@@ -42,7 +52,7 @@ input BattleReportRangeInput {
   end: String!
 }
 
-"A saved Battle Report: killmails of a fight, split into two teams."
+"A saved Battle Report: killmails of a fight, split into two to four teams."
 type BattleReport {
   "Identifier used in the report's link."
   id: ID!
@@ -52,8 +62,15 @@ type BattleReport {
   ranges: [BattleReportRange!]!
   "Totals over all the report's killmails."
   summary: BattleReportSummary!
-  "The two teams as unit keys: the saved split, with units that appeared after saving placed."
-  teams: BattleReportTeams!
+  """
+  The teams as unit keys, team A first: the saved teams, with units that
+  appeared after saving placed. A saved team whose units are all gone is empty.
+  """
+  teams: [[String!]!]!
+  "True when the logged-in character created the report and may save its teams."
+  canEdit: Boolean!
+  "The character who created the report; null on reports saved before reports had a creator."
+  creator: BattleReportCreator
   "Every unit that took part, as a victim or an attacker."
   units: [BattleReportUnit!]!
   "Every pilot that flew in the fight, with the ships they used."
@@ -88,12 +105,12 @@ type BattleReportSummary {
   lastKillAt: String
 }
 
-"The two teams of a Battle Report, as unit keys."
-type BattleReportTeams {
-  "Unit keys of team A."
-  a: [String!]!
-  "Unit keys of team B."
-  b: [String!]!
+"The character who created a Battle Report."
+type BattleReportCreator {
+  "The character's ID, for the portrait."
+  characterId: Int!
+  "The character's name as it logged in."
+  name: String!
 }
 
 """
@@ -205,10 +222,8 @@ type BattleReportListItem {
   end: String!
   "The report's solar systems, each once, in saved order."
   solarSystems: [SolarSystem!]!
-  "Team A's units, in saved order."
-  teamA: [BattleReportTeamUnit!]!
-  "Team B's units, in saved order."
-  teamB: [BattleReportTeamUnit!]!
+  "The saved teams, team A first, each unit in saved order."
+  teams: [[BattleReportTeamUnit!]!]!
   "Distinct killmails; null until a report saved before totals were stored is read."
   kills: Int
   "Distinct pilots; null like kills."

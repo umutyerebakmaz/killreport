@@ -483,6 +483,7 @@ export interface DataLoaderContext {
     killmailPrices: DataLoader<number, Map<number, PriceInfo>>;
     corporationHistoryStintStats: DataLoader<number, Map<number, StintStats>>;
     battleReportRaw: DataLoader<StoredBattleReport, BattleRaw, string>;
+    userByCharacterId: DataLoader<number, UserName | null>;
   };
 }
 
@@ -532,6 +533,7 @@ export const createDataLoaders = (): DataLoaderContext => ({
     killmailPrices: createKillmailPricesLoader(),
     corporationHistoryStintStats: createCorporationHistoryStintStatsLoader(),
     battleReportRaw: createBattleReportRawLoader(),
+    userByCharacterId: createUserByCharacterIdLoader(),
   },
 });
 
@@ -1354,3 +1356,29 @@ export const createBattleReportRawLoader = () =>
       ),
     { cacheKeyFn: (report) => report.rangesHash },
   );
+
+/** A logged-in character's ID and name, without anything else from users. */
+export interface UserName {
+  characterId: number;
+  name: string;
+}
+
+/**
+ * User name DataLoader: the name a character logged in with, for a battle
+ * report's creator. Reads only the two columns it needs; users also holds
+ * tokens.
+ */
+export const createUserByCharacterIdLoader = () =>
+  new DataLoader<number, UserName | null>(async (characterIds) => {
+    const users = await prisma.user.findMany({
+      where: { character_id: { in: [...characterIds] } },
+      select: { character_id: true, character_name: true },
+    });
+    const byId = new Map(
+      users.map((u) => [
+        u.character_id,
+        { characterId: u.character_id, name: u.character_name },
+      ]),
+    );
+    return characterIds.map((id) => byId.get(id) ?? null);
+  });
