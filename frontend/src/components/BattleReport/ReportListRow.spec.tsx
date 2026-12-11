@@ -40,6 +40,7 @@ const item: ReportListRowItem = {
   kills: 292,
   pilots: 269,
   iskDestroyed: 12_760_883_732,
+  views: 1234,
 };
 
 describe('ReportListRow', () => {
@@ -156,6 +157,14 @@ describe('ReportListRow', () => {
     it('shows the duration on its own', () => {
       render(<ReportListRow item={item} />);
       expect(screen.getByLabelText('Duration').textContent).toBe('2h 00m');
+    });
+
+    it('shows how many times the report was viewed, named in a tooltip', () => {
+      render(<ReportListRow item={item} />);
+      const views = screen.getByLabelText('Views');
+      expect(views.textContent).toBe('1,234');
+      fireEvent.mouseEnter(views);
+      expect(screen.getByText('Views')).toBeTruthy();
     });
 
     it('says it is the duration in a tooltip', () => {

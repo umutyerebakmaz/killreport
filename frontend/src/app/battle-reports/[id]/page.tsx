@@ -10,10 +10,12 @@ import Loader from '@/components/Loader/Loader';
 import SecurityStatus from '@/components/SecurityStatus/SecurityStatus';
 import {
   useBattleReportQuery,
+  useRecordBattleReportViewMutation,
   type BattleReportQuery,
 } from '@/generated/graphql';
 import {
   bySide,
+  claimReportView,
   durationLabel,
   isoToDisplay,
   killTimeLabel,
@@ -25,7 +27,7 @@ import {
 } from '@/utils/battleReport';
 import { formatISK } from '@/utils/formatISK';
 import { useParams } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 type Report = NonNullable<BattleReportQuery['battleReport']>;
 type TabId = 'pilots' | 'ships' | 'timeline';
@@ -169,6 +171,16 @@ export default function BattleReportPage() {
   const { data, loading, error } = useBattleReportQuery({
     variables: { id },
   });
+  const [recordView] = useRecordBattleReportViewMutation();
+
+  // One view per report and browser session: a reload, or React running
+  // the effect twice in development, does not count again. A failed count
+  // is not worth an error on the page.
+  useEffect(() => {
+    if (id && claimReportView(window.sessionStorage, id)) {
+      recordView({ variables: { id } }).catch(() => undefined);
+    }
+  }, [id, recordView]);
 
   if (loading) return <Loader />;
   if (error) {

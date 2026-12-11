@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   battleReportNewUrl,
   bySide,
+  claimReportView,
   displayToIso,
   durationLabel,
   formatLossTime,
@@ -356,5 +357,34 @@ describe('splitForDisplay', () => {
       hidden: 2,
     });
     expect(splitForDisplay([1, 2], 4)).toEqual({ shown: [1, 2], hidden: 0 });
+  });
+});
+
+describe('claimReportView', () => {
+  const memoryStorage = () => {
+    const data = new Map<string, string>();
+    return {
+      getItem: (key: string) => data.get(key) ?? null,
+      setItem: (key: string, value: string) => void data.set(key, value),
+    };
+  };
+
+  it('claims a report the first time in a session, never again', () => {
+    const storage = memoryStorage();
+    expect(claimReportView(storage, 'abcDEF1234')).toBe(true);
+    expect(claimReportView(storage, 'abcDEF1234')).toBe(false);
+    expect(claimReportView(storage, 'xyzXYZ9876')).toBe(true);
+  });
+
+  it('still counts when the browser refuses storage', () => {
+    const storage = {
+      getItem: () => {
+        throw new Error('blocked');
+      },
+      setItem: () => {
+        throw new Error('blocked');
+      },
+    };
+    expect(claimReportView(storage, 'abcDEF1234')).toBe(true);
   });
 });

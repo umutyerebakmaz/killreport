@@ -1,4 +1,8 @@
-import { CalendarDateRangeIcon, ClockIcon } from '@heroicons/react/24/outline';
+import {
+  CalendarDateRangeIcon,
+  ClockIcon,
+  EyeIcon,
+} from '@heroicons/react/24/outline';
 import Link from 'next/link';
 
 import SecurityStatus from '@/components/SecurityStatus/SecurityStatus';
@@ -55,6 +59,7 @@ export interface ReportListRowItem {
   kills?: number | null;
   pilots?: number | null;
   iskDestroyed?: number | null;
+  views?: number;
 }
 
 /** The unit's own detail page, once its entity is fetched. */
@@ -272,6 +277,19 @@ export default function ReportListRow({ item }: { item: ReportListRowItem }) {
               </span>
             </Tooltip>
           </span>
+          {item.views !== undefined && (
+            <span className="relative z-10">
+              <Tooltip content="Views" position="top">
+                <span
+                  aria-label="Views"
+                  className="inline-flex items-center gap-1"
+                >
+                  <EyeIcon aria-hidden className="size-4 shrink-0" />
+                  {item.views.toLocaleString('en-US')}
+                </span>
+              </Tooltip>
+            </span>
+          )}
         </div>
         <div className="relative z-10 flex flex-wrap items-start gap-4 w-fit">
           <Team label="Team A" units={item.teamA} />

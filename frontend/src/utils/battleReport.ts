@@ -352,3 +352,22 @@ export function splitForDisplay<T>(
     hidden: Math.max(0, items.length - max),
   };
 }
+
+/**
+ * True the first time a report is opened in this browser session, so the
+ * page counts one view and a reload does not count again. A browser that
+ * refuses storage counts every open rather than none.
+ */
+export function claimReportView(
+  storage: Pick<Storage, 'getItem' | 'setItem'>,
+  id: string,
+): boolean {
+  const key = `battle-report-viewed:${id}`;
+  try {
+    if (storage.getItem(key)) return false;
+    storage.setItem(key, '1');
+  } catch {
+    // Private mode or blocked storage: count it.
+  }
+  return true;
+}

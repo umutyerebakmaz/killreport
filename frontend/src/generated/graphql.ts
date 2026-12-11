@@ -256,6 +256,8 @@ export type BattleReportListItem = {
   teamA: Array<BattleReportTeamUnit>;
   /** Team B's units, in saved order. */
   teamB: Array<BattleReportTeamUnit>;
+  /** Times the report page was opened, once per browser session. */
+  views: Scalars['Int']['output'];
 };
 
 /** One ship lost in a Battle Report. */
@@ -1473,6 +1475,12 @@ export type Mutation = {
   login: AuthUrl;
   /** Ends this session and clears the cookie */
   logout: Scalars['Boolean']['output'];
+  /**
+   * Counts one view of a report. The report page calls it once per browser
+   * session; nothing about the visitor is stored. False when no report has
+   * the ID.
+   */
+  recordBattleReportView: Scalars['Boolean']['output'];
   refreshCharacter: RefreshCharacterResult;
   /** Gets a fresh EVE access token using the session cookie */
   refreshSession: AuthPayload;
@@ -1537,6 +1545,11 @@ export type MutationCreateUserArgs = {
 
 export type MutationLoginArgs = {
   returnTo?: InputMaybe<Scalars['String']['input']>;
+};
+
+
+export type MutationRecordBattleReportViewArgs = {
+  id: Scalars['ID']['input'];
 };
 
 
@@ -3277,9 +3290,16 @@ export type BattleReportsQueryVariables = Exact<{
 }>;
 
 
-export type BattleReportsQuery = { __typename?: 'Query', battleReports: { __typename?: 'BattleReportList', items: Array<{ __typename?: 'BattleReportListItem', id: string, createdAt: string, start: string, end: string, kills?: number | null, pilots?: number | null, iskDestroyed?: number | null, solarSystems: Array<{ __typename?: 'SolarSystem', id: number, name: string, securityStatus?: number | null, constellation?: { __typename?: 'Constellation', region?: { __typename?: 'Region', id: number, name: string } | null } | null }>, teamA: Array<{ __typename?: 'BattleReportTeamUnit', key: string, ships: Array<{ __typename?: 'BattleReportUnitShip', count: number, shipType?: { __typename?: 'Type', id: number, name: string, metaGroupId?: number | null, dogmaAttributes: Array<{ __typename?: 'TypeDogmaAttribute', attribute_id: number, value: number }> } | null }>, alliance?: { __typename?: 'Alliance', id: number, name: string, ticker: string } | null, corporation?: { __typename?: 'Corporation', id: number, name: string, ticker: string } | null, character?: { __typename?: 'Character', id: number, name: string } | null }>, teamB: Array<{ __typename?: 'BattleReportTeamUnit', key: string, ships: Array<{ __typename?: 'BattleReportUnitShip', count: number, shipType?: { __typename?: 'Type', id: number, name: string, metaGroupId?: number | null, dogmaAttributes: Array<{ __typename?: 'TypeDogmaAttribute', attribute_id: number, value: number }> } | null }>, alliance?: { __typename?: 'Alliance', id: number, name: string, ticker: string } | null, corporation?: { __typename?: 'Corporation', id: number, name: string, ticker: string } | null, character?: { __typename?: 'Character', id: number, name: string } | null }> }>, pageInfo: { __typename?: 'PageInfo', currentPage: number, totalPages: number, totalCount: number, hasNextPage: boolean, hasPreviousPage: boolean } } };
+export type BattleReportsQuery = { __typename?: 'Query', battleReports: { __typename?: 'BattleReportList', items: Array<{ __typename?: 'BattleReportListItem', id: string, createdAt: string, start: string, end: string, kills?: number | null, pilots?: number | null, iskDestroyed?: number | null, views: number, solarSystems: Array<{ __typename?: 'SolarSystem', id: number, name: string, securityStatus?: number | null, constellation?: { __typename?: 'Constellation', region?: { __typename?: 'Region', id: number, name: string } | null } | null }>, teamA: Array<{ __typename?: 'BattleReportTeamUnit', key: string, ships: Array<{ __typename?: 'BattleReportUnitShip', count: number, shipType?: { __typename?: 'Type', id: number, name: string, metaGroupId?: number | null, dogmaAttributes: Array<{ __typename?: 'TypeDogmaAttribute', attribute_id: number, value: number }> } | null }>, alliance?: { __typename?: 'Alliance', id: number, name: string, ticker: string } | null, corporation?: { __typename?: 'Corporation', id: number, name: string, ticker: string } | null, character?: { __typename?: 'Character', id: number, name: string } | null }>, teamB: Array<{ __typename?: 'BattleReportTeamUnit', key: string, ships: Array<{ __typename?: 'BattleReportUnitShip', count: number, shipType?: { __typename?: 'Type', id: number, name: string, metaGroupId?: number | null, dogmaAttributes: Array<{ __typename?: 'TypeDogmaAttribute', attribute_id: number, value: number }> } | null }>, alliance?: { __typename?: 'Alliance', id: number, name: string, ticker: string } | null, corporation?: { __typename?: 'Corporation', id: number, name: string, ticker: string } | null, character?: { __typename?: 'Character', id: number, name: string } | null }> }>, pageInfo: { __typename?: 'PageInfo', currentPage: number, totalPages: number, totalCount: number, hasNextPage: boolean, hasPreviousPage: boolean } } };
 
 export type BattleReportTeamUnitFieldsFragment = { __typename?: 'BattleReportTeamUnit', key: string, ships: Array<{ __typename?: 'BattleReportUnitShip', count: number, shipType?: { __typename?: 'Type', id: number, name: string, metaGroupId?: number | null, dogmaAttributes: Array<{ __typename?: 'TypeDogmaAttribute', attribute_id: number, value: number }> } | null }>, alliance?: { __typename?: 'Alliance', id: number, name: string, ticker: string } | null, corporation?: { __typename?: 'Corporation', id: number, name: string, ticker: string } | null, character?: { __typename?: 'Character', id: number, name: string } | null };
+
+export type RecordBattleReportViewMutationVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type RecordBattleReportViewMutation = { __typename?: 'Mutation', recordBattleReportView: boolean };
 
 export type CharacterQueryVariables = Exact<{
   id: Scalars['Int']['input'];
@@ -5201,6 +5221,7 @@ export const BattleReportsDocument = gql`
       kills
       pilots
       iskDestroyed
+      views
     }
     pageInfo {
       currentPage
@@ -5248,6 +5269,37 @@ export type BattleReportsQueryHookResult = ReturnType<typeof useBattleReportsQue
 export type BattleReportsLazyQueryHookResult = ReturnType<typeof useBattleReportsLazyQuery>;
 export type BattleReportsSuspenseQueryHookResult = ReturnType<typeof useBattleReportsSuspenseQuery>;
 export type BattleReportsQueryResult = Apollo.QueryResult<BattleReportsQuery, BattleReportsQueryVariables>;
+export const RecordBattleReportViewDocument = gql`
+    mutation RecordBattleReportView($id: ID!) {
+  recordBattleReportView(id: $id)
+}
+    `;
+export type RecordBattleReportViewMutationFn = Apollo.MutationFunction<RecordBattleReportViewMutation, RecordBattleReportViewMutationVariables>;
+
+/**
+ * __useRecordBattleReportViewMutation__
+ *
+ * To run a mutation, you first call `useRecordBattleReportViewMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useRecordBattleReportViewMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [recordBattleReportViewMutation, { data, loading, error }] = useRecordBattleReportViewMutation({
+ *   variables: {
+ *      id: // value for 'id'
+ *   },
+ * });
+ */
+export function useRecordBattleReportViewMutation(baseOptions?: Apollo.MutationHookOptions<RecordBattleReportViewMutation, RecordBattleReportViewMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return Apollo.useMutation<RecordBattleReportViewMutation, RecordBattleReportViewMutationVariables>(RecordBattleReportViewDocument, options);
+      }
+export type RecordBattleReportViewMutationHookResult = ReturnType<typeof useRecordBattleReportViewMutation>;
+export type RecordBattleReportViewMutationResult = Apollo.MutationResult<RecordBattleReportViewMutation>;
+export type RecordBattleReportViewMutationOptions = Apollo.BaseMutationOptions<RecordBattleReportViewMutation, RecordBattleReportViewMutationVariables>;
 export const CharacterDocument = gql`
     query Character($id: Int!) {
   character(id: $id) {

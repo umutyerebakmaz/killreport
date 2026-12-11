@@ -149,6 +149,7 @@ query BattleReports($page: Int) {
       kills
       pilots
       iskDestroyed
+      views
     }
     pageInfo {
       currentPage
@@ -188,4 +189,8 @@ fragment BattleReportTeamUnitFields on BattleReportTeamUnit {
     id
     name
   }
+}
+
+mutation RecordBattleReportView($id: ID!) {
+  recordBattleReportView(id: $id)
 }
