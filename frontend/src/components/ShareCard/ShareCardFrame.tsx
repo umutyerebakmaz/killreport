@@ -21,9 +21,10 @@ const panel = (left: number, width: number) =>
  * The 1200x630 frame every share card sits in: the coloured strip, two panels
  * and the footer with the mark and wordmark.
  *
- * The tally mark is the third copy of the drawing in `ui/Logo.tsx` and
+ * The mark is the third copy of the drawing in `ui/Logo.tsx` and
  * `app/icon.svg`; satori has no stylesheet, so the colours are written out
- * here as well.
+ * here as well, and the gap around the marker is drawn in the footer's own
+ * surface colour instead of the mask the web copy uses.
  */
 export default function ShareCardFrame({
   bar,
@@ -76,16 +77,23 @@ export default function ShareCardFrame({
       >
         <div style={{ display: 'flex', alignItems: 'center' }}>
           <svg width="46" height="46" viewBox="0 0 24 24">
-            <rect x="3" y="5" width="3" height="14" fill={SHARE.text} />
-            <rect x="8" y="5" width="3" height="14" fill={SHARE.text} />
-            <rect x="13" y="5" width="3" height="14" fill={SHARE.text} />
-            <rect x="18" y="5" width="3" height="14" fill={SHARE.text} />
+            <path d="M4.5 2.5H7.8L5 21.5Z" fill={SHARE.markCut} />
+            <path d="M10.5 2.5H13.8L11 21.5Z" fill={SHARE.markCut} />
+            <path d="M16.5 2.5H19.8L17 21.5Z" fill={SHARE.markCut} />
             <line
-              x1="2"
-              y1="18.5"
-              x2="22"
-              y2="5.5"
-              stroke={SHARE.accent}
+              x1="1.5"
+              y1="17"
+              x2="22.5"
+              y2="7"
+              stroke={SHARE.surface}
+              strokeWidth="4"
+            />
+            <line
+              x1="1.5"
+              y1="17"
+              x2="22.5"
+              y2="7"
+              stroke={SHARE.markMarker}
               strokeWidth="3"
             />
           </svg>

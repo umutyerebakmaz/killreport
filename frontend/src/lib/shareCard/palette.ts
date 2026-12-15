@@ -12,6 +12,9 @@ export const SHARE = {
   faint: '#999999',
   muted: '#b0b0b0',
   ship: '#fb923c',
+  /** The mark's cuts and marker: red-500 and orange-400 of the site theme. */
+  markCut: '#e50e2e',
+  markMarker: '#ff8904',
   region: '#60a5fa',
   isk: '#e7b815',
   dropped: '#37ba5b',
