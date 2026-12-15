@@ -1,24 +1,23 @@
 /**
- * The KillReport mark: a tally.
+ * The KillReport mark: three blade cuts and a marker drawn across them.
  *
- * Four strokes and the fifth laid across them is what counting has looked like
- * for as long as people have counted, and counting is the only thing a
- * killboard does. It says what the application is for without a word of
- * explanation, in no particular language, and it borrows nothing from CCP —
- * which matters, because the developer licence forbids building a mark out of
- * theirs and the project had no mark at all until now.
+ * Three red strokes, wide where the blade went in and narrowing to a point
+ * where it left, are the kills; the orange line laid across them is the
+ * marker that counts them, the closing stroke of a tally. It says what a
+ * killboard is for without a word, and it borrows nothing from CCP, which
+ * matters because the developer licence forbids building a mark out of theirs.
  *
- * The four strokes are `currentColor`, so the mark takes the ink of whatever it
- * sits in: grey in the header, white on hover, dark if it is ever drawn on a
- * light ground. The diagonal is the one fixed colour. That split is deliberate
- * — the accent marks the stroke that closes a count, so it is carrying meaning
- * rather than decorating.
+ * The cuts are red-500 (EVE's red, the project's red) and the marker is
+ * orange-400, the orange the site already uses for ship names. The marker is
+ * cut out of the strokes by a mask rather than outlined in the ground colour,
+ * so the gap shows whatever the mark sits on: the header's translucent ground,
+ * a card, a light page.
  *
- * Geometry on a 24 grid, 3 units thick, no radius, no shadow, in step with the
- * rest of the system. `app/icon.svg` is the same drawing with its colours
- * written out, because a favicon has no stylesheet to inherit from; the two
- * have to be changed together. A third copy, with its colours written out for
- * satori, lives in `ShareCard/ShareCardFrame.tsx`; all three change together.
+ * Geometry on a 24 grid, no radius, no shadow, in step with the rest of the
+ * system. `app/icon.svg` is the same drawing with its colours written out,
+ * because a favicon has no stylesheet to inherit from. A third copy, with its
+ * colours written out for satori, lives in `ShareCard/ShareCardFrame.tsx`; all
+ * three change together.
  */
 export default function Logo({ className }: { className?: string }) {
   return (
@@ -28,17 +27,29 @@ export default function Logo({ className }: { className?: string }) {
       aria-hidden="true"
       focusable="false"
     >
-      <rect x="3" y="5" width="3" height="14" fill="currentColor" />
-      <rect x="8" y="5" width="3" height="14" fill="currentColor" />
-      <rect x="13" y="5" width="3" height="14" fill="currentColor" />
-      <rect x="18" y="5" width="3" height="14" fill="currentColor" />
+      <mask id="killreport-logo-cut" maskUnits="userSpaceOnUse">
+        <rect width="24" height="24" fill="white" />
+        <line
+          x1="1.5"
+          y1="17"
+          x2="22.5"
+          y2="7"
+          stroke="black"
+          strokeWidth="4"
+        />
+      </mask>
+      <g mask="url(#killreport-logo-cut)" className="fill-red-500">
+        <path d="M4.5 2.5H7.8L5 21.5Z" />
+        <path d="M10.5 2.5H13.8L11 21.5Z" />
+        <path d="M16.5 2.5H19.8L17 21.5Z" />
+      </g>
       <line
-        x1="2"
-        y1="18.5"
-        x2="22"
-        y2="5.5"
+        x1="1.5"
+        y1="17"
+        x2="22.5"
+        y2="7"
         strokeWidth="3"
-        className="stroke-accent"
+        className="stroke-orange-400"
       />
     </svg>
   );
