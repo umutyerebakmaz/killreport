@@ -17,7 +17,7 @@ mod totals;
 pub use message::EntityQueueMessage;
 pub use process::{process_one, Settled};
 pub use publisher::{Context, Publisher, PublisherLost};
-pub use run::{init, run, Resources};
+pub use run::{args, init, run, Resources};
 pub use totals::Totals;
 
 /// What one message came to.

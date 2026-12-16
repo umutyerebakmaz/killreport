@@ -1,0 +1,51 @@
+[package]
+name = "killreport-rs"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+# The one binary every queue publisher and worker runs from, one subcommand
+# each: `killreport-rs worker-redisq`. Each job still runs as its own process
+# with its own connections; only the executable is shared.
+[dependencies]
+queue-alliance-corporations = { path = "../queues/queue-alliance-corporations" }
+queue-alliances = { path = "../queues/queue-alliances" }
+queue-backfill-values = { path = "../queues/queue-backfill-values" }
+queue-character-corporation-history = { path = "../queues/queue-character-corporation-history" }
+queue-character-corporations = { path = "../queues/queue-character-corporations" }
+queue-characters = { path = "../queues/queue-characters" }
+queue-corporations = { path = "../queues/queue-corporations" }
+queue-killmail-alliances = { path = "../queues/queue-killmail-alliances" }
+queue-killmail-characters = { path = "../queues/queue-killmail-characters" }
+queue-killmail-corporations = { path = "../queues/queue-killmail-corporations" }
+queue-killmail-items = { path = "../queues/queue-killmail-items" }
+queue-killmail-refs = { path = "../queues/queue-killmail-refs" }
+queue-killmail-types = { path = "../queues/queue-killmail-types" }
+queue-market-history = { path = "../queues/queue-market-history" }
+queue-prices = { path = "../queues/queue-prices" }
+queue-types = { path = "../queues/queue-types" }
+update-alliance-counts = { path = "../workers/update-alliance-counts" }
+worker-alliance-corporations = { path = "../workers/worker-alliance-corporations" }
+worker-alliance-snapshots = { path = "../workers/worker-alliance-snapshots" }
+worker-backfill-values = { path = "../workers/worker-backfill-values" }
+worker-character-corporation-history = { path = "../workers/worker-character-corporation-history" }
+worker-corporation-killmails = { path = "../workers/worker-corporation-killmails" }
+worker-corporation-snapshots = { path = "../workers/worker-corporation-snapshots" }
+worker-discord-webhook = { path = "../workers/worker-discord-webhook" }
+worker-info-alliances = { path = "../workers/worker-info-alliances" }
+worker-info-characters = { path = "../workers/worker-info-characters" }
+worker-info-corporations = { path = "../workers/worker-info-corporations" }
+worker-info-types = { path = "../workers/worker-info-types" }
+worker-killmail-detail = { path = "../workers/worker-killmail-detail" }
+worker-killmail-items = { path = "../workers/worker-killmail-items" }
+worker-market-history = { path = "../workers/worker-market-history" }
+worker-prices = { path = "../workers/worker-prices" }
+worker-redisq = { path = "../workers/worker-redisq" }
+worker-sovereignty-campaigns = { path = "../workers/worker-sovereignty-campaigns" }
+worker-sovereignty-correlate = { path = "../workers/worker-sovereignty-correlate" }
+worker-sovereignty-map = { path = "../workers/worker-sovereignty-map" }
+worker-sovereignty-snapshot = { path = "../workers/worker-sovereignty-snapshot" }
+worker-sovereignty-structures = { path = "../workers/worker-sovereignty-structures" }
+worker-system-activity = { path = "../workers/worker-system-activity" }
+worker-user-killmails = { path = "../workers/worker-user-killmails" }
+worker-zkillboard = { path = "../workers/worker-zkillboard" }

@@ -10,6 +10,8 @@
 //! the whole previous day, `[D 00:00, D+1 00:00)`. The day is deleted and
 //! rewritten in one transaction, so a re-run leaves exactly the latest state.
 
+pub mod cli;
+
 use chrono::{DateTime, Days, NaiveDate, Utc};
 use sqlx::PgPool;
 

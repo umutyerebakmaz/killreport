@@ -6,6 +6,8 @@
 //! queue: types are static, so only the missing ones are published and the
 //! worker never has to skip.
 
+pub mod cli;
+
 use std::collections::HashSet;
 
 use esi::{EsiClient, EsiError};

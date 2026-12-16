@@ -3,6 +3,8 @@
 //! of `backend/src/workers/worker-alliance-corporations.ts`, same queues,
 //! same messages, same log lines.
 
+pub mod cli;
+
 use esi::EsiClient;
 use mq::EntityMessage;
 use runner::{Context, Outcome, Processed, Totals, Worker};

@@ -1,6 +1,8 @@
 //! The backfill worker's parts, split from the binary so the tests can reach
 //! them: the read, the formula, the write, and `handle`.
 
+pub mod cli;
+
 use anyhow::bail;
 use chrono::{NaiveDateTime, Utc};
 use killmail_value::{compute, type_info, Item, Values};

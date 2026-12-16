@@ -1,5 +1,7 @@
 //! The price queue publisher's testable parts: which types get a price.
 
+pub mod cli;
+
 use sqlx::PgPool;
 
 /// The queue `worker-prices` consumes.

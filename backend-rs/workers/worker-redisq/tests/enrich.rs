@@ -1,7 +1,7 @@
 //! Enrichment before the save (spec §4): which IDs are missing, what is
 //! fetched, in what order, and where a refusal goes.
 
-mod common;
+use crate::common;
 
 use common::*;
 use sqlx::PgPool;

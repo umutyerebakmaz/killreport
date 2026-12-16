@@ -1,6 +1,8 @@
 //! The killmail detail worker's parts, split from the binary so the tests can
 //! reach them.
 
+pub mod cli;
+
 use anyhow::bail;
 use chrono::Utc;
 use esi::EsiClient;

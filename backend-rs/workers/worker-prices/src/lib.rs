@@ -1,6 +1,7 @@
 //! The price worker's parts, split from the binary so the tests can reach
 //! them: the ESI shape, the Jita price, the upsert, and `handle`.
 
+pub mod cli;
 pub mod market;
 
 use esi::EsiClient;

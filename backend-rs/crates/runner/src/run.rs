@@ -46,6 +46,14 @@ pub fn init() {
         .init();
 }
 
+/// The command-line arguments a job was given: everything after
+/// `killreport-rs <command>`. Every queue and worker runs as a subcommand of
+/// the one `killreport-rs` binary, so the first two arguments are the binary
+/// and the subcommand.
+pub fn args() -> Vec<String> {
+    std::env::args().skip(2).collect()
+}
+
 /// Run one info worker until a shutdown signal: load `.env`, set up logging,
 /// build the resources, then connect, consume and reconnect.
 pub async fn run<W: Worker>(build: impl FnOnce(Resources) -> W) -> anyhow::Result<()> {

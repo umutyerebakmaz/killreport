@@ -1,6 +1,8 @@
 //! The backfill queue publisher's testable parts: the flags, and which
 //! killmails a run queues, page by page.
 
+pub mod cli;
+
 use killmail_value::CAPSULE_GROUP_ID;
 use sqlx::PgPool;
 

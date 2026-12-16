@@ -21,6 +21,8 @@
 //! without time zone, so a database `now()` would write the session's local
 //! time instead.
 
+pub mod cli;
+
 use chrono::NaiveDateTime;
 use sqlx::PgPool;
 

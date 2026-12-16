@@ -1368,6 +1368,53 @@ dependencies = [
 ]
 
 [[package]]
+name = "killreport-rs"
+version = "0.1.0"
+dependencies = [
+ "queue-alliance-corporations",
+ "queue-alliances",
+ "queue-backfill-values",
+ "queue-character-corporation-history",
+ "queue-character-corporations",
+ "queue-characters",
+ "queue-corporations",
+ "queue-killmail-alliances",
+ "queue-killmail-characters",
+ "queue-killmail-corporations",
+ "queue-killmail-items",
+ "queue-killmail-refs",
+ "queue-killmail-types",
+ "queue-market-history",
+ "queue-prices",
+ "queue-types",
+ "update-alliance-counts",
+ "worker-alliance-corporations",
+ "worker-alliance-snapshots",
+ "worker-backfill-values",
+ "worker-character-corporation-history",
+ "worker-corporation-killmails",
+ "worker-corporation-snapshots",
+ "worker-discord-webhook",
+ "worker-info-alliances",
+ "worker-info-characters",
+ "worker-info-corporations",
+ "worker-info-types",
+ "worker-killmail-detail",
+ "worker-killmail-items",
+ "worker-market-history",
+ "worker-prices",
+ "worker-redisq",
+ "worker-sovereignty-campaigns",
+ "worker-sovereignty-correlate",
+ "worker-sovereignty-map",
+ "worker-sovereignty-snapshot",
+ "worker-sovereignty-structures",
+ "worker-system-activity",
+ "worker-user-killmails",
+ "worker-zkillboard",
+]
+
+[[package]]
 name = "lapin"
 version = "2.5.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"

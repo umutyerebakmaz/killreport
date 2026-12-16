@@ -32,7 +32,7 @@ and [killmail-value](../../../backend-rs/crates/killmail-value/).
 yarn queue:prices:rs && yarn worker:prices:rs
 
 # Test with the newest 1000 killmails
-yarn queue:backfill-values:rs -- --limit=1000
+yarn queue:backfill-values:rs --limit=1000
 yarn worker:backfill-values:rs
 ```
 
@@ -48,9 +48,9 @@ Every run recalculates every killmail it queues; there is no mode.
 | `--id=K`          | only killmail K                                                                               |
 | `--unsettled`     | only killmails with `values_settled = false` (see the [prices guide](../guides/en/prices.md)) |
 
-A Rust script needs `--` before its flags (`yarn queue:backfill-values:rs -- --unsettled`),
-because it is `cargo run`; without it the flag goes to cargo. The Node
-script takes them directly.
+The Rust and the Node script both take the flags directly
+(`yarn queue:backfill-values:rs --unsettled`). A `--` before them is not
+needed and stops the Rust script as an unknown flag.
 
 A value that is not a positive integer, or an unknown flag, stops the script
 before it queues anything.

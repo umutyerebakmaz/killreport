@@ -29,16 +29,15 @@ dropped one, is an item and takes its kill-date price.
 
 ```bash
 # Every capsule killmail
-yarn queue:backfill-values:rs -- --capsules-only
+yarn queue:backfill-values:rs --capsules-only
 
 # At most 10,000 of them, newest first
-yarn queue:backfill-values:rs -- --capsules-only --limit=10000
+yarn queue:backfill-values:rs --capsules-only --limit=10000
 
 yarn worker:backfill-values:rs
 ```
 
-The `--` is needed because a `:rs` script is `cargo run`; without it the flag
-goes to cargo. The Node script takes it directly:
+The Rust and the Node script take the flag the same way:
 `yarn queue:backfill-values --capsules-only`. See
 [backfill-values-guide.md](./backfill-values-guide.md).
 

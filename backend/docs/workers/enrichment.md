@@ -268,4 +268,4 @@ Key points:
 - Capsules (victim ship group 29) have a fixed ship value of 10,000 ISK
 - Other ships use kill-date prices (see the [prices guide](../guides/en/prices.md))
 - Implants and items always use kill-date prices
-- Values can be backfilled using: `yarn queue:backfill-values:rs -- --capsules-only`
+- Values can be backfilled using: `yarn queue:backfill-values:rs --capsules-only`

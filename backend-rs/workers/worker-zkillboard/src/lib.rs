@@ -1,6 +1,7 @@
 //! zKillboard history import: the worker, the HTTP client and the spacing
 //! every request waits on.
 
+pub mod cli;
 pub mod element;
 pub mod import;
 pub mod message;

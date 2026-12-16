@@ -75,7 +75,7 @@ yarn worker:backfill-values:rs
 yarn prices:kill-date:rs
 ```
 
-`prices:kill-date:rs`, `queue:market-history:rs && queue:backfill-values:rs -- --unsettled`
+`prices:kill-date:rs`, `queue:market-history:rs && queue:backfill-values:rs --unsettled`
 demektir. `&&` sadece yayıncıları sıraya koyar: backfill, yeni günler
 yüklenmeden kuyruğa girebilir, bu yüzden bir kill olabileceğinden bir gece
 geç kesinleşebilir. Sonraki çalıştırma onu yakalar. Zincirin henüz systemd
@@ -86,14 +86,14 @@ zamanlayıcısı yok.
 
 ### Rust script'ine bayrak vermek
 
-Her `:rs` script'i `cargo run` olduğu için bayraktan önce `--` gerekir:
+`:rs` script'i bayrağı, Node script'i gibi doğrudan alır:
 
 ```bash
-yarn queue:backfill-values:rs -- --unsettled     # doğru
-yarn queue:backfill-values:rs --unsettled        # yanlış: bayrak cargo'ya gider
+yarn queue:backfill-values:rs --unsettled
 ```
 
-Node script'leri bayrağı doğrudan alır: `yarn queue:backfill-values --unsettled`.
+Script zaten `cargo run … -- <komut>` ile bittiği için sizin eklediğiniz bir
+`--` işe argüman olarak gider ve iş onu bilinmeyen bayrak sayıp durur.
 
 ## İlk yükleme
 

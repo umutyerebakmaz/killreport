@@ -7,6 +7,8 @@
 //! `update-alliance-counts` owns those columns, and both run at the same
 //! time without waiting for each other.
 
+pub mod cli;
+
 use chrono::{DateTime, NaiveDate, Utc};
 use sqlx::PgPool;
 

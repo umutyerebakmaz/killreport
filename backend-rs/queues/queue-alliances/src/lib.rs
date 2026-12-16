@@ -1,5 +1,7 @@
 //! The alliance queue publisher's testable part: the ESI list fetch.
 
+pub mod cli;
+
 use esi::{EsiClient, EsiError};
 
 /// The queue `worker-info-alliances` consumes.

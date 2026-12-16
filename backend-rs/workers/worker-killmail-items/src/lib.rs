@@ -2,6 +2,8 @@
 //! reach them. See the spec,
 //! `docs/superpowers/specs/2026-12-01-killmail-container-items-design.md`.
 
+pub mod cli;
+
 use chrono::Utc;
 use esi::EsiClient;
 use killmail_writer::{replace_items, KillmailDetail, Replaced};
