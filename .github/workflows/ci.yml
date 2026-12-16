@@ -158,8 +158,9 @@ jobs:
       # Tests marked #[ignore] need RabbitMQ or real data and do not run here.
       - run: cargo test
 
-  # Static x86_64 musl binaries of every queue and worker crate, the ones the
-  # systemd units run (backend/docs/ops/systemd.md, "Moving a unit to Rust").
+  # The static x86_64 musl killreport-rs binary, every queue and worker crate
+  # as a subcommand, the one the systemd units run
+  # (backend/docs/ops/systemd.md, "Moving a unit to Rust").
   # Pull requests build and check them; only a push to main keeps the artifact.
   backend-rs-linux:
     name: Backend (Rust, Linux binaries)
@@ -184,17 +185,11 @@ jobs:
         with:
           workspaces: backend-rs
           key: linux-musl
-      - run: cargo build --release --locked --target x86_64-unknown-linux-musl --bins
-      - name: Collect and check the binaries
+      - run: cargo build --release --locked --target x86_64-unknown-linux-musl -p killreport-rs
+      - name: Collect and check the binary
         run: |
           mkdir -p dist/bin
-          for bin in $(cargo metadata --no-deps --format-version 1 | jq -r '.packages[].targets[] | select(.kind[] == "bin") | .name'); do
-            cp "target/x86_64-unknown-linux-musl/release/$bin" dist/bin/
-          done
-          crates=$(ls -d queues/*/ workers/*/ | wc -l)
-          bins=$(ls dist/bin | wc -l)
-          echo "$bins binaries for $crates crates"
-          if [ "$bins" -ne "$crates" ]; then exit 1; fi
+          cp target/x86_64-unknown-linux-musl/release/killreport-rs dist/bin/
           file dist/bin/*
           if file dist/bin/* | grep -Ev 'statically linked|static-pie linked'; then
             echo "::error::a binary is not statically linked"

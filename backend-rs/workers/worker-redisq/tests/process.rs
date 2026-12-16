@@ -2,7 +2,7 @@
 //! ESI, enrichment, the save, the announcement, and `killmail_refs` when the
 //! save cannot happen.
 
-mod common;
+use crate::common;
 
 use common::*;
 use pubsub::RedisPubSub;

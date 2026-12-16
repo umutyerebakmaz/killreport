@@ -1,6 +1,8 @@
 //! The character corporation history queue publisher's testable parts: where
 //! the IDs come from.
 
+pub mod cli;
+
 use sqlx::PgPool;
 
 /// The queue `worker-character-corporation-history` consumes.

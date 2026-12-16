@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
  * checkWorkerProcess finds a worker in `ps`. A Rust worker is no `node`
- * process and has no `workers/` in its path — it runs as
- * `backend-rs/target/<profile>/<binary>` — so it needs its own match, or
+ * process and has no `workers/` in its path — it runs as a subcommand of the
+ * one binary, `killreport-rs worker-redisq` — so it needs its own match, or
  * workerStatus reports it down while it runs.
  */
 
@@ -28,10 +28,10 @@ function psAnswers(match: string, line: string) {
 beforeEach(() => vi.clearAllMocks());
 
 describe('checkWorkerProcess', () => {
-  it('finds a Rust worker binary by its target path', async () => {
+  it('finds a Rust worker by its killreport-rs subcommand', async () => {
     psAnswers(
-      'target/',
-      'killreport  4242  1.0  0.5 /var/www/killreport/backend-rs/target/release/worker-redisq',
+      'killreport-rs ',
+      'killreport  4242  1.0  0.5 /var/www/killreport/backend-rs/bin/killreport-rs worker-redisq',
     );
     expect(
       await checkWorkerProcess(['worker:redisq', 'worker-redisq']),

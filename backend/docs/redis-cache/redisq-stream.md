@@ -94,7 +94,7 @@ A killmail whose ESI fetch gives up goes to `killmail_refs`. See
 ```bash
 cd backend
 yarn worker:redisq       # Node
-yarn worker:redisq:rs    # Rust (cargo run --release)
+yarn worker:redisq:rs    # Rust (killreport-rs worker-redisq)
 ```
 
 On SIGINT or SIGTERM, the Rust worker finishes the killmail in hand, saves
@@ -105,7 +105,7 @@ In production it runs under systemd as
 see [systemd.md](../ops/systemd.md).
 
 `workerStatus` lists it among the standalone workers and finds it with `ps`,
-either the Node file or the Rust binary (`target/<profile>/worker-redisq`).
+either the Node file or the Rust subcommand (`killreport-rs worker-redisq`).
 
 ## Checking on it
 

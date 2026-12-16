@@ -2,6 +2,7 @@
 //! reach them: the EVE Ref download and parse (`everef`), `load_day` and
 //! `handle`.
 
+pub mod cli;
 pub mod everef;
 
 use anyhow::{anyhow, Context as _};

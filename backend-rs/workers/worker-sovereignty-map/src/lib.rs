@@ -15,6 +15,8 @@
 //! Every time is UTC (EVE time) and bound from the caller's `now`, never the
 //! database's `now()`, which would follow the session time zone.
 
+pub mod cli;
+
 use std::collections::HashMap;
 
 use chrono::NaiveDateTime;

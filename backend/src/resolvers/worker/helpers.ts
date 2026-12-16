@@ -65,8 +65,8 @@ export const QUEUE_WORKER_MAP: Record<string, string[]> = {
 
   zkillboard_character_queue: ['worker:zkillboard', 'worker-zkillboard'],
 
-  // Rust only: the second name is the binary, which checkWorkerProcess finds
-  // under backend-rs/target.
+  // Rust only: the second name is the killreport-rs subcommand, which
+  // checkWorkerProcess finds in `ps`.
   everef_market_history_queue: [
     'worker:market-history:rs',
     'worker-market-history',
@@ -117,12 +117,12 @@ export async function checkWorkerProcess(
       // Search in process list for:
       // 1. PM2: app name matches (worker-prices)
       // 2. Yarn/Node: file path contains workers/worker-prices
-      // 3. Rust: the binary, backend-rs/target/<profile>/worker-redisq
+      // 3. Rust: the subcommand of the one binary, `killreport-rs worker-redisq`
       const { stdout } = await execAsync(
         `ps aux | grep node | grep -E "(workers/${workerFileName}|${workerFileName}\\.ts)" | grep -v grep`,
       ).catch(() =>
         execAsync(
-          `ps aux | grep -E "target/[^/ ]+/${workerFileName}( |$)" | grep -v grep`,
+          `ps aux | grep -E "killreport-rs ${workerFileName}( |$)" | grep -v grep`,
         ),
       );
 

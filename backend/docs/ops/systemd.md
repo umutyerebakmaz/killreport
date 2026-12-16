@@ -187,14 +187,17 @@ Static universe and reference data (`queue:regions`, `queue:types`,
 
 ## Moving a unit to Rust
 
-CI builds every queue and worker crate as a static
-`x86_64-unknown-linux-musl` binary. The job is `Backend (Rust, Linux binaries)`
+Every queue and worker crate is a subcommand of one binary, `killreport-rs`:
+the unit for `worker-redisq` runs `killreport-rs worker-redisq`. One binary is
+not one process; each unit still starts a process of its own. CI builds it
+as a static `x86_64-unknown-linux-musl` binary. The job is
+`Backend (Rust, Linux binaries)`
 in [`ci.yml`](../../../.github/workflows/ci.yml). Each push to `main` keeps the
 result for 30 days as the artifact `killreport-rs-linux-x86_64`: one
 `killreport-rs-linux-x86_64.tar.gz` holding `bin/`, `SHA256SUMS` and `COMMIT`.
 The server has no Rust toolchain and needs none.
 
-### Installing the binaries
+### Installing the binary
 
 1. Download the artifact of the last successful `main` run. Run this from the
    repo root:
@@ -223,8 +226,9 @@ The server has no Rust toolchain and needs none.
    Use `install`, never `scp` straight into `bin/`. `install` writes a new file
    and puts it in place of the old one, so a running worker keeps its binary
    while the new one is installed. Overwriting the file in place fails with
-   `Text file busy`. `bin/COMMIT` names the commit the binaries were built
-   from.
+   `Text file busy`. `bin/COMMIT` names the commit the binary was built
+   from. Installing it changes every Rust job at once, but only on disk: a
+   running process keeps the binary it started with.
 
 4. A continuous worker picks up the new binary on
    `sudo systemctl restart <unit>`. A timer job picks it up on its next run.
@@ -244,11 +248,11 @@ keeps colour escapes out of the journal.
 -ExecStart=/usr/bin/yarn worker:info:alliances
 -KillSignal=SIGINT
 -SuccessExitStatus=130
-+ExecStart=/var/www/killreport/backend-rs/bin/worker-info-alliances
++ExecStart=/var/www/killreport/backend-rs/bin/killreport-rs worker-info-alliances
 ```
 
 In `backend/src/ops/systemd-units.guard.spec.ts`, the unit's inventory entry
-names the binary with `crate` instead of `script`. Then copy the unit, run
+names the subcommand with `crate` instead of `script`. Then copy the unit, run
 `sudo systemctl daemon-reload` and
 `sudo systemctl restart killreport-worker-alliances`. To roll back, revert the
 diff and repeat the same three steps. Lower `MemoryMax` in a separate change,
@@ -263,7 +267,7 @@ after measuring.
    system time zone does not change when they fire, but logs read more easily
    in UTC.
 3. Set `SystemMaxUse=` in `/etc/systemd/journald.conf` (see _Daily commands_).
-4. Create the directory the Rust binaries go to:
+4. Create the directory the Rust binary goes to:
    `sudo mkdir -p /var/www/killreport/backend-rs/bin && sudo chown killreport: /var/www/killreport/backend-rs/bin`.
 5. Install, enable and start: run the _Install and update_ line and the
    _Enable_ line, then `sudo systemctl start killreport.target`.

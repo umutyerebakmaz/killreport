@@ -4,6 +4,8 @@
 //! `backend/src/workers/worker-character-corporation-history.ts`, same
 //! queues, same messages, same log lines.
 
+pub mod cli;
+
 use chrono::{DateTime, NaiveDateTime, Utc};
 use esi::EsiClient;
 use mq::EntityMessage;

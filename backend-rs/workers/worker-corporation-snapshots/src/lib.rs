@@ -3,6 +3,8 @@
 //! `backend/src/workers/worker-corporation-snapshots.ts`, which runs the same
 //! SQL.
 
+pub mod cli;
+
 use chrono::{DateTime, NaiveDate, Utc};
 use sqlx::PgPool;
 

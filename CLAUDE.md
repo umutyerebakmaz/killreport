@@ -316,10 +316,14 @@ a `QUEUE_NAME` constant. Queue names carry a source prefix — `esi_*` for EVE E
    `prismaWorker`. Each worker is **self-contained at runtime**: its own
    process, its own connection and pool, its own `QUEUE_NAME`, so one worker
    crashing, stopping or restarting never affects another. Rust workers share
-   the consume loop as a library (`backend-rs/crates/runner`) compiled into
-   each binary; that is shared code, not a shared process. Never run several
-   workers inside one process.
+   the consume loop as a library (`backend-rs/crates/runner`), and every
+   queue and worker crate is a subcommand of one binary,
+   `killreport-rs <crate>` (`backend-rs/killreport-rs`); that is shared code
+   and a shared executable, not a shared process. Never run several workers
+   inside one process.
 3. Both get a `package.json` script (`queue:<domain>`, `worker:<domain>`).
+   A Rust crate also gets a line in `backend-rs/killreport-rs` (its
+   `Cargo.toml` and `COMMANDS`); a test there fails until it does.
 
 Two kinds of queue script, and the "already in the database?" filter belongs to
 the second:
@@ -348,7 +352,7 @@ is the database.
 `yarn scan:entities:rs` queues the character, corporation, alliance and type
 IDs that killmails name but the database does not have, one SQL anti-join over
 victims, attackers and killmail items per domain; four workers then fetch them
-from ESI. It is a chain of four `queue-killmail-*` binaries; the Node
+from ESI. It is a chain of four `queue-killmail-*` subcommands; the Node
 `scan:entities` runs the same SQL. Upserts keep concurrent workers from racing.
 It does **not** filter NPCs: ESI resolves them and killmail pages show their
 names. The one NPC filter, in `queues/queue-alliance-corporation-characters.ts`,

@@ -3,6 +3,8 @@
 //! id. `worker-market-history` depends on this crate for `QUEUE_NAME` and
 //! `parse_day_id`, so both sides agree on one encoding.
 
+pub mod cli;
+
 use chrono::{Datelike as _, NaiveDate};
 use sqlx::PgPool;
 

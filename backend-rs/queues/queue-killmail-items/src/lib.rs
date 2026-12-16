@@ -3,6 +3,8 @@
 //! `QUEUE_NAME`. See the spec,
 //! `docs/superpowers/specs/2026-12-01-killmail-container-items-design.md`.
 
+pub mod cli;
+
 use sqlx::PgPool;
 
 pub const QUEUE_NAME: &str = "esi_killmail_items_queue";

@@ -2,6 +2,7 @@
 //! reach them: which webhooks get a killmail (`plan`), the card (`embed`),
 //! the Discord HTTP call (`client`) and the delivery flow (`deliver`).
 
+pub mod cli;
 pub mod client;
 pub mod deliver;
 pub mod embed;

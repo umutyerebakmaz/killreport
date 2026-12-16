@@ -88,14 +88,19 @@ const DEPS = [
   'redis-server.service',
 ];
 
-/** A unit runs either a yarn script (Node) or a backend-rs binary (Rust). */
+/**
+ * A unit runs either a yarn script (Node) or a backend-rs crate (Rust), the
+ * crate as a subcommand of the one `killreport-rs` binary.
+ */
 type Exec = { script: string } | { crate: string };
 
-const RUST_BIN = '/var/www/killreport/backend-rs/bin/';
+const RUST_DIR = '/var/www/killreport/backend-rs/bin/';
+const RUST_BIN = `${RUST_DIR}killreport-rs`;
 
 /**
- * What is wrong with a unit that runs the Rust binary `crate`; empty when
- * nothing is. The binary is installed from the CI artifact (systemd.md,
+ * What is wrong with a unit that runs the Rust crate `crate`, as
+ * `killreport-rs <crate>`; empty when nothing is. The binary is installed
+ * from the CI artifact (systemd.md,
  * _Moving a unit to Rust_). Rust stops on systemd's default SIGTERM, so the
  * yarn SIGINT lines have no place here, and nothing reads NODE_ENV or
  * LOG_LEVEL. NO_COLOR keeps ANSI escapes out of the journal.
@@ -103,8 +108,8 @@ const RUST_BIN = '/var/www/killreport/backend-rs/bin/';
 function rustUnitProblems(u: Unit, crate: string): string[] {
   const problems: string[] = [];
   const exec = value(u, 'Service', 'ExecStart');
-  if (exec !== `${RUST_BIN}${crate}`) {
-    problems.push(`ExecStart is ${exec}, not ${RUST_BIN}${crate}`);
+  if (exec !== `${RUST_BIN} ${crate}`) {
+    problems.push(`ExecStart is ${exec}, not ${RUST_BIN} ${crate}`);
   }
   const exists = ['queues', 'workers'].some((dir) =>
     fs.existsSync(path.join(REPO, 'backend-rs', dir, crate, 'Cargo.toml')),
@@ -350,8 +355,9 @@ describe('systemd units', () => {
     (file) => {
       const u = loadUnits()[file];
       const exec = value(u, 'Service', 'ExecStart') ?? '';
-      if (!exec.startsWith(RUST_BIN)) return;
-      expect(rustUnitProblems(u, exec.slice(RUST_BIN.length))).toEqual([]);
+      if (!exec.startsWith(RUST_DIR)) return;
+      const crate = exec.split(' ')[1] ?? '';
+      expect(rustUnitProblems(u, crate)).toEqual([]);
     },
   );
 
@@ -523,20 +529,25 @@ describe('rust unit rules', () => {
       ].join('\n'),
     );
   const good = (extra: string[] = [], env?: string[]) =>
-    unit(`${RUST_BIN}worker-sovereignty-map`, extra, env);
+    unit(`${RUST_BIN} worker-sovereignty-map`, extra, env);
 
-  it('accepts a binary path that names an existing crate', () => {
+  it('accepts the killreport-rs subcommand of an existing crate', () => {
     expect(rustUnitProblems(good(), 'worker-sovereignty-map')).toEqual([]);
   });
 
   it('rejects a path outside backend-rs/bin', () => {
-    const u = unit('/usr/local/bin/worker-sovereignty-map');
+    const u = unit('/usr/local/bin/killreport-rs worker-sovereignty-map');
     expect(rustUnitProblems(u, 'worker-sovereignty-map')).not.toEqual([]);
   });
 
   it('rejects a crate that does not exist', () => {
-    const u = unit(`${RUST_BIN}worker-nope`);
+    const u = unit(`${RUST_BIN} worker-nope`);
     expect(rustUnitProblems(u, 'worker-nope')).not.toEqual([]);
+  });
+
+  it('rejects a binary of its own per crate', () => {
+    const u = unit(`${RUST_DIR}worker-sovereignty-map`);
+    expect(rustUnitProblems(u, 'worker-sovereignty-map')).not.toEqual([]);
   });
 
   it('rejects SIGINT and exit 130', () => {

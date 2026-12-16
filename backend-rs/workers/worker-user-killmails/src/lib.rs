@@ -1,6 +1,8 @@
 //! The character killmail sync's parts, split from the binary so the tests
 //! can reach them: the sync and `handle_message`.
 
+pub mod cli;
+
 use chrono::{NaiveDateTime, Utc};
 use esi::{EsiClient, EsiError};
 use killmail_refs::{walk, Walk};

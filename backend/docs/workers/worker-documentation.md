@@ -162,7 +162,7 @@ yarn scan:entities      # Node, same SQL
 3. Each missing ID goes to its entity type's queue, `source: killmail_scan`,
    priority 5, and the script waits for the broker to confirm every message
 
-The Rust command chains four binaries, `queue:killmail-characters:rs`,
+The Rust command chains four `killreport-rs` subcommands, `queue:killmail-characters:rs`,
 `queue:killmail-corporations:rs`, `queue:killmail-alliances:rs` and
 `queue:killmail-types:rs`.
 

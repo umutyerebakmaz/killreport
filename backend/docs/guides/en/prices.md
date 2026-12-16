@@ -73,7 +73,7 @@ yarn worker:backfill-values:rs
 yarn prices:kill-date:rs
 ```
 
-`prices:kill-date:rs` is `queue:market-history:rs && queue:backfill-values:rs -- --unsettled`.
+`prices:kill-date:rs` is `queue:market-history:rs && queue:backfill-values:rs --unsettled`.
 The `&&` only orders the publishers: the backfill can be queued before the
 new days are loaded, so a kill may settle one night later than it could.
 The next run picks it up. The chain has no systemd timer yet.
@@ -83,14 +83,14 @@ and `worker:prices`.
 
 ### Passing flags to a Rust script
 
-Every `:rs` script is `cargo run`, so a flag needs a `--` before it:
+A `:rs` script takes its flags directly, like a Node script:
 
 ```bash
-yarn queue:backfill-values:rs -- --unsettled     # correct
-yarn queue:backfill-values:rs --unsettled        # wrong: the flag goes to cargo
+yarn queue:backfill-values:rs --unsettled
 ```
 
-The Node scripts take flags directly: `yarn queue:backfill-values --unsettled`.
+The script already ends in `cargo run … -- <command>`, so a `--` of your own
+reaches the job as an argument, and the job stops on it as an unknown flag.
 
 ## First load
 

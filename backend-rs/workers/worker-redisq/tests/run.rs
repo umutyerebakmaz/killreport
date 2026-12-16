@@ -1,7 +1,7 @@
 //! The stream loop's one step (spec §1–§3): where it starts, when the
 //! sequence moves and is saved, and how long it waits after each answer.
 
-mod common;
+use crate::common;
 
 use std::time::Duration;
 

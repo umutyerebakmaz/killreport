@@ -1,5 +1,7 @@
 //! The corporation queue publisher's testable parts: where the IDs come from.
 
+pub mod cli;
+
 use sqlx::PgPool;
 
 /// The queue `worker-info-corporations` consumes.

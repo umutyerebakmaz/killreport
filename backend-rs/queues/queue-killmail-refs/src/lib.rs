@@ -1,6 +1,8 @@
 //! The killmail refs publisher's testable parts: the message, and one run
 //! against a broker behind [`Broker`], so the tests need no RabbitMQ.
 
+pub mod cli;
+
 use std::future::Future;
 
 use chrono::NaiveDateTime;

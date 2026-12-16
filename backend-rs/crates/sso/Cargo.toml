@@ -3,6 +3,8 @@ name = "sso"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
+# The tests are modules of tests/all.rs, listed below.
+autotests = false
 
 [dependencies]
 anyhow.workspace = true
@@ -20,3 +22,7 @@ tracing.workspace = true
 sqlx = { workspace = true, features = ["migrate"] }
 tokio.workspace = true
 wiremock.workspace = true
+
+[[test]]
+name = "all"
+path = "tests/all.rs"

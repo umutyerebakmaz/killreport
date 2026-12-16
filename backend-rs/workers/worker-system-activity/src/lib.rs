@@ -14,6 +14,8 @@
 //!   written before the column existed do not claim their hours had no
 //!   traffic. A chart skips a null; it would plot a zero.
 
+pub mod cli;
+
 use std::collections::HashMap;
 
 use chrono::{DateTime, DurationRound as _, NaiveDateTime, TimeDelta, Utc};

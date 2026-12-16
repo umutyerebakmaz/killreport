@@ -6,6 +6,8 @@
 //! job reads `corporations` itself and writes only `alliance_snapshots`, so
 //! the two never wait for each other.
 
+pub mod cli;
+
 use sqlx::PgPool;
 
 /// Sets both counts on every alliance in one statement. An alliance with no
