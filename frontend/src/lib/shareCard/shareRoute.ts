@@ -1,10 +1,12 @@
 import {
   ShareAllianceDocument,
+  ShareBattleReportDocument,
   ShareCharacterDocument,
   ShareCorporationDocument,
   ShareKillmailDocument,
   ShareSolarSystemDocument,
   type ShareAllianceQuery,
+  type ShareBattleReportQuery,
   type ShareCharacterQuery,
   type ShareCorporationQuery,
   type ShareKillmailQuery,
@@ -17,6 +19,7 @@ import {
   toShareCharacter,
   toShareCorporation,
 } from './entityShare';
+import { isShareReportId } from './battleReportShare';
 import { fetchGraphQL } from './fetchGraphQL';
 import { hasVictim } from './killmailShare';
 import { toShareSolarSystem } from './solarSystemShare';
@@ -116,6 +119,24 @@ export const loadSolarSystemShare = (params: Params, revalidate: number) =>
     (_, data: ShareSolarSystemQuery) => toShareSolarSystem(data),
     revalidate,
   );
+
+/**
+ * A battle report's id is a 10-character string, not a number, so it skips
+ * `loadShare`'s integer parsing; the contract is the same.
+ */
+export async function loadBattleReportShare(
+  params: Params,
+  revalidate: number,
+) {
+  const { id } = await params;
+  if (!isShareReportId(id)) return null;
+  const data = await fetchGraphQL<ShareBattleReportQuery, { id: string }>(
+    ShareBattleReportDocument,
+    { id },
+    revalidate,
+  );
+  return data.battleReport ?? null;
+}
 
 /** The image route's answer for a missing entity. */
 export const shareNotFound = () => new Response(null, { status: 404 });
