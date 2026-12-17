@@ -7,12 +7,14 @@ import { useState, type ReactNode } from 'react';
 import ShipTierBadge from '@/components/ShipTierBadge/ShipTierBadge';
 import ShipTierCorner from '@/components/ShipTierCorner/ShipTierCorner';
 import Tooltip from '@/components/Tooltip/Tooltip';
+import Collapse from '@/components/ui/Collapse';
 import EveImage from '@/components/ui/EveImage';
 import {
   formatDamage,
   pilotDamage,
   pilotLabel,
   pilotSummary,
+  shownShips,
   sortPilots,
   UNKNOWN_SHIP,
 } from '@/utils/battleReport';
@@ -135,7 +137,7 @@ function Affiliation({ pilot }: { pilot: PilotRow }) {
     logos.push({
       href: `/corporations/${id}`,
       tip: `${name} [${ticker}]`,
-      image: <EveImage kind="corporation" id={id} name={name} size={24} />,
+      image: <EveImage kind="corporation" id={id} name={name} size={32} />,
     });
   }
   if (pilot.alliance) {
@@ -143,7 +145,7 @@ function Affiliation({ pilot }: { pilot: PilotRow }) {
     logos.push({
       href: `/alliances/${id}`,
       tip: `${name} [${ticker}]`,
-      image: <EveImage kind="alliance" id={id} name={name} size={24} />,
+      image: <EveImage kind="alliance" id={id} name={name} size={32} />,
     });
   }
   return (
@@ -209,7 +211,10 @@ function Pilot({
   const [open, setOpen] = useState(false);
   const summary = pilotSummary(pilot.ships);
   const lost = summary.lostShip || summary.lostPod;
-  const others = pilot.ships.length - 1;
+  // Totals count every ship; the list leaves out an unnamed hull once a
+  // ship is named (shownShips).
+  const ships = shownShips(pilot.ships);
+  const others = ships.length - 1;
 
   return (
     // The killmail table's colours for a pilot's loss (killmailRowStyles.ts).
@@ -256,7 +261,7 @@ function Pilot({
                   type="button"
                   onClick={() => setOpen((value) => !value)}
                   aria-expanded={open}
-                  aria-label={`${open ? 'Hide' : 'Show'} ${pilot.ships.length} ships of ${pilotLabel(pilot)}`}
+                  aria-label={`${open ? 'Hide' : 'Show'} ${ships.length} ships of ${pilotLabel(pilot)}`}
                   className="inline-flex items-center gap-0.5 hover:text-white"
                 >
                   +{others}
@@ -289,33 +294,35 @@ function Pilot({
           </div>
           <Affiliation pilot={pilot} />
         </div>
-        {open && (
-          <ul className="pb-2 pl-[60px] pr-4 space-y-1">
-            {pilot.ships.map((ship, i) => (
-              <li key={i} className="flex items-center gap-2 text-xs">
-                <ShipIcon ship={ship} size={24} />
-                <span className="flex-1 min-w-0 text-orange-400 truncate">
-                  {ship.shipType?.name ?? UNKNOWN_SHIP}
-                </span>
-                <span className="text-right">
-                  {ship.lossKillmailId && (
-                    <LossLine
-                      value={ship.lossValue ?? 0}
-                      tanked={ship.damageTaken ?? null}
-                      killmailId={ship.lossKillmailId}
+        {others > 0 && (
+          <Collapse open={open}>
+            <ul className="pb-2 pl-[60px] pr-4 space-y-1">
+              {ships.map((ship, i) => (
+                <li key={i} className="flex items-center gap-2 text-xs">
+                  <ShipIcon ship={ship} size={24} />
+                  <span className="flex-1 min-w-0 text-orange-400 truncate">
+                    {ship.shipType?.name ?? UNKNOWN_SHIP}
+                  </span>
+                  <span className="text-right">
+                    {ship.lossKillmailId && (
+                      <LossLine
+                        value={ship.lossValue ?? 0}
+                        tanked={ship.damageTaken ?? null}
+                        killmailId={ship.lossKillmailId}
+                      />
+                    )}
+                    {ship.lossKillmailId && ship.damageDealt > 0 && ' · '}
+                    <DamageLine
+                      damage={ship.damageDealt}
+                      kills={ship.kills}
+                      teamDamage={teamDamage}
+                      top={false}
                     />
-                  )}
-                  {ship.lossKillmailId && ship.damageDealt > 0 && ' · '}
-                  <DamageLine
-                    damage={ship.damageDealt}
-                    kills={ship.kills}
-                    teamDamage={teamDamage}
-                    top={false}
-                  />
-                </span>
-              </li>
-            ))}
-          </ul>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </Collapse>
         )}
       </div>
     </li>

@@ -218,6 +218,7 @@ export default function ReportListRow({ item }: { item: ReportListRowItem }) {
         <ReportTotal label="kills" value={count(item.kills)} />
         <ReportTotal
           label="ISK destroyed"
+          isk
           value={
             item.iskDestroyed === null || item.iskDestroyed === undefined
               ? '—'

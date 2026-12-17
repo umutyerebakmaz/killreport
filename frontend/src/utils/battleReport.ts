@@ -269,7 +269,14 @@ export function pilotSummary<S extends PilotShipSummaryLike>(ships: S[]) {
   const hulls = ships.filter((s) => !isCapsule(s.shipType?.id));
   const lost = ships.filter((s) => s.lossKillmailId);
   const lostHulls = hulls.filter((s) => s.lossKillmailId);
-  const [primary = null] = [...(hulls.length > 0 ? hulls : ships)].sort(
+  // A killmail may leave an attacker's hull out: that entry has no name, and
+  // it never leads while a named ship exists — a named hull first, then a
+  // named capsule, and an unnamed one only when nothing is named.
+  const named = ships.filter((s) => s.shipType);
+  const namedHulls = named.filter((s) => !isCapsule(s.shipType?.id));
+  const pool =
+    namedHulls.length > 0 ? namedHulls : named.length > 0 ? named : ships;
+  const [primary = null] = [...pool].sort(
     (x, y) =>
       y.damageDealt - x.damageDealt ||
       Number(Boolean(y.lossKillmailId)) - Number(Boolean(x.lossKillmailId)),
@@ -288,6 +295,16 @@ export function pilotSummary<S extends PilotShipSummaryLike>(ships: S[]) {
     /** The killmail to link the row to, when the pilot lost exactly one ship. */
     lossKillmailId: lost.length === 1 ? (lost[0].lossKillmailId ?? null) : null,
   };
+}
+
+/**
+ * The ships a pilot's row lists: the unnamed hull a killmail left out is
+ * dropped once any ship is named, kept only when it is all there is. Its
+ * damage and kills still count in the row's totals.
+ */
+export function shownShips<S extends { shipType?: unknown }>(ships: S[]): S[] {
+  const named = ships.filter((s) => s.shipType);
+  return named.length > 0 ? named : ships;
 }
 
 /** Loss value descending, then damage dealt descending. */

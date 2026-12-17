@@ -51,10 +51,13 @@ function Figure({
   label,
   tip,
   value,
+  isk = false,
 }: {
   label: string;
   tip: string;
   value: string;
+  /** An ISK figure, drawn in text-isk as every ISK figure in the app is. */
+  isk?: boolean;
 }) {
   return (
     <div>
@@ -63,7 +66,7 @@ function Figure({
           <span className="cursor-help">{label}</span>
         </Tooltip>
       </dt>
-      <dd className="text-white">{value}</dd>
+      <dd className={isk ? 'font-medium text-isk' : 'text-white'}>{value}</dd>
     </div>
   );
 }
@@ -102,6 +105,7 @@ export default function TeamCard({
           />
           <Figure
             label="ISK destroyed"
+            isk
             tip={FIGURE_TIPS.iskDestroyed}
             value={formatISK(totals.iskDestroyed)}
           />

@@ -4,6 +4,7 @@ import { ChevronDownIcon, ClockIcon } from '@heroicons/react/24/outline';
 import { useState } from 'react';
 
 import Tooltip from '@/components/Tooltip/Tooltip';
+import Collapse from '@/components/ui/Collapse';
 import EveImage from '@/components/ui/EveImage';
 import {
   durationLabel,
@@ -133,55 +134,61 @@ export default function ReportHeader({
           />
           <ReportTotal
             label="ISK destroyed"
+            isk
             value={formatISK(summary.iskLost)}
           />
         </div>
       </div>
-      {open && (
-        // One grid for every range, so each column is as wide as its widest
-        // entry: the regions start at one line whatever the system names,
-        // and each total lines up with the one above it.
-        <ul className="grid grid-cols-[max-content_max-content_max-content_1fr_repeat(5,max-content)] gap-x-1.5 mt-3 text-sm border-t border-white/10 divide-y divide-white/5">
-          {ranges.map((range, i) => (
-            <li
-              key={i}
-              className="grid items-baseline col-span-9 py-1.5 grid-cols-subgrid"
-            >
-              <span>
-                <SystemLink system={range.solarSystem} />
-              </span>
-              <span>
-                <SystemSecurity system={range.solarSystem} />
-              </span>
-              <span>
-                <RegionLink system={range.solarSystem} />
-              </span>
-              <span />
-              <RangeFigure value={range.killCount} label="kills" />
-              <RangeFigure value={range.pilotCount} label="pilots" />
-              <RangeFigure value={formatISK(range.iskLost)} />
-              <span className="pl-4 text-xs text-ink-muted tabular-nums">
-                {range.firstKillAt && range.lastKillAt && (
-                  <Tooltip
-                    content={killWindowTip(range.firstKillAt, range.lastKillAt)}
-                    position="top"
-                  >
-                    <span
-                      aria-label="Duration"
-                      className="inline-flex items-center gap-1"
+      {ranges.length > 1 && (
+        <Collapse open={open}>
+          {/* One grid for every range, so each column is as wide as its widest
+            entry: the regions start at one line whatever the system names,
+            and each total lines up with the one above it. */}
+          <ul className="grid grid-cols-[max-content_max-content_max-content_1fr_repeat(5,max-content)] gap-x-1.5 mt-3 text-sm border-t border-white/10 divide-y divide-white/5">
+            {ranges.map((range, i) => (
+              <li
+                key={i}
+                className="grid items-baseline col-span-9 py-1.5 grid-cols-subgrid"
+              >
+                <span>
+                  <SystemLink system={range.solarSystem} />
+                </span>
+                <span>
+                  <SystemSecurity system={range.solarSystem} />
+                </span>
+                <span>
+                  <RegionLink system={range.solarSystem} />
+                </span>
+                <span />
+                <RangeFigure value={range.killCount} label="kills" />
+                <RangeFigure value={range.pilotCount} label="pilots" />
+                <RangeFigure value={formatISK(range.iskLost)} />
+                <span className="pl-4 text-xs text-ink-muted tabular-nums">
+                  {range.firstKillAt && range.lastKillAt && (
+                    <Tooltip
+                      content={killWindowTip(
+                        range.firstKillAt,
+                        range.lastKillAt,
+                      )}
+                      position="top"
                     >
-                      <ClockIcon aria-hidden className="size-4 shrink-0" />
-                      {durationLabel(range.firstKillAt, range.lastKillAt)}
-                    </span>
-                  </Tooltip>
-                )}
-              </span>
-              <span className="pl-4 text-xs text-right text-ink-muted tabular-nums">
-                {reportSpanLabel(range.start, range.end)}
-              </span>
-            </li>
-          ))}
-        </ul>
+                      <span
+                        aria-label="Duration"
+                        className="inline-flex items-center gap-1"
+                      >
+                        <ClockIcon aria-hidden className="size-4 shrink-0" />
+                        {durationLabel(range.firstKillAt, range.lastKillAt)}
+                      </span>
+                    </Tooltip>
+                  )}
+                </span>
+                <span className="pl-4 text-xs text-right text-ink-muted tabular-nums">
+                  {reportSpanLabel(range.start, range.end)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Collapse>
       )}
     </header>
   );

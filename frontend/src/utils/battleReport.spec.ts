@@ -29,6 +29,7 @@ import {
   formatDamage,
   isCapsule,
   pilotSummary,
+  shownShips,
   teamTotals,
   unitLabel,
 } from './battleReport';
@@ -544,6 +545,23 @@ describe('pilotSummary', () => {
     expect(summary.lossKillmailId).toBeNull();
   });
 
+  it('prefers a named hull over the unnamed one a killmail left out', () => {
+    const unnamed = { ...ship(0, 5_000), shipType: null };
+    const summary = pilotSummary([
+      unnamed,
+      ship(670, 0, { killmailId: 4, value: 10_000, taken: 900 }),
+      ship(17738, 0, { killmailId: 3, value: 2e8, taken: 60_000 }),
+    ]);
+    expect(summary.primary?.shipType?.id).toBe(17738);
+
+    // With nothing but a capsule named, the capsule still beats no name.
+    const podOnly = pilotSummary([
+      unnamed,
+      ship(670, 0, { killmailId: 4, value: 10_000, taken: 900 }),
+    ]);
+    expect(podOnly.primary?.shipType?.id).toBe(670);
+  });
+
   it('links a single loss and reports no tanked damage without one', () => {
     const lost = pilotSummary([
       ship(17738, 0, { killmailId: 7, value: 1, taken: 5 }),
@@ -554,5 +572,21 @@ describe('pilotSummary', () => {
     expect(survived.tanked).toBeNull();
     expect(survived.lostShip).toBe(false);
     expect(survived.lostPod).toBe(false);
+  });
+});
+
+describe('shownShips', () => {
+  const named = (id: number) => ({ shipType: { id, name: `Ship ${id}` } });
+  const unnamed = { shipType: null };
+
+  it('hides the unnamed hull when a named ship is there', () => {
+    expect(shownShips([unnamed, named(17738), named(670)])).toEqual([
+      named(17738),
+      named(670),
+    ]);
+  });
+
+  it('keeps it when nothing is named', () => {
+    expect(shownShips([unnamed])).toEqual([unnamed]);
   });
 });

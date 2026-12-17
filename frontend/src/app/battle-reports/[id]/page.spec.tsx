@@ -231,13 +231,17 @@ describe('BattleReportPage header', () => {
     render(<BattleReportPage />);
 
     expect(screen.getByText('Dec 9, 09:00–23:00 UTC')).toBeInTheDocument();
-    expect(screen.queryByText('Defsunun')).toBeNull();
+    // Rendered so it can slide open, but hidden until it does.
+    const hidden = () =>
+      screen.getByText('Defsunun').closest('[aria-hidden="true"]');
+    expect(hidden()).not.toBeNull();
 
     const toggle = screen.getByRole('button', { name: /\+1 system/ });
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     fireEvent.click(toggle);
 
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(hidden()).toBeNull();
     expect(screen.getByText('Defsunun')).toBeInTheDocument();
     expect(screen.getByText('Dec 9, 09:00–09:30 UTC')).toBeInTheDocument();
   });
