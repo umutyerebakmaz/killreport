@@ -355,8 +355,10 @@ victims, attackers and killmail items per domain; four workers then fetch them
 from ESI. It is a chain of four `queue-killmail-*` subcommands; the Node
 `scan:entities` runs the same SQL. Upserts keep concurrent workers from racing.
 It does **not** filter NPCs: ESI resolves them and killmail pages show their
-names. The one NPC filter, in `queues/queue-alliance-corporation-characters.ts`,
-is `id < 1_000_000 || (id >= 3_000_000 && id < 4_000_000)`.
+names. The one NPC filter is `id < 1_000_000 || (id >= 3_000_000 && id < 4_000_000)`,
+applied by the Rust `queue-alliance-corporation-characters` in its SQL; the
+Node `queues/queue-alliance-corporation-characters.ts` defines it as
+`isNPCCharacter` but never calls it.
 
 ### Kill-date prices
 
