@@ -216,6 +216,10 @@ type BattleReportLoss {
   shipType: Type
   "Value lost, in ISK."
   value: Float!
+  "The solar system the ship died in."
+  solarSystem: SolarSystem!
+  "Damage the ship took before it died, as its killmail records it."
+  damageTaken: Float!
   """
   Keys of the units with an attacker on the killmail, sorted. NPCs are left
   out; the victim's own unit is in it when it shot its own ship.

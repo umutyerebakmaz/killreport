@@ -292,10 +292,14 @@ export type BattleReportLoss = {
   corporation?: Maybe<Corporation>;
   /** The victim's corporation ID; always set, for a fallback when the corporation is not fetched yet. */
   corporationId: Scalars['Int']['output'];
+  /** Damage the ship took before it died, as its killmail records it. */
+  damageTaken: Scalars['Float']['output'];
   /** The killmail's ID. */
   killmailId: Scalars['Int']['output'];
   /** The hull that was lost; null when the hull is not in the type table. */
   shipType?: Maybe<Type>;
+  /** The solar system the ship died in. */
+  solarSystem: SolarSystem;
   /** When the ship died, ISO 8601 UTC. */
   time: Scalars['String']['output'];
   /** Key of the unit that lost it. */
@@ -3315,7 +3319,7 @@ export type BattleReportQueryVariables = Exact<{
 }>;
 
 
-export type BattleReportQuery = { __typename?: 'Query', battleReport?: { __typename?: 'BattleReport', id: string, createdAt: string, teams: Array<Array<string>>, canEdit: boolean, views: number, ranges: Array<{ __typename?: 'BattleReportRange', start: string, end: string, killCount: number, pilotCount: number, iskLost: number, firstKillAt?: string | null, lastKillAt?: string | null, solarSystem: { __typename?: 'SolarSystem', id: number, name: string, securityStatus?: number | null, constellation?: { __typename?: 'Constellation', region?: { __typename?: 'Region', id: number, name: string } | null } | null } }>, summary: { __typename?: 'BattleReportSummary', killCount: number, pilotCount: number, iskLost: number, firstKillAt?: string | null, lastKillAt?: string | null }, creator?: { __typename?: 'BattleReportCreator', characterId: number, name: string } | null, units: Array<{ __typename?: 'BattleReportUnit', key: string, pilots: number, iskLost: number, shipsLost: number, damageDealt: number, alliance?: { __typename?: 'Alliance', id: number, name: string, ticker: string } | null, corporation?: { __typename?: 'Corporation', id: number, name: string, ticker: string } | null, character?: { __typename?: 'Character', id: number, name: string } | null }>, pilots: Array<{ __typename?: 'BattleReportPilot', characterId: number, unitKey: string, corporationId: number, character?: { __typename?: 'Character', id: number, name: string } | null, corporation?: { __typename?: 'Corporation', id: number, name: string, ticker: string } | null, alliance?: { __typename?: 'Alliance', id: number, name: string, ticker: string } | null, ships: Array<{ __typename?: 'BattleReportPilotShip', damageDealt: number, kills: number, lossValue?: number | null, lossKillmailId?: number | null, damageTaken?: number | null, shipType?: { __typename?: 'Type', id: number, name: string, metaGroupId?: number | null, dogmaAttributes: Array<{ __typename?: 'TypeDogmaAttribute', attribute_id: number, value: number }> } | null }> }>, ships: Array<{ __typename?: 'BattleReportShip', unitKey: string, pilots: number, lost: number, iskLost: number, shipType?: { __typename?: 'Type', id: number, name: string } | null }>, losses: Array<{ __typename?: 'BattleReportLoss', killmailId: number, time: string, unitKey: string, attackerUnitKeys: Array<string>, corporationId: number, value: number, character?: { __typename?: 'Character', id: number, name: string } | null, corporation?: { __typename?: 'Corporation', id: number, name: string, ticker: string } | null, alliance?: { __typename?: 'Alliance', id: number, name: string, ticker: string } | null, shipType?: { __typename?: 'Type', id: number, name: string } | null }> } | null };
+export type BattleReportQuery = { __typename?: 'Query', battleReport?: { __typename?: 'BattleReport', id: string, createdAt: string, teams: Array<Array<string>>, canEdit: boolean, views: number, ranges: Array<{ __typename?: 'BattleReportRange', start: string, end: string, killCount: number, pilotCount: number, iskLost: number, firstKillAt?: string | null, lastKillAt?: string | null, solarSystem: { __typename?: 'SolarSystem', id: number, name: string, securityStatus?: number | null, constellation?: { __typename?: 'Constellation', region?: { __typename?: 'Region', id: number, name: string } | null } | null } }>, summary: { __typename?: 'BattleReportSummary', killCount: number, pilotCount: number, iskLost: number, firstKillAt?: string | null, lastKillAt?: string | null }, creator?: { __typename?: 'BattleReportCreator', characterId: number, name: string } | null, units: Array<{ __typename?: 'BattleReportUnit', key: string, pilots: number, iskLost: number, shipsLost: number, damageDealt: number, alliance?: { __typename?: 'Alliance', id: number, name: string, ticker: string } | null, corporation?: { __typename?: 'Corporation', id: number, name: string, ticker: string } | null, character?: { __typename?: 'Character', id: number, name: string } | null }>, pilots: Array<{ __typename?: 'BattleReportPilot', characterId: number, unitKey: string, corporationId: number, character?: { __typename?: 'Character', id: number, name: string } | null, corporation?: { __typename?: 'Corporation', id: number, name: string, ticker: string } | null, alliance?: { __typename?: 'Alliance', id: number, name: string, ticker: string } | null, ships: Array<{ __typename?: 'BattleReportPilotShip', damageDealt: number, kills: number, lossValue?: number | null, lossKillmailId?: number | null, damageTaken?: number | null, shipType?: { __typename?: 'Type', id: number, name: string, metaGroupId?: number | null, dogmaAttributes: Array<{ __typename?: 'TypeDogmaAttribute', attribute_id: number, value: number }> } | null }> }>, ships: Array<{ __typename?: 'BattleReportShip', unitKey: string, pilots: number, lost: number, iskLost: number, shipType?: { __typename?: 'Type', id: number, name: string, metaGroupId?: number | null, group?: { __typename?: 'ItemGroup', id: number, name: string } | null, dogmaAttributes: Array<{ __typename?: 'TypeDogmaAttribute', attribute_id: number, value: number }> } | null }>, losses: Array<{ __typename?: 'BattleReportLoss', killmailId: number, time: string, unitKey: string, attackerUnitKeys: Array<string>, corporationId: number, value: number, damageTaken: number, character?: { __typename?: 'Character', id: number, name: string } | null, corporation?: { __typename?: 'Corporation', id: number, name: string, ticker: string } | null, alliance?: { __typename?: 'Alliance', id: number, name: string, ticker: string } | null, shipType?: { __typename?: 'Type', id: number, name: string, metaGroupId?: number | null, group?: { __typename?: 'ItemGroup', id: number, name: string } | null, dogmaAttributes: Array<{ __typename?: 'TypeDogmaAttribute', attribute_id: number, value: number }> } | null, solarSystem: { __typename?: 'SolarSystem', id: number, name: string } }> } | null };
 
 export type CreateBattleReportMutationVariables = Exact<{
   ranges: Array<BattleReportRangeInput> | BattleReportRangeInput;
@@ -5159,6 +5163,15 @@ export const BattleReportDocument = gql`
       shipType {
         id
         name
+        group {
+          id
+          name
+        }
+        metaGroupId
+        dogmaAttributes(ids: [422, 1692]) {
+          attribute_id
+          value
+        }
       }
       pilots
       lost
@@ -5187,8 +5200,22 @@ export const BattleReportDocument = gql`
       shipType {
         id
         name
+        group {
+          id
+          name
+        }
+        metaGroupId
+        dogmaAttributes(ids: [422, 1692]) {
+          attribute_id
+          value
+        }
       }
       value
+      damageTaken
+      solarSystem {
+        id
+        name
+      }
     }
   }
 }

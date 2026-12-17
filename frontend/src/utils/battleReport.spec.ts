@@ -30,6 +30,8 @@ import {
   isCapsule,
   pilotSummary,
   shownShips,
+  destroyedOverTime,
+  lossIconSize,
   teamTotals,
   unitLabel,
 } from './battleReport';
@@ -314,7 +316,7 @@ describe('sortPilots', () => {
 });
 
 describe('shipsByTeam', () => {
-  it('folds units of a side per hull, keeps unknown hulls, drops unplaced', () => {
+  it('folds units of a side per hull, drops unknown hulls and unplaced', () => {
     const rows = [
       {
         unitKey: 'alliance:1',
@@ -341,17 +343,33 @@ describe('shipsByTeam', () => {
     ];
     const result = shipsByTeam(rows, teams);
     expect(result[0]).toEqual([
-      { shipTypeId: 1, name: 'Rifter', pilots: 5, lost: 3, iskLost: 30 },
-    ]);
-    expect(result[1]).toEqual([
       {
-        shipTypeId: null,
-        name: 'Unknown ship',
-        pilots: 1,
-        lost: 0,
-        iskLost: 0,
+        shipTypeId: 1,
+        name: 'Rifter',
+        shipType: { id: 1, name: 'Rifter' },
+        pilots: 5,
+        lost: 3,
+        iskLost: 30,
       },
     ]);
+    // A killmail that left an attacker's hull out says nothing of the fleet;
+    // that pilot is counted under the hull they are known to have flown.
+    expect(result[1]).toEqual([]);
+  });
+
+  it('puts the most flown hull first, the costlier loss on a tie', () => {
+    const row = (id: number, pilots: number, iskLost: number) => ({
+      unitKey: 'alliance:1',
+      shipType: { id, name: `Ship ${id}` },
+      pilots,
+      lost: 1,
+      iskLost,
+    });
+    const [team] = shipsByTeam(
+      [row(1, 2, 900), row(2, 72, 10), row(3, 2, 5_000)],
+      teams,
+    );
+    expect(team.map((s) => s.shipTypeId)).toEqual([2, 3, 1]);
   });
 });
 
@@ -588,5 +606,61 @@ describe('shownShips', () => {
 
   it('keeps it when nothing is named', () => {
     expect(shownShips([unnamed])).toEqual([unnamed]);
+  });
+});
+
+describe('destroyedOverTime', () => {
+  const at = (minute: number) =>
+    `2026-12-08T13:${String(19 + minute).padStart(2, '0')}:00.000Z`;
+  const loss = (
+    unitKey: string,
+    minute: number,
+    value: number,
+    by: string[],
+  ) => ({
+    unitKey,
+    time: at(minute),
+    value,
+    attackerUnitKeys: by,
+  });
+
+  it('steps each team up by the losses it had a shooter on', () => {
+    const series = destroyedOverTime(
+      [
+        loss('alliance:3', 1, 100, ['alliance:1']),
+        loss('alliance:1', 2, 40, ['alliance:3']),
+        // Friendly fire does not count: only team B scores this one.
+        loss('corporation:2', 3, 7, ['alliance:1', 'alliance:3']),
+        loss('alliance:3', 4, 60, ['alliance:1', 'corporation:2']),
+      ],
+      teams,
+    );
+    const ms = (minute: number) => Date.parse(at(minute));
+    // Both lines start at the first kill and end at the last one.
+    expect(series[0]).toEqual([
+      [ms(1), 0],
+      [ms(1), 100],
+      [ms(4), 160],
+    ]);
+    expect(series[1]).toEqual([
+      [ms(1), 0],
+      [ms(2), 40],
+      [ms(3), 47],
+      [ms(4), 47],
+    ]);
+  });
+
+  it('is empty without losses', () => {
+    expect(destroyedOverTime([], teams)).toEqual([[], []]);
+  });
+});
+
+describe('lossIconSize', () => {
+  it('draws every hull at 32px and a capsule at half that', () => {
+    expect(lossIconSize(17738)).toBe(32);
+    expect(lossIconSize(23919)).toBe(32);
+    expect(lossIconSize(670)).toBe(16);
+    expect(lossIconSize(33328)).toBe(16);
+    expect(lossIconSize(null)).toBe(32);
   });
 });

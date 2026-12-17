@@ -4,8 +4,6 @@ import { ChevronDownIcon } from '@heroicons/react/24/outline';
 import Link from 'next/link';
 import { useState, type ReactNode } from 'react';
 
-import ShipTierBadge from '@/components/ShipTierBadge/ShipTierBadge';
-import ShipTierCorner from '@/components/ShipTierCorner/ShipTierCorner';
 import Tooltip from '@/components/Tooltip/Tooltip';
 import Collapse from '@/components/ui/Collapse';
 import EveImage from '@/components/ui/EveImage';
@@ -20,14 +18,10 @@ import {
 } from '@/utils/battleReport';
 import { formatISK } from '@/utils/formatISK';
 import { formatPercent } from '@/utils/formatPercent';
-import { getShipTier } from '@/utils/shipTier';
 
-export interface PilotShipType {
-  id: number;
-  name: string;
-  metaGroupId?: number | null;
-  dogmaAttributes?: { attribute_id: number; value: number }[] | null;
-}
+import ShipIcon, { type ShipIconType } from './ShipIcon';
+
+export type PilotShipType = ShipIconType;
 
 export interface PilotShip {
   shipType?: PilotShipType | null;
@@ -161,44 +155,6 @@ function Affiliation({ pilot }: { pilot: PilotRow }) {
   );
 }
 
-/**
- * The tier icon at the killmail row's proportion: 24px on a 64px render is
- * 3/8 of it, so 12px here on 32 and 10px on 24.
- */
-const BADGE_SIZE: Record<number, string> = { 32: 'size-3', 24: 'size-2.5' };
-
-/** A hull's icon with the killmail row's tech-tier corner and tier icon. */
-function ShipIcon({ ship, size }: { ship: PilotShip | null; size: number }) {
-  const shipType = ship?.shipType;
-  const tier = shipType ? getShipTier(shipType) : null;
-  return (
-    <div
-      style={{ width: size, height: size }}
-      className="relative shrink-0 bg-white/5"
-    >
-      {shipType && (
-        <>
-          <ShipTierCorner tier={tier} />
-          {tier && (
-            <div className="absolute top-0 left-0 z-20">
-              <ShipTierBadge
-                tier={tier}
-                className={BADGE_SIZE[size] ?? 'size-3'}
-              />
-            </div>
-          )}
-          <EveImage
-            kind="type"
-            id={shipType.id}
-            name={shipType.name}
-            size={size}
-          />
-        </>
-      )}
-    </div>
-  );
-}
-
 function Pilot({
   pilot,
   teamDamage,
@@ -228,7 +184,7 @@ function Pilot({
         }`}
       >
         <div className="flex items-center gap-3 px-4 py-2">
-          <ShipIcon ship={summary.primary} size={32} />
+          <ShipIcon shipType={summary.primary?.shipType} size={32} />
           <div className="flex-1 min-w-0">
             {/* Coloured as the killmail row colours a victim, without its bold:
               the name muted, the hull orange, the damage it took red. */}
@@ -299,7 +255,7 @@ function Pilot({
             <ul className="pb-2 pl-[60px] pr-4 space-y-1">
               {ships.map((ship, i) => (
                 <li key={i} className="flex items-center gap-2 text-xs">
-                  <ShipIcon ship={ship} size={24} />
+                  <ShipIcon shipType={ship.shipType} size={24} />
                   <span className="flex-1 min-w-0 text-orange-400 truncate">
                     {ship.shipType?.name ?? UNKNOWN_SHIP}
                   </span>

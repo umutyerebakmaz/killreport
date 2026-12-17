@@ -317,9 +317,13 @@ export function sortPilots<T extends { ships: PilotShipLike[] }>(
   );
 }
 
-export interface ShipRow {
-  shipTypeId: number | null;
+type HullLike = { id: number; name: string };
+
+export interface ShipRow<S extends HullLike = HullLike> {
+  shipTypeId: number;
   name: string;
+  /** The hull as the query gave it, for its tier and group. */
+  shipType: S;
   pilots: number;
   lost: number;
   iskLost: number;
@@ -327,23 +331,28 @@ export interface ShipRow {
 
 /**
  * One row per (team, hull): the per-unit rows of every unit on a team folded
- * together, biggest ISK loss first. Unplaced units are left out.
+ * together, the most flown hull first so the table reads as the fleet that
+ * came, the costlier loss first on a tie. Unplaced units are left out, and so
+ * is the unnamed hull: a killmail that leaves an attacker's ship out says
+ * nothing of the fleet, the pilot is counted under the hull they are known to
+ * have flown, and a loss always names its hull, so nothing lost goes missing.
  */
-export function shipsByTeam(
+export function shipsByTeam<S extends HullLike>(
   ships: {
     unitKey: string;
-    shipType?: { id: number; name: string } | null;
+    shipType?: S | null;
     pilots: number;
     lost: number;
     iskLost: number;
   }[],
   teams: Teams,
-): ShipRow[][] {
-  const fold = (rows: typeof ships): ShipRow[] => {
-    const merged = new Map<string, ShipRow>();
+): ShipRow<S>[][] {
+  const fold = (rows: typeof ships): ShipRow<S>[] => {
+    const merged = new Map<string, ShipRow<S>>();
     for (const row of rows) {
-      const id = row.shipType?.id ?? null;
-      const mapKey = String(id);
+      const shipType = row.shipType;
+      if (!shipType) continue;
+      const mapKey = String(shipType.id);
       const existing = merged.get(mapKey);
       if (existing) {
         existing.pilots += row.pilots;
@@ -351,8 +360,9 @@ export function shipsByTeam(
         existing.iskLost += row.iskLost;
       } else {
         merged.set(mapKey, {
-          shipTypeId: id,
-          name: row.shipType?.name ?? UNKNOWN_SHIP,
+          shipTypeId: shipType.id,
+          name: shipType.name,
+          shipType,
           pilots: row.pilots,
           lost: row.lost,
           iskLost: row.iskLost,
@@ -360,7 +370,7 @@ export function shipsByTeam(
       }
     }
     return [...merged.values()].sort(
-      (x, y) => y.iskLost - x.iskLost || y.pilots - x.pilots,
+      (x, y) => y.pilots - x.pilots || y.iskLost - x.iskLost,
     );
   };
   return byTeam(ships, teams).map(fold);
@@ -488,6 +498,52 @@ export function uniqueSystems<S extends { id: number }>(
   for (const { solarSystem } of ranges)
     if (!seen.has(solarSystem.id)) seen.set(solarSystem.id, solarSystem);
   return [...seen.values()];
+}
+
+/**
+ * Each team's ISK destroyed as it grew, for the timeline's step lines: one
+ * [ms, total] point per loss the team scored, by the rule of `teamTotals` — a
+ * loss counts for every team with a shooter on it other than the victim's.
+ * Every line starts at 0 on the first loss and runs to the last, so all of
+ * them span the same stretch of time. Empty without losses.
+ */
+export function destroyedOverTime(
+  losses: (LossTotals & { time: string })[],
+  teams: Teams,
+): [number, number][][] {
+  if (losses.length === 0) return teams.map(() => []);
+  const teamOf = new Map<string, number>();
+  teams.forEach((team, index) => team.forEach((key) => teamOf.set(key, index)));
+  const ordered = [...losses].sort(
+    (x, y) => Date.parse(x.time) - Date.parse(y.time),
+  );
+  const first = Date.parse(ordered[0].time);
+  const last = Date.parse(ordered[ordered.length - 1].time);
+  const sums = teams.map(() => 0);
+  const series: [number, number][][] = teams.map(() => [[first, 0]]);
+  for (const loss of ordered) {
+    const victimTeam = teamOf.get(loss.unitKey);
+    const shooters = new Set<number>();
+    for (const key of loss.attackerUnitKeys) {
+      const index = teamOf.get(key);
+      if (index !== undefined && index !== victimTeam) shooters.add(index);
+    }
+    for (const index of shooters) {
+      sums[index] += loss.value;
+      series[index].push([Date.parse(loss.time), sums[index]]);
+    }
+  }
+  for (const [index, points] of series.entries())
+    if (points[points.length - 1][0] !== last) points.push([last, sums[index]]);
+  return series;
+}
+
+/**
+ * A loss's icon on the timeline: every hull at 32px, a capsule at half that,
+ * so a pod reads as the afterthought it is beside the ship that died first.
+ */
+export function lossIconSize(typeId: number | null | undefined): number {
+  return isCapsule(typeId) ? 16 : 32;
 }
 
 /** The first `max` items, and how many did not fit. */

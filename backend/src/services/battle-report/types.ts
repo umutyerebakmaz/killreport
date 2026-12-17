@@ -57,6 +57,10 @@ export interface BattleLoss {
   allianceId: number | null;
   shipTypeId: number;
   value: number;
+  /** The solar system the ship died in. */
+  systemId: number;
+  /** Damage the ship took before it died, as its killmail records it. */
+  damageTaken: number;
   /**
    * Units with an attacker on the killmail, sorted; rats are left out. May
    * include the victim's own unit (friendly fire). Absent on raw data cached

@@ -286,11 +286,17 @@ type BattleReportLoss {
   """
   corporationId: Int!
 
+  """Damage the ship took before it died, as its killmail records it."""
+  damageTaken: Float!
+
   """The killmail's ID."""
   killmailId: Int!
 
   """The hull that was lost; null when the hull is not in the type table."""
   shipType: Type
+
+  """The solar system the ship died in."""
+  solarSystem: SolarSystem!
 
   """When the ship died, ISO 8601 UTC."""
   time: String!

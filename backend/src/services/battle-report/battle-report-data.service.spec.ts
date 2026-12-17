@@ -125,6 +125,28 @@ describe('getBattleRaw', () => {
     ]);
   });
 
+  it('places each loss in its system, with the damage the ship took', async () => {
+    answer(
+      [
+        kill(1, { solar_system_id: 30002187, victim_damage_taken: 62_800 }),
+        kill(2, { solar_system_id: 30002188, victim_damage_taken: 5_830 }),
+      ],
+      [],
+    );
+
+    const raw = await getBattleRaw(RANGES, NOW);
+
+    expect(
+      raw.losses.map(({ systemId, damageTaken }) => ({
+        systemId,
+        damageTaken,
+      })),
+    ).toEqual([
+      { systemId: 30002187, damageTaken: 62_800 },
+      { systemId: 30002188, damageTaken: 5_830 },
+    ]);
+  });
+
   it('structure loss counts for the corp but adds no pilot', async () => {
     answer(
       [
@@ -443,7 +465,7 @@ describe('getBattleRaw', () => {
 
     expect(raw).toEqual(cached);
     expect(redis.get).toHaveBeenCalledWith(
-      `battle-report:raw:v3:${rangesHash(RANGES)}`,
+      `battle-report:raw:v4:${rangesHash(RANGES)}`,
     );
     expect(prisma.$queryRaw).not.toHaveBeenCalled();
   });
@@ -452,7 +474,7 @@ describe('getBattleRaw', () => {
     answer([], []);
     await getBattleRaw(RANGES, NOW);
     expect(redis.setex).toHaveBeenLastCalledWith(
-      `battle-report:raw:v3:${rangesHash(RANGES)}`,
+      `battle-report:raw:v4:${rangesHash(RANGES)}`,
       300,
       expect.any(String),
     );

@@ -297,10 +297,14 @@ export type BattleReportLoss = {
   corporation?: Maybe<Corporation>;
   /** The victim's corporation ID; always set, for a fallback when the corporation is not fetched yet. */
   corporationId: Scalars['Int']['output'];
+  /** Damage the ship took before it died, as its killmail records it. */
+  damageTaken: Scalars['Float']['output'];
   /** The killmail's ID. */
   killmailId: Scalars['Int']['output'];
   /** The hull that was lost; null when the hull is not in the type table. */
   shipType?: Maybe<Type>;
+  /** The solar system the ship died in. */
+  solarSystem: SolarSystem;
   /** When the ship died, ISO 8601 UTC. */
   time: Scalars['String']['output'];
   /** Key of the unit that lost it. */
@@ -3837,8 +3841,10 @@ export type BattleReportLossResolvers<ContextType = any, ParentType extends Reso
   character?: Resolver<Maybe<ResolversTypes['Character']>, ParentType, ContextType>;
   corporation?: Resolver<Maybe<ResolversTypes['Corporation']>, ParentType, ContextType>;
   corporationId?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  damageTaken?: Resolver<ResolversTypes['Float'], ParentType, ContextType>;
   killmailId?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   shipType?: Resolver<Maybe<ResolversTypes['Type']>, ParentType, ContextType>;
+  solarSystem?: Resolver<ResolversTypes['SolarSystem'], ParentType, ContextType>;
   time?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   unitKey?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   value?: Resolver<ResolversTypes['Float'], ParentType, ContextType>;

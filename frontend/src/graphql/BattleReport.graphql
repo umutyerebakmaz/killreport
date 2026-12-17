@@ -97,6 +97,15 @@ query BattleReport($id: ID!) {
       shipType {
         id
         name
+        group {
+          id
+          name
+        }
+        metaGroupId
+        dogmaAttributes(ids: [422, 1692]) {
+          attribute_id
+          value
+        }
       }
       pilots
       lost
@@ -125,8 +134,22 @@ query BattleReport($id: ID!) {
       shipType {
         id
         name
+        group {
+          id
+          name
+        }
+        metaGroupId
+        dogmaAttributes(ids: [422, 1692]) {
+          attribute_id
+          value
+        }
       }
       value
+      damageTaken
+      solarSystem {
+        id
+        name
+      }
     }
   }
 }

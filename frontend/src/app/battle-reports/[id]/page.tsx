@@ -9,6 +9,7 @@ import {
   TimelineTab,
 } from '@/components/BattleReport';
 import Loader from '@/components/Loader/Loader';
+import { useTabList } from '@/hooks/useTabList';
 import {
   useBattleReportQuery,
   useRecordBattleReportViewMutation,
@@ -19,7 +20,6 @@ import {
   addTeam,
   byTeam,
   claimReportView,
-  lossesByTeam,
   MAX_TEAMS,
   moveUnit,
   sameTeams,
@@ -46,6 +46,7 @@ const TABS: { id: TabId; label: string }[] = [
   { id: 'ships', label: 'Ships' },
   { id: 'timeline', label: 'Timeline' },
 ];
+const TAB_IDS = TABS.map((t) => t.id);
 
 function ReportView({ report }: { report: Report }) {
   // `saved` is what the server holds; `teams` is what this screen shows.
@@ -74,6 +75,7 @@ function ReportView({ report }: { report: Report }) {
     }
   };
   const [tab, setTab] = useState<TabId>('pilots');
+  const { onKeyDown: onTabKeyDown } = useTabList(TAB_IDS, tab, setTab);
 
   const totals = teamTotals(report.units, report.losses, teams);
   const units = byTeam(
@@ -82,7 +84,6 @@ function ReportView({ report }: { report: Report }) {
   );
   const pilots = byTeam(report.pilots, teams);
   const ships = shipsByTeam(report.ships, teams);
-  const losses = lossesByTeam(report.losses, teams);
 
   return (
     <div className="space-y-4">
@@ -151,26 +152,38 @@ function ReportView({ report }: { report: Report }) {
         ))}
       </div>
 
-      <section className="border border-white/10 bg-surface">
-        <div role="tablist" className="flex border-b border-white/10">
+      <section>
+        {/* The Most Valuable carousel's tabs: secondary buttons, the selected
+            one marked by the accent border buttons.css gives aria-selected,
+            arrow keys moving between them. */}
+        <div
+          role="tablist"
+          aria-label="Report view"
+          className="flex gap-1 mb-3"
+        >
           {TABS.map(({ id, label }) => (
             <button
               key={id}
+              id={`report-tab-${id}`}
               type="button"
               role="tab"
               aria-selected={tab === id}
+              aria-controls="report-panel"
+              tabIndex={tab === id ? 0 : -1}
               onClick={() => setTab(id)}
-              className={`px-4 py-2 text-sm ${
-                tab === id
-                  ? 'bg-surface-inset text-orange-400'
-                  : 'text-ink-muted hover:text-gray-100'
-              }`}
+              onKeyDown={onTabKeyDown}
+              className="button button-secondary button-sm"
             >
               {label}
             </button>
           ))}
         </div>
-        <div role="tabpanel">
+        <div
+          role="tabpanel"
+          id="report-panel"
+          aria-labelledby={`report-tab-${tab}`}
+          className="border border-white/10 bg-surface"
+        >
           {tab === 'pilots' && (
             <div className={`grid ${grid} md:divide-x md:divide-white/10`}>
               {pilots.map((rows, index) => (
@@ -185,7 +198,9 @@ function ReportView({ report }: { report: Report }) {
               ))}
             </div>
           )}
-          {tab === 'timeline' && <TimelineTab losses={losses} grid={grid} />}
+          {tab === 'timeline' && (
+            <TimelineTab losses={report.losses} teams={teams} grid={grid} />
+          )}
         </div>
       </section>
     </div>

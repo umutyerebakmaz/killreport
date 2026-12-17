@@ -24,11 +24,9 @@ const REPORT_ID = /^[0-9A-Za-z]{10}$/;
 
 export const isShareReportId = (id: string) => REPORT_ID.test(id);
 
-/**
- * The report page's team colours (`components/BattleReport/teamColors.ts`)
- * as hex: sky-500, red-500, amber-400, emerald-500. Satori has no Tailwind.
- */
-export const TEAM_HEX = ['#0ea5e9', '#ef4444', '#fbbf24', '#10b981'];
+/** The report page's team colours as hex: Satori has no Tailwind. */
+export { TEAM_HEX } from '@/components/BattleReport/teamColors';
+import { TEAM_HEX } from '@/components/BattleReport/teamColors';
 
 /** How many unit logos a team row shows before `+N`. */
 const LOGOS = 4;
@@ -36,7 +34,7 @@ const LOGOS = 4;
 export interface BattleReportShareTeam {
   letter: string;
   color: string;
-  /** The team's biggest unit by ISK lost, then pilots. */
+  /** The team's biggest unit by pilots, then ISK lost. */
   leadName: string;
   logos: string[];
   /** Units past the logos shown. */

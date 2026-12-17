@@ -302,6 +302,8 @@ function aggregate(
       allianceId,
       shipTypeId,
       value,
+      systemId: num(row.solar_system_id),
+      damageTaken: num(row.victim_damage_taken),
     });
 
     if (characterId !== null) {
@@ -481,8 +483,9 @@ export async function getBattleRaw(
   now: Date,
 ): Promise<BattleRaw> {
   // Bumped whenever the raw shape changes, so no stale shape is served:
-  // v3 added per-range totals and the damage each lost ship took.
-  const cacheKey = `battle-report:raw:v3:${rangesHash(ranges)}`;
+  // v3 added per-range totals and the damage each lost ship took; v4 put
+  // the system and that damage on every loss.
+  const cacheKey = `battle-report:raw:v4:${rangesHash(ranges)}`;
   const cached = await redis.get(cacheKey);
   if (cached) return JSON.parse(cached) as BattleRaw;
 
