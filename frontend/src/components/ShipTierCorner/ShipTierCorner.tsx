@@ -11,7 +11,7 @@ interface ShipTierCornerProps {
  * the corner has always had. No ship sits in the officer meta group.
  */
 const FROM: Partial<Record<Exclude<ShipTier, null>, string>> = {
-  faction: 'from-tier-faction',
+  faction: 'from-tier-faction-line',
   T2: 'from-tier-t2',
   T3: 'from-tier-t3',
 };

@@ -302,7 +302,7 @@ describe('ReportListRow hull tiers', () => {
       />,
     );
     expect(container.querySelector('.from-tier-t2')).not.toBeNull();
-    expect(container.querySelector('.from-tier-faction')).not.toBeNull();
+    expect(container.querySelector('.from-tier-faction-line')).not.toBeNull();
   });
 });
 

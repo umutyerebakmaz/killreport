@@ -83,7 +83,8 @@ export default function KillmailCard({
       />
 
       {shipTier && (
-        <div className="absolute z-10 top-3 left-3 drop-shadow-lg">
+        // In the corner itself, as the killmail row seats it.
+        <div className="absolute top-0 left-0 z-20">
           <ShipTierBadge tier={shipTier} className="size-10" />
         </div>
       )}
