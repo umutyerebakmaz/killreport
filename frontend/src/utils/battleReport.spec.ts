@@ -17,13 +17,18 @@ import {
   killsLabel,
   killTimeLabel,
   rangeFromSearchParams,
+  rangesSpan,
   reportSpanLabel,
+  uniqueSystems,
   splitForDisplay,
   shipsByTeam,
   sameTeams,
   teamLetter,
   withoutEmptyTeams,
   sortPilots,
+  formatDamage,
+  isCapsule,
+  pilotSummary,
   teamTotals,
   unitLabel,
 } from './battleReport';
@@ -378,13 +383,13 @@ describe('lossesByTeam and time helpers', () => {
 });
 
 describe('sortUnits', () => {
-  it('sorts by ISK lost descending without mutating, ties by pilots', () => {
+  it('sorts by pilots descending without mutating, ties by ISK lost', () => {
     const input = [
       { k: 'a', iskLost: 5, pilots: 1 },
       { k: 'b', iskLost: 9, pilots: 1 },
       { k: 'c', iskLost: 5, pilots: 4 },
     ];
-    expect(sortUnits(input).map((u) => u.k)).toEqual(['b', 'c', 'a']);
+    expect(sortUnits(input).map((u) => u.k)).toEqual(['c', 'b', 'a']);
     expect(input[0].k).toBe('a');
   });
 });
@@ -416,6 +421,37 @@ describe('reportSpanLabel', () => {
     expect(
       reportSpanLabel('2026-12-05T23:30:00.000Z', '2026-12-06T00:15:00.000Z'),
     ).toBe('Dec 5, 23:30 – Dec 6, 00:15 UTC');
+  });
+});
+
+describe('rangesSpan', () => {
+  it('runs from the earliest start to the latest end', () => {
+    expect(
+      rangesSpan([
+        { start: '2026-12-09T12:00:00.000Z', end: '2026-12-09T14:00:00.000Z' },
+        { start: '2026-12-09T10:00:00.000Z', end: '2026-12-09T11:00:00.000Z' },
+        { start: '2026-12-09T13:00:00.000Z', end: '2026-12-09T23:00:00.000Z' },
+      ]),
+    ).toEqual({
+      start: '2026-12-09T10:00:00.000Z',
+      end: '2026-12-09T23:00:00.000Z',
+    });
+  });
+
+  it('is null without ranges', () => {
+    expect(rangesSpan([])).toBeNull();
+  });
+});
+
+describe('uniqueSystems', () => {
+  it('names each system once, in saved order', () => {
+    const system = (id: number) => ({ id, name: `S${id}` });
+    const ranges = [
+      { solarSystem: system(2) },
+      { solarSystem: system(1) },
+      { solarSystem: system(2) },
+    ];
+    expect(uniqueSystems(ranges).map((s) => s.id)).toEqual([2, 1]);
   });
 });
 
@@ -455,5 +491,68 @@ describe('claimReportView', () => {
       },
     };
     expect(claimReportView(storage, 'abcDEF1234')).toBe(true);
+  });
+});
+
+describe('isCapsule', () => {
+  it('knows both capsule hulls and nothing else', () => {
+    expect(isCapsule(670)).toBe(true);
+    expect(isCapsule(33328)).toBe(true);
+    expect(isCapsule(17738)).toBe(false);
+    expect(isCapsule(null)).toBe(false);
+  });
+});
+
+describe('formatDamage', () => {
+  it('reads like a fight report: 412, 32.3k, 384k, 1.28M', () => {
+    expect(formatDamage(411.6)).toBe('412');
+    expect(formatDamage(32_340)).toBe('32.3k');
+    expect(formatDamage(384_000)).toBe('384k');
+    expect(formatDamage(1_280_000)).toBe('1.28M');
+  });
+});
+
+describe('pilotSummary', () => {
+  const ship = (
+    id: number,
+    damageDealt: number,
+    loss?: { killmailId: number; value: number; taken: number },
+  ) => ({
+    shipType: { id, name: `Ship ${id}` },
+    damageDealt,
+    kills: damageDealt > 0 ? 1 : 0,
+    lossValue: loss?.value ?? null,
+    lossKillmailId: loss?.killmailId ?? null,
+    damageTaken: loss?.taken ?? null,
+  });
+
+  it('leads with the hull that did the most damage, never a capsule', () => {
+    const summary = pilotSummary([
+      ship(670, 900, { killmailId: 3, value: 10_000, taken: 1_000 }),
+      ship(17738, 100),
+      ship(11987, 400, { killmailId: 2, value: 2e8, taken: 62_800 }),
+    ]);
+    expect(summary.primary?.shipType?.id).toBe(11987);
+    expect(summary.damage).toBe(1400);
+    expect(summary.kills).toBe(3);
+    expect(summary.lossValue).toBe(2e8 + 10_000);
+    // Tanked counts hulls only: a pod's damage says nothing of the fight.
+    expect(summary.tanked).toBe(62_800);
+    expect(summary.lostShip).toBe(true);
+    expect(summary.lostPod).toBe(true);
+    // Two losses: no single killmail to link the row to.
+    expect(summary.lossKillmailId).toBeNull();
+  });
+
+  it('links a single loss and reports no tanked damage without one', () => {
+    const lost = pilotSummary([
+      ship(17738, 0, { killmailId: 7, value: 1, taken: 5 }),
+    ]);
+    expect(lost.lossKillmailId).toBe(7);
+
+    const survived = pilotSummary([ship(17738, 50)]);
+    expect(survived.tanked).toBeNull();
+    expect(survived.lostShip).toBe(false);
+    expect(survived.lostPod).toBe(false);
   });
 });

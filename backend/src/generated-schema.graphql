@@ -207,6 +207,9 @@ type BattleReport {
 
   """Every unit that took part, as a victim or an attacker."""
   units: [BattleReportUnit!]!
+
+  """Times the report page was opened, once per browser session."""
+  views: Int!
 }
 
 """The character who created a Battle Report."""
@@ -334,6 +337,11 @@ type BattleReportPilotShip {
   """Damage dealt in this ship. Float: capital fights exceed the Int range."""
   damageDealt: Float!
 
+  """
+  Damage this ship took before it was lost, as its killmail records it; null when it survived.
+  """
+  damageTaken: Float
+
   """Distinct kills the pilot was an attacker on in this ship."""
   kills: Int!
 
@@ -351,6 +359,27 @@ type BattleReportPilotShip {
 type BattleReportRange {
   """End of the range, ISO 8601 UTC."""
   end: String!
+
+  """
+  Time of the range's first killmail, ISO 8601 UTC; null without killmails.
+  """
+  firstKillAt: String
+
+  """Value of everything lost in the range, in ISK."""
+  iskLost: Float!
+
+  """Killmails in the range."""
+  killCount: Int!
+
+  """
+  Time of the range's last killmail, ISO 8601 UTC; null without killmails.
+  """
+  lastKillAt: String
+
+  """
+  Distinct pilots on the range's killmails, victims and attackers; a pilot in two ranges counts in each.
+  """
+  pilotCount: Int!
 
   """The solar system of the range."""
   solarSystem: SolarSystem!

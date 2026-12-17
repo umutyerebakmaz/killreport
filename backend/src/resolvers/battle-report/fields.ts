@@ -68,8 +68,24 @@ const shipTypeOf = (
 ) =>
   parent.shipTypeId === 0 ? null : context.loaders.type.load(parent.shipTypeId);
 
+const NO_KILLS = {
+  killCount: 0,
+  pilotCount: 0,
+  iskLost: 0,
+  firstKillAt: null,
+  lastKillAt: null,
+};
+
 export const battleReportFields: BattleReportResolvers = {
   createdAt: (parent) => parent.createdAt.toISOString(),
+  // The raw data holds one entry per saved range, in the same order.
+  ranges: async (parent, _, context) => {
+    const raw = await rawOf(parent, context);
+    return parent.ranges.map((range, i) => ({
+      ...range,
+      stats: raw.ranges[i] ?? NO_KILLS,
+    }));
+  },
   summary: async (parent, _, context) => {
     const raw = await rawOf(parent, context);
     // Every page that shows a report asks for its summary: the moment to
@@ -103,6 +119,11 @@ export const battleReportRangeFields: BattleReportRangeResolvers = {
     context.loaders.solarSystem.load(parent.systemId),
   start: (parent) => parent.start.toISOString(),
   end: (parent) => parent.end.toISOString(),
+  killCount: (parent) => parent.stats.killCount,
+  pilotCount: (parent) => parent.stats.pilotCount,
+  iskLost: (parent) => parent.stats.iskLost,
+  firstKillAt: (parent) => parent.stats.firstKillAt,
+  lastKillAt: (parent) => parent.stats.lastKillAt,
 };
 
 export const battleReportUnitFields: BattleReportUnitResolvers = {

@@ -48,6 +48,36 @@ describe('TeamCard', () => {
     expect(screen.getByText('75%')).toBeInTheDocument();
   });
 
+  it('lists the largest unit first, by pilots, and links it', () => {
+    render(
+      <TeamCard
+        index={0}
+        teamCount={2}
+        totals={totals}
+        units={[
+          { ...units[0], pilots: 3, iskLost: 9_000_000_000 },
+          {
+            key: 'alliance:2',
+            alliance: { id: 2, name: 'Fraternity.', ticker: 'FRT' },
+            pilots: 28,
+            iskLost: 1,
+            shipsLost: 1,
+            damageDealt: 1,
+          },
+        ]}
+        onMove={vi.fn()}
+      />,
+    );
+    const names = screen
+      .getAllByRole('link')
+      .map((link) => link.textContent)
+      .filter(Boolean);
+    expect(names).toEqual(['Fraternity.[FRT]', 'Goonswarm[GSF]']);
+    // The logo and the name both open the alliance.
+    for (const link of screen.getAllByRole('link', { name: /Fraternity/ }))
+      expect(link).toHaveAttribute('href', '/alliances/2');
+  });
+
   it('shows a dash when efficiency is unknown', () => {
     render(
       <TeamCard

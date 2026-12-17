@@ -236,6 +236,60 @@ export function pilotDamage(pilot: { ships: PilotShipLike[] }): number {
   return pilot.ships.reduce((sum, ship) => sum + ship.damageDealt, 0);
 }
 
+/** The two capsule hulls: the standard one and Genolution's 'Auroral' 197-variant. */
+const CAPSULE_TYPE_IDS = new Set([670, 33328]);
+
+export function isCapsule(typeId: number | null | undefined): boolean {
+  return typeId != null && CAPSULE_TYPE_IDS.has(typeId);
+}
+
+/** Damage as a fight report reads it: `412`, `32.3k`, `384k`, `1.28M`. */
+export function formatDamage(damage: number): string {
+  const n = Math.round(damage);
+  if (n < 1_000) return n.toLocaleString('en-US');
+  if (n < 1_000_000) return `${(n / 1_000).toFixed(n < 100_000 ? 1 : 0)}k`;
+  return `${(n / 1_000_000).toFixed(2)}M`;
+}
+
+interface PilotShipSummaryLike {
+  shipType?: { id: number } | null;
+  damageDealt: number;
+  kills: number;
+  lossValue?: number | null;
+  lossKillmailId?: number | null;
+  damageTaken?: number | null;
+}
+
+/**
+ * One pilot's fight in a line: the hull to lead with — the one that did the
+ * most damage, a lost one first on a tie, a capsule only when it flew nothing
+ * else — and the totals over every ship. Tanked damage counts hulls only.
+ */
+export function pilotSummary<S extends PilotShipSummaryLike>(ships: S[]) {
+  const hulls = ships.filter((s) => !isCapsule(s.shipType?.id));
+  const lost = ships.filter((s) => s.lossKillmailId);
+  const lostHulls = hulls.filter((s) => s.lossKillmailId);
+  const [primary = null] = [...(hulls.length > 0 ? hulls : ships)].sort(
+    (x, y) =>
+      y.damageDealt - x.damageDealt ||
+      Number(Boolean(y.lossKillmailId)) - Number(Boolean(x.lossKillmailId)),
+  );
+  return {
+    primary,
+    damage: ships.reduce((sum, s) => sum + s.damageDealt, 0),
+    kills: ships.reduce((sum, s) => sum + s.kills, 0),
+    lossValue: ships.reduce((sum, s) => sum + (s.lossValue ?? 0), 0),
+    tanked:
+      lostHulls.length > 0
+        ? lostHulls.reduce((sum, s) => sum + (s.damageTaken ?? 0), 0)
+        : null,
+    lostShip: lostHulls.length > 0,
+    lostPod: lost.some((s) => isCapsule(s.shipType?.id)),
+    /** The killmail to link the row to, when the pilot lost exactly one ship. */
+    lossKillmailId: lost.length === 1 ? (lost[0].lossKillmailId ?? null) : null,
+  };
+}
+
 /** Loss value descending, then damage dealt descending. */
 export function sortPilots<T extends { ships: PilotShipLike[] }>(
   pilots: T[],
@@ -324,13 +378,25 @@ export function durationLabel(
   return h > 0 ? `${h}h ${String(m).padStart(2, '0')}m` : `${m}m`;
 }
 
-/** Largest ISK loss first; ties keep the larger pilot count first. */
+/** Most pilots first, as a fleet is sized; ties keep the larger ISK loss first. */
 export function sortUnits<T extends { iskLost: number; pilots: number }>(
   units: T[],
 ): T[] {
   return [...units].sort(
-    (x, y) => y.iskLost - x.iskLost || y.pilots - x.pilots,
+    (x, y) => y.pilots - x.pilots || y.iskLost - x.iskLost,
   );
+}
+
+/** The unit's own detail page, once its entity is fetched. */
+export function unitHref(unit: {
+  alliance?: { id: number } | null;
+  corporation?: { id: number } | null;
+  character?: { id: number } | null;
+}): string | null {
+  if (unit.alliance) return `/alliances/${unit.alliance.id}`;
+  if (unit.corporation) return `/corporations/${unit.corporation.id}`;
+  if (unit.character) return `/characters/${unit.character.id}`;
+  return null;
 }
 
 /** True when the ISO times do not all fall on the same UTC day. */
@@ -378,6 +444,33 @@ export function reportSpanLabel(start: string, end: string): string {
       ? `${day(start)}, ${time(start)}–${time(end)}`
       : `${day(start)}, ${time(start)} – ${day(end)}, ${time(end)}`;
   return `${span} UTC`;
+}
+
+/**
+ * The whole span of a report's ranges, from the earliest start to the latest
+ * end; null without ranges. ISO 8601 UTC strings compare in time order.
+ */
+export function rangesSpan(
+  ranges: { start: string; end: string }[],
+): { start: string; end: string } | null {
+  if (ranges.length === 0) return null;
+  return {
+    start: ranges.reduce(
+      (min, r) => (r.start < min ? r.start : min),
+      ranges[0].start,
+    ),
+    end: ranges.reduce((max, r) => (r.end > max ? r.end : max), ranges[0].end),
+  };
+}
+
+/** Each range's solar system once, in saved order. */
+export function uniqueSystems<S extends { id: number }>(
+  ranges: { solarSystem: S }[],
+): S[] {
+  const seen = new Map<number, S>();
+  for (const { solarSystem } of ranges)
+    if (!seen.has(solarSystem.id)) seen.set(solarSystem.id, solarSystem);
+  return [...seen.values()];
 }
 
 /** The first `max` items, and how many did not fit. */

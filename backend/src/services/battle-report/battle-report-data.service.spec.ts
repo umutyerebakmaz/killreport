@@ -34,6 +34,8 @@ function kill(id: number, overrides: Record<string, unknown> = {}) {
     victim_corporation_id: CORP,
     victim_alliance_id: null,
     victim_ship_type_id: 587,
+    solar_system_id: 30002187,
+    victim_damage_taken: 5000,
     ...overrides,
   };
 }
@@ -241,6 +243,7 @@ describe('getBattleRaw', () => {
           victim_alliance_id: ALLIANCE,
           victim_ship_type_id: 17738,
           value: 2e8,
+          victim_damage_taken: 62800,
         }),
       ],
       [
@@ -265,6 +268,7 @@ describe('getBattleRaw', () => {
           kills: 1,
           lossValue: null,
           lossKillmailId: null,
+          damageTaken: null,
         },
         {
           shipTypeId: 17738,
@@ -272,6 +276,7 @@ describe('getBattleRaw', () => {
           kills: 2,
           lossValue: 2e8,
           lossKillmailId: 3,
+          damageTaken: 62800,
         },
       ],
     });
@@ -365,6 +370,71 @@ describe('getBattleRaw', () => {
     );
   });
 
+  it('totals each range: kills, pilots, ISK and its kill window', async () => {
+    const OTHER = 30002188;
+    const ranges: BattleRange[] = [
+      RANGES[0],
+      {
+        systemId: OTHER,
+        start: new Date('2026-12-08T09:00:00.000Z'),
+        end: new Date('2026-12-08T10:00:00.000Z'),
+      },
+      {
+        systemId: OTHER,
+        start: new Date('2026-12-08T11:00:00.000Z'),
+        end: new Date('2026-12-08T12:00:00.000Z'),
+      },
+    ];
+    answer(
+      [
+        kill(1, { time: '2026-12-08T09:10:00.000Z', value: 100 }),
+        kill(2, { time: '2026-12-08T09:40:00.000Z', value: 200 }),
+        kill(3, {
+          time: '2026-12-08T09:30:00.000Z',
+          value: 50,
+          solar_system_id: OTHER,
+        }),
+      ],
+      [
+        // Same pilot on both kills of the first range: counted once.
+        attacker(1, { character_id: 90000001 }),
+        attacker(2, { character_id: 90000001 }),
+        attacker(2, { character_id: 90000002 }),
+        // A structure is no pilot; an NPC is ignored.
+        attacker(1, { character_id: null }),
+        attacker(3, { character_id: null, corporation_id: NPC_CORP }),
+        attacker(3, { character_id: 90000003 }),
+      ],
+    );
+
+    const raw = await getBattleRaw(ranges, NOW);
+
+    expect(raw.ranges).toEqual([
+      {
+        killCount: 2,
+        // victims 2001, 2002 and attackers 90000001, 90000002
+        pilotCount: 4,
+        iskLost: 300,
+        firstKillAt: '2026-12-08T09:10:00.000Z',
+        lastKillAt: '2026-12-08T09:40:00.000Z',
+      },
+      {
+        killCount: 1,
+        pilotCount: 2,
+        iskLost: 50,
+        firstKillAt: '2026-12-08T09:30:00.000Z',
+        lastKillAt: '2026-12-08T09:30:00.000Z',
+      },
+      {
+        killCount: 0,
+        pilotCount: 0,
+        iskLost: 0,
+        firstKillAt: null,
+        lastKillAt: null,
+      },
+    ]);
+  });
+
   it('serves from cache', async () => {
     const cached = { killCount: 7 };
     redis.get.mockResolvedValueOnce(JSON.stringify(cached));
@@ -373,7 +443,7 @@ describe('getBattleRaw', () => {
 
     expect(raw).toEqual(cached);
     expect(redis.get).toHaveBeenCalledWith(
-      `battle-report:raw:${rangesHash(RANGES)}`,
+      `battle-report:raw:v3:${rangesHash(RANGES)}`,
     );
     expect(prisma.$queryRaw).not.toHaveBeenCalled();
   });
@@ -382,7 +452,7 @@ describe('getBattleRaw', () => {
     answer([], []);
     await getBattleRaw(RANGES, NOW);
     expect(redis.setex).toHaveBeenLastCalledWith(
-      `battle-report:raw:${rangesHash(RANGES)}`,
+      `battle-report:raw:v3:${rangesHash(RANGES)}`,
       300,
       expect.any(String),
     );

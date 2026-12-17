@@ -157,7 +157,7 @@ export function battleReportShareText(r: ShareBattleReport) {
     .map((t) => `${t.leadName} (${t.destroyed} ISK destroyed)`)
     .join(' vs ');
   return {
-    title: `Battle report: ${names.join(', ')}`,
+    title: `Battle Report: ${names.join(', ')}`,
     description: `${when}. ${p.kills} kills, ${p.pilots} pilots, ${p.iskLost} ISK lost. ${sides}`,
   };
 }

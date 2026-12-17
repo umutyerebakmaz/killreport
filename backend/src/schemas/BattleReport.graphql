@@ -71,6 +71,8 @@ type BattleReport {
   canEdit: Boolean!
   "The character who created the report; null on reports saved before reports had a creator."
   creator: BattleReportCreator
+  "Times the report page was opened, once per browser session."
+  views: Int!
   "Every unit that took part, as a victim or an attacker."
   units: [BattleReportUnit!]!
   "Every pilot that flew in the fight, with the ships they used."
@@ -89,6 +91,16 @@ type BattleReportRange {
   start: String!
   "End of the range, ISO 8601 UTC."
   end: String!
+  "Killmails in the range."
+  killCount: Int!
+  "Distinct pilots on the range's killmails, victims and attackers; a pilot in two ranges counts in each."
+  pilotCount: Int!
+  "Value of everything lost in the range, in ISK."
+  iskLost: Float!
+  "Time of the range's first killmail, ISO 8601 UTC; null without killmails."
+  firstKillAt: String
+  "Time of the range's last killmail, ISO 8601 UTC; null without killmails."
+  lastKillAt: String
 }
 
 "Totals over a Battle Report's killmails."
@@ -166,6 +178,8 @@ type BattleReportPilotShip {
   lossValue: Float
   "Killmail in which the pilot lost this ship."
   lossKillmailId: Int
+  "Damage this ship took before it was lost, as its killmail records it; null when it survived."
+  damageTaken: Float
 }
 
 "How many ships of one hull type a unit flew and lost."

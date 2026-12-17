@@ -2,14 +2,13 @@
 
 import {
   PilotsTab,
+  ReportHeader,
   ShipsTab,
   TeamBalanceBar,
   TeamCard,
   TimelineTab,
 } from '@/components/BattleReport';
 import Loader from '@/components/Loader/Loader';
-import SecurityStatus from '@/components/SecurityStatus/SecurityStatus';
-import EveImage from '@/components/ui/EveImage';
 import {
   useBattleReportQuery,
   useRecordBattleReportViewMutation,
@@ -20,9 +19,6 @@ import {
   addTeam,
   byTeam,
   claimReportView,
-  durationLabel,
-  isoToDisplay,
-  killTimeLabel,
   lossesByTeam,
   MAX_TEAMS,
   moveUnit,
@@ -32,7 +28,6 @@ import {
   withoutEmptyTeams,
   type Teams,
 } from '@/utils/battleReport';
-import { formatISK } from '@/utils/formatISK';
 import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
@@ -88,80 +83,15 @@ function ReportView({ report }: { report: Report }) {
   const pilots = byTeam(report.pilots, teams);
   const ships = shipsByTeam(report.ships, teams);
   const losses = lossesByTeam(report.losses, teams);
-  const duration = durationLabel(
-    report.summary.firstKillAt,
-    report.summary.lastKillAt,
-  );
 
   return (
     <div className="space-y-4">
-      <header className="p-4 border border-white/10 bg-surface">
-        <div className="flex items-start justify-between gap-4 mb-2">
-          <h1 className="text-2xl font-semibold text-white">Battle report</h1>
-          {report.creator && (
-            <div className="flex items-center gap-3 text-right">
-              <div className="text-sm">
-                <div className="text-xs text-ink-muted">Prepared by</div>
-                <div className="text-white">{report.creator.name}</div>
-              </div>
-              <EveImage
-                kind="character"
-                id={report.creator.characterId}
-                name={report.creator.name}
-                size={64}
-              />
-            </div>
-          )}
-        </div>
-        <ul className="mb-3 space-y-1 text-sm">
-          {report.ranges.map((range, i) => (
-            <li key={i} className="flex flex-wrap items-center gap-2">
-              <span className="text-white">{range.solarSystem.name}</span>
-              <SecurityStatus
-                securityStatus={range.solarSystem.securityStatus}
-              />
-              {range.solarSystem.constellation?.region && (
-                <span className="text-ink-muted">
-                  {range.solarSystem.constellation.region.name}
-                </span>
-              )}
-              <span className="tabular-nums text-ink-muted">
-                {isoToDisplay(range.start)} - {isoToDisplay(range.end)} UTC
-              </span>
-            </li>
-          ))}
-        </ul>
-        <dl className="grid grid-cols-2 gap-2 text-sm md:grid-cols-4 tabular-nums">
-          <div>
-            <dt className="text-ink-muted">Duration</dt>
-            <dd className="text-white">{duration ?? '-'}</dd>
-          </div>
-          <div>
-            <dt className="text-ink-muted">First kill (UTC)</dt>
-            <dd className="text-white">
-              {killTimeLabel(report.summary.firstKillAt) ?? '-'}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-ink-muted">Last kill (UTC)</dt>
-            <dd className="text-white">
-              {killTimeLabel(report.summary.lastKillAt) ?? '-'}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-ink-muted">Total ISK lost</dt>
-            <dd className="text-white">{formatISK(report.summary.iskLost)}</dd>
-          </div>
-          <div>
-            <dt className="text-ink-muted">Pilots</dt>
-            <dd className="text-white">{report.summary.pilotCount}</dd>
-          </div>
-          <div>
-            <dt className="text-ink-muted">Kills</dt>
-            <dd className="text-white">{report.summary.killCount}</dd>
-          </div>
-        </dl>
-      </header>
+      <ReportHeader
+        ranges={report.ranges}
+        summary={report.summary}
+        creator={report.creator}
+        views={report.views}
+      />
 
       <TeamBalanceBar totals={totals} />
 
@@ -286,7 +216,7 @@ export default function BattleReportPage() {
     return (
       <div>
         <h1 className="mb-1 text-2xl font-semibold text-white">
-          Battle report not found
+          Battle Report not found
         </h1>
         <p className="text-sm text-ink-muted">
           This report does not exist or has been removed.

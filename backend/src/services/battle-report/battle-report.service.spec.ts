@@ -57,6 +57,7 @@ function raw(units: BattleUnit[], edges: BattleRaw['edges'] = []): BattleRaw {
     firstKillAt: null,
     lastKillAt: null,
     systemIds: [30002187],
+    ranges: [],
     units,
     pilots: [],
     ships: [],
@@ -173,6 +174,22 @@ describe('loadBattleReport', () => {
     expect(prisma.battleReport.findUnique).toHaveBeenCalledWith({
       where: { id: 'abcDEF1234' },
     });
+  });
+
+  it('carries the stored view count', async () => {
+    prisma.battleReport.findUnique.mockResolvedValue({
+      id: 'abcDEF1234',
+      ranges: INPUT,
+      ranges_hash: HASH,
+      teams: [['alliance:1'], ['alliance:2']],
+      creator_character_id: 555,
+      created_at: NOW,
+      views: 171,
+    });
+
+    const report = await loadBattleReport('abcDEF1234');
+
+    expect(report?.views).toBe(171);
   });
 });
 

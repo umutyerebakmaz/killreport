@@ -111,7 +111,7 @@ describe('battleReportShareProps', () => {
 describe('battleReportShareText', () => {
   it('describes the fight without dashes or middle dots in the prose', () => {
     expect(battleReportShareText(report())).toEqual({
-      title: 'Battle report: 1DQ1-A, T5ZI-S',
+      title: 'Battle Report: 1DQ1-A, T5ZI-S',
       description:
         '2026-12-10 18:04 UTC, 1h 12m. 312 kills, 1,845 pilots, 4.00B ISK lost. ' +
         'Goonswarm Federation (3.00B ISK destroyed) vs Pandemic Horde (1.00B ISK destroyed)',
