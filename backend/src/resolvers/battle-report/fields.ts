@@ -140,6 +140,8 @@ export const battleReportLossFields: BattleReportLossResolvers = {
     loadAlliance(context.loaders, parent.allianceId),
   shipType: async (parent, _, context) =>
     (await context.loaders.type.load(parent.shipTypeId)) ?? null,
+  // Raw data cached before the field existed lacks it until its TTL ends.
+  attackerUnitKeys: (parent) => parent.attackerUnitKeys ?? [],
 };
 
 export const battleReportListFields: BattleReportListResolvers = {

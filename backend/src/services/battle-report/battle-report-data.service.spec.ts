@@ -100,6 +100,29 @@ describe('getBattleRaw', () => {
     );
   });
 
+  it('lists the attacker units of each loss, sorted, without rats', async () => {
+    answer(
+      [kill(1), kill(2)],
+      [
+        attacker(1, { alliance_id: 99000009 }),
+        attacker(1, { character_id: 90000002 }),
+        attacker(1, { character_id: null, corporation_id: NPC_CORP }),
+        attacker(2, {
+          character_id: 90000003,
+          corporation_id: CORP,
+          alliance_id: null,
+        }),
+      ],
+    );
+
+    const raw = await getBattleRaw(RANGES, NOW);
+
+    expect(raw.losses.map((l) => l.attackerUnitKeys)).toEqual([
+      [`alliance:${ALLIANCE}`, 'alliance:99000009'],
+      [`corporation:${CORP}`],
+    ]);
+  });
+
   it('structure loss counts for the corp but adds no pilot', async () => {
     answer(
       [

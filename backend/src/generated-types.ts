@@ -285,6 +285,11 @@ export type BattleReportLoss = {
   __typename?: 'BattleReportLoss';
   /** The victim's alliance, if any. */
   alliance?: Maybe<Alliance>;
+  /**
+   * Keys of the units with an attacker on the killmail, sorted. NPCs are left
+   * out; the victim's own unit is in it when it shot its own ship.
+   */
+  attackerUnitKeys: Array<Scalars['String']['output']>;
   /** The pilot; null for a structure or until the character is fetched from ESI. */
   character?: Maybe<Character>;
   /** The victim's corporation; null until it is fetched from ESI. */
@@ -3814,6 +3819,7 @@ export type BattleReportListItemResolvers<ContextType = any, ParentType extends 
 
 export type BattleReportLossResolvers<ContextType = any, ParentType extends ResolversParentTypes['BattleReportLoss'] = ResolversParentTypes['BattleReportLoss']> = {
   alliance?: Resolver<Maybe<ResolversTypes['Alliance']>, ParentType, ContextType>;
+  attackerUnitKeys?: Resolver<Array<ResolversTypes['String']>, ParentType, ContextType>;
   character?: Resolver<Maybe<ResolversTypes['Character']>, ParentType, ContextType>;
   corporation?: Resolver<Maybe<ResolversTypes['Corporation']>, ParentType, ContextType>;
   corporationId?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
