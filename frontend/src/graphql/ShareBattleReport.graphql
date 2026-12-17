@@ -1,0 +1,53 @@
+query ShareBattleReport($id: ID!) {
+  battleReport(id: $id) {
+    id
+    ranges {
+      start
+      end
+      solarSystem {
+        id
+        name
+        securityStatus
+        constellation {
+          region {
+            name
+          }
+        }
+      }
+    }
+    summary {
+      killCount
+      pilotCount
+      iskLost
+      firstKillAt
+      lastKillAt
+    }
+    teams
+    units {
+      key
+      pilots
+      iskLost
+      shipsLost
+      damageDealt
+      alliance {
+        id
+        name
+        ticker
+      }
+      corporation {
+        id
+        name
+        ticker
+      }
+      character {
+        id
+        name
+      }
+    }
+    losses {
+      unitKey
+      value
+      attackerUnitKeys
+    }
+  }
+}
