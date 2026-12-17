@@ -1371,11 +1371,13 @@ dependencies = [
 name = "killreport-rs"
 version = "0.1.0"
 dependencies = [
+ "queue-alliance-corporation-characters",
  "queue-alliance-corporations",
  "queue-alliances",
  "queue-backfill-values",
  "queue-character-corporation-history",
  "queue-character-corporations",
+ "queue-character-killmails",
  "queue-characters",
  "queue-corporations",
  "queue-killmail-alliances",
@@ -1387,6 +1389,7 @@ dependencies = [
  "queue-market-history",
  "queue-prices",
  "queue-types",
+ "queue-zkillboard",
  "update-alliance-counts",
  "worker-alliance-corporations",
  "worker-alliance-snapshots",
@@ -1850,6 +1853,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "queue-alliance-corporation-characters"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "db",
+ "mq",
+ "runner",
+ "sqlx",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "queue-alliance-corporations"
 version = "0.1.0"
 dependencies = [
@@ -1914,6 +1930,17 @@ dependencies = [
  "mq",
  "runner",
  "sqlx",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "queue-character-killmails"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "mq",
+ "runner",
  "tokio",
  "tracing",
 ]
@@ -2069,6 +2096,19 @@ dependencies = [
  "tokio",
  "tracing",
  "wiremock",
+]
+
+[[package]]
+name = "queue-zkillboard"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "db",
+ "mq",
+ "runner",
+ "sqlx",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]

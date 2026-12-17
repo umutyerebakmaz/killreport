@@ -8,11 +8,13 @@ publish.workspace = true
 # each: `killreport-rs worker-redisq`. Each job still runs as its own process
 # with its own connections; only the executable is shared.
 [dependencies]
+queue-alliance-corporation-characters = { path = "../queues/queue-alliance-corporation-characters" }
 queue-alliance-corporations = { path = "../queues/queue-alliance-corporations" }
 queue-alliances = { path = "../queues/queue-alliances" }
 queue-backfill-values = { path = "../queues/queue-backfill-values" }
 queue-character-corporation-history = { path = "../queues/queue-character-corporation-history" }
 queue-character-corporations = { path = "../queues/queue-character-corporations" }
+queue-character-killmails = { path = "../queues/queue-character-killmails" }
 queue-characters = { path = "../queues/queue-characters" }
 queue-corporations = { path = "../queues/queue-corporations" }
 queue-killmail-alliances = { path = "../queues/queue-killmail-alliances" }
@@ -24,6 +26,7 @@ queue-killmail-types = { path = "../queues/queue-killmail-types" }
 queue-market-history = { path = "../queues/queue-market-history" }
 queue-prices = { path = "../queues/queue-prices" }
 queue-types = { path = "../queues/queue-types" }
+queue-zkillboard = { path = "../queues/queue-zkillboard" }
 update-alliance-counts = { path = "../workers/update-alliance-counts" }
 worker-alliance-corporations = { path = "../workers/worker-alliance-corporations" }
 worker-alliance-snapshots = { path = "../workers/worker-alliance-snapshots" }

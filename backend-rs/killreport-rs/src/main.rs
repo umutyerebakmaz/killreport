@@ -19,6 +19,9 @@ type Main = fn() -> ExitCode;
 
 /// Every subcommand and the `main` it runs.
 const COMMANDS: &[(&str, Main)] = &[
+    ("queue-alliance-corporation-characters", || {
+        report(queue_alliance_corporation_characters::cli::main)
+    }),
     ("queue-alliance-corporations", || {
         report(queue_alliance_corporations::cli::main)
     }),
@@ -31,6 +34,9 @@ const COMMANDS: &[(&str, Main)] = &[
     }),
     ("queue-character-corporations", || {
         report(queue_character_corporations::cli::main)
+    }),
+    ("queue-character-killmails", || {
+        report(queue_character_killmails::cli::main)
     }),
     ("queue-characters", || report(queue_characters::cli::main)),
     ("queue-corporations", || {
@@ -59,6 +65,7 @@ const COMMANDS: &[(&str, Main)] = &[
     }),
     ("queue-prices", || report(queue_prices::cli::main)),
     ("queue-types", || report(queue_types::cli::main)),
+    ("queue-zkillboard", || report(queue_zkillboard::cli::main)),
     ("update-alliance-counts", || {
         report(update_alliance_counts::cli::main)
     }),
