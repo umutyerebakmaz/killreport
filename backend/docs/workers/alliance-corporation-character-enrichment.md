@@ -67,6 +67,9 @@ flowchart TB
 ```bash
 cd backend
 yarn queue:alliance-corp-characters
+# or the Rust publisher, which also leaves out NPC IDs
+# (below 1,000,000 or 3,000,000-3,999,999)
+yarn queue:alliance-corp-characters:rs
 ```
 
 #### What it does

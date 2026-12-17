@@ -12,6 +12,13 @@ yarn sync:character <characterId> <pages>
 # Queue multiple characters
 yarn queue:character <id1> <id2> <id3>
 yarn worker:zkillboard
+
+# The same in Rust
+yarn queue:character:rs <id1> <id2> <id3>
+yarn worker:zkillboard:rs
+
+# Every logged-in user's character
+yarn queue:zkillboard:rs
 ```
 
 ## Common Use Cases
