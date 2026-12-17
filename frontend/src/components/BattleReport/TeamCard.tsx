@@ -1,3 +1,4 @@
+import { TEAM_SWATCH } from './teamColors';
 import UnitImage from './UnitImage';
 import {
   sortUnits,
@@ -45,13 +46,18 @@ export default function TeamCard({
   return (
     <section className="border border-white/10 bg-surface">
       <header className="px-4 py-3 border-b border-white/10">
-        <h2 className="mb-2 text-lg font-semibold text-white">
+        <h2 className="flex items-center gap-2 mb-2 text-lg font-semibold text-white">
+          <span aria-hidden className={`size-3 ${TEAM_SWATCH[index]}`} />
           Team {teamLetter(index)}
         </h2>
         <dl className="grid grid-cols-3 gap-2 text-sm tabular-nums">
           <div>
             <dt className="text-ink-muted">Pilots</dt>
             <dd className="text-white">{totals.pilots}</dd>
+          </div>
+          <div>
+            <dt className="text-ink-muted">ISK destroyed</dt>
+            <dd className="text-white">{formatISK(totals.iskDestroyed)}</dd>
           </div>
           <div>
             <dt className="text-ink-muted">ISK lost</dt>

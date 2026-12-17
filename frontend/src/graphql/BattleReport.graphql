@@ -94,6 +94,7 @@ query BattleReport($id: ID!) {
       killmailId
       time
       unitKey
+      attackerUnitKeys
       character {
         id
         name

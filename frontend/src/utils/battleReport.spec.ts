@@ -37,6 +37,12 @@ const unit = (
   damageDealt: number,
 ) => ({ key, pilots, iskLost, shipsLost, damageDealt });
 
+const loss = (unitKey: string, value: number, attackerUnitKeys: string[]) => ({
+  unitKey,
+  value,
+  attackerUnitKeys,
+});
+
 describe('teamTotals', () => {
   it('sums the units of each team and ignores unplaced units', () => {
     const totals = teamTotals(
@@ -46,6 +52,7 @@ describe('teamTotals', () => {
         unit('alliance:3', 7, 300, 4, 700),
         unit('alliance:99', 9, 999, 9, 999),
       ],
+      [],
       teams,
     );
     expect(totals[0]).toMatchObject({
@@ -60,33 +67,64 @@ describe('teamTotals', () => {
       shipsLost: 4,
       damageDealt: 700,
     });
+  });
+
+  it('credits a loss to every other team that shot it, once per team', () => {
+    const totals = teamTotals(
+      [],
+      [
+        loss('alliance:3', 300, ['alliance:1', 'corporation:2']),
+        loss('alliance:1', 100, ['alliance:3']),
+        loss('corporation:2', 50, ['alliance:3', 'alliance:1']),
+      ],
+      teams,
+    );
+    expect(totals.map((t) => t.iskDestroyed)).toEqual([300, 150]);
+  });
+
+  it('gives destroyed / (destroyed + lost) as efficiency', () => {
+    const totals = teamTotals(
+      [unit('alliance:1', 1, 150, 2, 0), unit('alliance:3', 1, 300, 4, 0)],
+      [
+        loss('alliance:3', 300, ['alliance:1']),
+        loss('alliance:1', 150, ['alliance:3']),
+      ],
+      teams,
+    );
     expect(totals[0].efficiency).toBeCloseTo(300 / 450);
     expect(totals[1].efficiency).toBeCloseTo(150 / 450);
   });
 
-  it('gives 1 and 0 when only one side lost anything', () => {
-    const totals = teamTotals([unit('alliance:3', 7, 300, 4, 0)], teams);
-    expect(totals[0].efficiency).toBe(1);
-    expect(totals[1].efficiency).toBe(0);
-  });
-
-  it('counts every other team as the enemy with three teams', () => {
+  it('gives a team that fought nobody no efficiency, not 100%', () => {
     const three = [['u1'], ['u2'], ['u3'], []];
     const totals = teamTotals(
       [
         unit('u1', 1, 100, 1, 0),
         unit('u2', 1, 300, 1, 0),
-        unit('u3', 1, 600, 1, 0),
+        unit('u3', 1, 0, 0, 0),
       ],
+      [loss('u1', 100, ['u2']), loss('u2', 300, ['u1'])],
       three,
     );
-    expect(totals.map((t) => t.efficiency)).toEqual([0.9, 0.7, 0.4, 1]);
+    expect(totals[0].efficiency).toBeCloseTo(0.75);
+    expect(totals[1].efficiency).toBeCloseTo(0.25);
+    expect(totals[2].efficiency).toBeNull();
+    expect(totals[3].efficiency).toBeNull();
     expect(totals[3].pilots).toBe(0);
   });
 
-  it('gives null when neither side lost anything', () => {
-    const totals = teamTotals([unit('alliance:1', 1, 0, 0, 5)], teams);
-    expect(totals[0].efficiency).toBeNull();
+  it('credits nobody for friendly fire, NPC-only kills or unplaced shooters', () => {
+    const totals = teamTotals(
+      [unit('alliance:1', 1, 30, 3, 0)],
+      [
+        loss('alliance:1', 10, ['corporation:2']),
+        loss('alliance:1', 10, []),
+        loss('alliance:1', 10, ['alliance:99']),
+      ],
+      teams,
+    );
+    expect(totals.map((t) => t.iskDestroyed)).toEqual([0, 0]);
+    expect(totals[0].efficiency).toBe(0);
     expect(totals[1].efficiency).toBeNull();
   });
 });

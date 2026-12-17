@@ -279,6 +279,11 @@ export type BattleReportLoss = {
   __typename?: 'BattleReportLoss';
   /** The victim's alliance, if any. */
   alliance?: Maybe<Alliance>;
+  /**
+   * Keys of the units with an attacker on the killmail, sorted. NPCs are left
+   * out; the victim's own unit is in it when it shot its own ship.
+   */
+  attackerUnitKeys: Array<Scalars['String']['output']>;
   /** The pilot; null for a structure or until the character is fetched from ESI. */
   character?: Maybe<Character>;
   /** The victim's corporation; null until it is fetched from ESI. */
@@ -3296,7 +3301,7 @@ export type BattleReportQueryVariables = Exact<{
 }>;
 
 
-export type BattleReportQuery = { __typename?: 'Query', battleReport?: { __typename?: 'BattleReport', id: string, createdAt: string, teams: Array<Array<string>>, canEdit: boolean, ranges: Array<{ __typename?: 'BattleReportRange', start: string, end: string, solarSystem: { __typename?: 'SolarSystem', id: number, name: string, securityStatus?: number | null, constellation?: { __typename?: 'Constellation', region?: { __typename?: 'Region', id: number, name: string } | null } | null } }>, summary: { __typename?: 'BattleReportSummary', killCount: number, pilotCount: number, iskLost: number, firstKillAt?: string | null, lastKillAt?: string | null }, creator?: { __typename?: 'BattleReportCreator', characterId: number, name: string } | null, units: Array<{ __typename?: 'BattleReportUnit', key: string, pilots: number, iskLost: number, shipsLost: number, damageDealt: number, alliance?: { __typename?: 'Alliance', id: number, name: string, ticker: string } | null, corporation?: { __typename?: 'Corporation', id: number, name: string, ticker: string } | null, character?: { __typename?: 'Character', id: number, name: string } | null }>, pilots: Array<{ __typename?: 'BattleReportPilot', characterId: number, unitKey: string, corporationId: number, character?: { __typename?: 'Character', id: number, name: string } | null, corporation?: { __typename?: 'Corporation', id: number, name: string, ticker: string } | null, alliance?: { __typename?: 'Alliance', id: number, name: string, ticker: string } | null, ships: Array<{ __typename?: 'BattleReportPilotShip', damageDealt: number, kills: number, lossValue?: number | null, lossKillmailId?: number | null, shipType?: { __typename?: 'Type', id: number, name: string } | null }> }>, ships: Array<{ __typename?: 'BattleReportShip', unitKey: string, pilots: number, lost: number, iskLost: number, shipType?: { __typename?: 'Type', id: number, name: string } | null }>, losses: Array<{ __typename?: 'BattleReportLoss', killmailId: number, time: string, unitKey: string, corporationId: number, value: number, character?: { __typename?: 'Character', id: number, name: string } | null, corporation?: { __typename?: 'Corporation', id: number, name: string, ticker: string } | null, alliance?: { __typename?: 'Alliance', id: number, name: string, ticker: string } | null, shipType?: { __typename?: 'Type', id: number, name: string } | null }> } | null };
+export type BattleReportQuery = { __typename?: 'Query', battleReport?: { __typename?: 'BattleReport', id: string, createdAt: string, teams: Array<Array<string>>, canEdit: boolean, ranges: Array<{ __typename?: 'BattleReportRange', start: string, end: string, solarSystem: { __typename?: 'SolarSystem', id: number, name: string, securityStatus?: number | null, constellation?: { __typename?: 'Constellation', region?: { __typename?: 'Region', id: number, name: string } | null } | null } }>, summary: { __typename?: 'BattleReportSummary', killCount: number, pilotCount: number, iskLost: number, firstKillAt?: string | null, lastKillAt?: string | null }, creator?: { __typename?: 'BattleReportCreator', characterId: number, name: string } | null, units: Array<{ __typename?: 'BattleReportUnit', key: string, pilots: number, iskLost: number, shipsLost: number, damageDealt: number, alliance?: { __typename?: 'Alliance', id: number, name: string, ticker: string } | null, corporation?: { __typename?: 'Corporation', id: number, name: string, ticker: string } | null, character?: { __typename?: 'Character', id: number, name: string } | null }>, pilots: Array<{ __typename?: 'BattleReportPilot', characterId: number, unitKey: string, corporationId: number, character?: { __typename?: 'Character', id: number, name: string } | null, corporation?: { __typename?: 'Corporation', id: number, name: string, ticker: string } | null, alliance?: { __typename?: 'Alliance', id: number, name: string, ticker: string } | null, ships: Array<{ __typename?: 'BattleReportPilotShip', damageDealt: number, kills: number, lossValue?: number | null, lossKillmailId?: number | null, shipType?: { __typename?: 'Type', id: number, name: string } | null }> }>, ships: Array<{ __typename?: 'BattleReportShip', unitKey: string, pilots: number, lost: number, iskLost: number, shipType?: { __typename?: 'Type', id: number, name: string } | null }>, losses: Array<{ __typename?: 'BattleReportLoss', killmailId: number, time: string, unitKey: string, attackerUnitKeys: Array<string>, corporationId: number, value: number, character?: { __typename?: 'Character', id: number, name: string } | null, corporation?: { __typename?: 'Corporation', id: number, name: string, ticker: string } | null, alliance?: { __typename?: 'Alliance', id: number, name: string, ticker: string } | null, shipType?: { __typename?: 'Type', id: number, name: string } | null }> } | null };
 
 export type CreateBattleReportMutationVariables = Exact<{
   ranges: Array<BattleReportRangeInput> | BattleReportRangeInput;
@@ -3809,6 +3814,13 @@ export type ShareAllianceQueryVariables = Exact<{
 
 
 export type ShareAllianceQuery = { __typename?: 'Query', alliance?: { __typename?: 'Alliance', name: string, memberCount: number, corporationCount: number, sovereigntySystemCount: number } | null, allianceKillLossTotals: { __typename?: 'KillLossTotals', kills: number, losses: number } };
+
+export type ShareBattleReportQueryVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type ShareBattleReportQuery = { __typename?: 'Query', battleReport?: { __typename?: 'BattleReport', id: string, teams: Array<Array<string>>, ranges: Array<{ __typename?: 'BattleReportRange', start: string, end: string, solarSystem: { __typename?: 'SolarSystem', id: number, name: string, securityStatus?: number | null, constellation?: { __typename?: 'Constellation', region?: { __typename?: 'Region', name: string } | null } | null } }>, summary: { __typename?: 'BattleReportSummary', killCount: number, pilotCount: number, iskLost: number, firstKillAt?: string | null, lastKillAt?: string | null }, units: Array<{ __typename?: 'BattleReportUnit', key: string, pilots: number, iskLost: number, shipsLost: number, damageDealt: number, alliance?: { __typename?: 'Alliance', id: number, name: string, ticker: string } | null, corporation?: { __typename?: 'Corporation', id: number, name: string, ticker: string } | null, character?: { __typename?: 'Character', id: number, name: string } | null }>, losses: Array<{ __typename?: 'BattleReportLoss', unitKey: string, value: number, attackerUnitKeys: Array<string> }> } | null };
 
 export type ShareCharacterQueryVariables = Exact<{
   id: Scalars['Int']['input'];
@@ -5130,6 +5142,7 @@ export const BattleReportDocument = gql`
       killmailId
       time
       unitKey
+      attackerUnitKeys
       character {
         id
         name
@@ -9839,6 +9852,97 @@ export type ShareAllianceQueryHookResult = ReturnType<typeof useShareAllianceQue
 export type ShareAllianceLazyQueryHookResult = ReturnType<typeof useShareAllianceLazyQuery>;
 export type ShareAllianceSuspenseQueryHookResult = ReturnType<typeof useShareAllianceSuspenseQuery>;
 export type ShareAllianceQueryResult = Apollo.QueryResult<ShareAllianceQuery, ShareAllianceQueryVariables>;
+export const ShareBattleReportDocument = gql`
+    query ShareBattleReport($id: ID!) {
+  battleReport(id: $id) {
+    id
+    ranges {
+      start
+      end
+      solarSystem {
+        id
+        name
+        securityStatus
+        constellation {
+          region {
+            name
+          }
+        }
+      }
+    }
+    summary {
+      killCount
+      pilotCount
+      iskLost
+      firstKillAt
+      lastKillAt
+    }
+    teams
+    units {
+      key
+      pilots
+      iskLost
+      shipsLost
+      damageDealt
+      alliance {
+        id
+        name
+        ticker
+      }
+      corporation {
+        id
+        name
+        ticker
+      }
+      character {
+        id
+        name
+      }
+    }
+    losses {
+      unitKey
+      value
+      attackerUnitKeys
+    }
+  }
+}
+    `;
+
+/**
+ * __useShareBattleReportQuery__
+ *
+ * To run a query within a React component, call `useShareBattleReportQuery` and pass it any options that fit your needs.
+ * When your component renders, `useShareBattleReportQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useShareBattleReportQuery({
+ *   variables: {
+ *      id: // value for 'id'
+ *   },
+ * });
+ */
+export function useShareBattleReportQuery(baseOptions: Apollo.QueryHookOptions<ShareBattleReportQuery, ShareBattleReportQueryVariables> & ({ variables: ShareBattleReportQueryVariables; skip?: boolean; } | { skip: boolean; }) ) {
+        const options = {...defaultOptions, ...baseOptions}
+        return Apollo.useQuery<ShareBattleReportQuery, ShareBattleReportQueryVariables>(ShareBattleReportDocument, options);
+      }
+export function useShareBattleReportLazyQuery(baseOptions?: Apollo.LazyQueryHookOptions<ShareBattleReportQuery, ShareBattleReportQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return Apollo.useLazyQuery<ShareBattleReportQuery, ShareBattleReportQueryVariables>(ShareBattleReportDocument, options);
+        }
+// @ts-ignore
+export function useShareBattleReportSuspenseQuery(baseOptions?: Apollo.SuspenseQueryHookOptions<ShareBattleReportQuery, ShareBattleReportQueryVariables>): Apollo.UseSuspenseQueryResult<ShareBattleReportQuery, ShareBattleReportQueryVariables>;
+export function useShareBattleReportSuspenseQuery(baseOptions?: Apollo.SkipToken | Apollo.SuspenseQueryHookOptions<ShareBattleReportQuery, ShareBattleReportQueryVariables>): Apollo.UseSuspenseQueryResult<ShareBattleReportQuery | undefined, ShareBattleReportQueryVariables>;
+export function useShareBattleReportSuspenseQuery(baseOptions?: Apollo.SkipToken | Apollo.SuspenseQueryHookOptions<ShareBattleReportQuery, ShareBattleReportQueryVariables>) {
+          const options = baseOptions === Apollo.skipToken ? baseOptions : {...defaultOptions, ...baseOptions}
+          return Apollo.useSuspenseQuery<ShareBattleReportQuery, ShareBattleReportQueryVariables>(ShareBattleReportDocument, options);
+        }
+export type ShareBattleReportQueryHookResult = ReturnType<typeof useShareBattleReportQuery>;
+export type ShareBattleReportLazyQueryHookResult = ReturnType<typeof useShareBattleReportLazyQuery>;
+export type ShareBattleReportSuspenseQueryHookResult = ReturnType<typeof useShareBattleReportSuspenseQuery>;
+export type ShareBattleReportQueryResult = Apollo.QueryResult<ShareBattleReportQuery, ShareBattleReportQueryVariables>;
 export const ShareCharacterDocument = gql`
     query ShareCharacter($id: Int!) {
   character(id: $id) {

@@ -265,6 +265,12 @@ type BattleReportLoss {
   alliance: Alliance
 
   """
+  Keys of the units with an attacker on the killmail, sorted. NPCs are left
+  out; the victim's own unit is in it when it shot its own ship.
+  """
+  attackerUnitKeys: [String!]!
+
+  """
   The pilot; null for a structure or until the character is fetched from ESI.
   """
   character: Character

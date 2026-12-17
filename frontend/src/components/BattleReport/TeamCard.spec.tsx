@@ -6,6 +6,7 @@ import TeamCard from './TeamCard';
 const totals = {
   pilots: 12,
   iskLost: 1_500_000_000,
+  iskDestroyed: 4_500_000_000,
   shipsLost: 7,
   damageDealt: 123456,
   efficiency: 0.75,
@@ -43,6 +44,7 @@ describe('TeamCard', () => {
     expect(screen.getByText('Character 9')).toBeInTheDocument();
     expect(screen.getByText('12')).toBeInTheDocument();
     expect(screen.getByText('1.50B')).toBeInTheDocument();
+    expect(screen.getByText('4.50B')).toBeInTheDocument();
     expect(screen.getByText('75%')).toBeInTheDocument();
   });
 
