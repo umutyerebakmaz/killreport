@@ -3,6 +3,7 @@
 import {
   PilotsTab,
   ShipsTab,
+  TeamBalanceBar,
   TeamCard,
   TimelineTab,
 } from '@/components/BattleReport';
@@ -79,7 +80,7 @@ function ReportView({ report }: { report: Report }) {
   };
   const [tab, setTab] = useState<TabId>('pilots');
 
-  const totals = teamTotals(report.units, teams);
+  const totals = teamTotals(report.units, report.losses, teams);
   const units = byTeam(
     report.units.map((u) => ({ ...u, unitKey: u.key })),
     teams,
@@ -161,6 +162,8 @@ function ReportView({ report }: { report: Report }) {
           </div>
         </dl>
       </header>
+
+      <TeamBalanceBar totals={totals} />
 
       <div className="flex flex-wrap items-center gap-3 text-sm">
         {teams.length < MAX_TEAMS && (

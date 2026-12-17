@@ -12,12 +12,25 @@ interface UnitTotals {
   damageDealt: number;
 }
 
+/** A ship lost in the report, with the units that shot it. */
+interface LossTotals {
+  unitKey: string;
+  value: number;
+  attackerUnitKeys: string[];
+}
+
 export interface TeamTotals {
   pilots: number;
   iskLost: number;
+  /**
+   * Value of the other teams' losses that this team had an attacker on. A
+   * loss shot by two teams counts in full for both; a team's own losses and
+   * losses only NPCs shot count for nobody.
+   */
+  iskDestroyed: number;
   shipsLost: number;
   damageDealt: number;
-  /** Losses of every other team / all losses; null when nobody lost ISK. */
+  /** ISK destroyed / (destroyed + lost); null when the team did neither. */
   efficiency: number | null;
 }
 
@@ -55,10 +68,15 @@ export function sameTeams(x: Teams, y: Teams): boolean {
   });
 }
 
-export function teamTotals(units: UnitTotals[], teams: Teams): TeamTotals[] {
+export function teamTotals(
+  units: UnitTotals[],
+  losses: LossTotals[],
+  teams: Teams,
+): TeamTotals[] {
   const sums = teams.map(() => ({
     pilots: 0,
     iskLost: 0,
+    iskDestroyed: 0,
     shipsLost: 0,
     damageDealt: 0,
   }));
@@ -72,11 +90,19 @@ export function teamTotals(units: UnitTotals[], teams: Teams): TeamTotals[] {
     sums[index].shipsLost += unit.shipsLost;
     sums[index].damageDealt += unit.damageDealt;
   }
-  const total = sums.reduce((sum, team) => sum + team.iskLost, 0);
-  return sums.map((team) => ({
-    ...team,
-    efficiency: total > 0 ? (total - team.iskLost) / total : null,
-  }));
+  for (const loss of losses) {
+    const victimTeam = teamOf.get(loss.unitKey);
+    const shooters = new Set<number>();
+    for (const key of loss.attackerUnitKeys) {
+      const index = teamOf.get(key);
+      if (index !== undefined && index !== victimTeam) shooters.add(index);
+    }
+    for (const index of shooters) sums[index].iskDestroyed += loss.value;
+  }
+  return sums.map((team) => {
+    const both = team.iskDestroyed + team.iskLost;
+    return { ...team, efficiency: both > 0 ? team.iskDestroyed / both : null };
+  });
 }
 
 /** Rows grouped by the team of their unit; rows of unplaced units are left out. */

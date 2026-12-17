@@ -307,6 +307,11 @@ function aggregate(
     pilot.attacks.set(shipTypeId, attack);
   }
 
+  for (const loss of losses) {
+    const kill = kills.get(loss.killmailId);
+    loss.attackerUnitKeys = kill ? [...kill.attackerUnits].sort() : [];
+  }
+
   // One edge per kill between the victim's unit and each other attacker unit.
   const edgeWeights = new Map<string, HostilityEdge>();
   for (const kill of kills.values()) {

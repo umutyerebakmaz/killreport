@@ -202,6 +202,11 @@ type BattleReportLoss {
   shipType: Type
   "Value lost, in ISK."
   value: Float!
+  """
+  Keys of the units with an attacker on the killmail, sorted. NPCs are left
+  out; the victim's own unit is in it when it shot its own ship.
+  """
+  attackerUnitKeys: [String!]!
 }
 
 "One page of saved Battle Reports."

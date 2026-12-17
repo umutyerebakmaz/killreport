@@ -54,6 +54,12 @@ export interface BattleLoss {
   allianceId: number | null;
   shipTypeId: number;
   value: number;
+  /**
+   * Units with an attacker on the killmail, sorted; rats are left out. May
+   * include the victim's own unit (friendly fire). Absent on raw data cached
+   * before the field existed.
+   */
+  attackerUnitKeys?: string[];
 }
 
 export interface BattleRaw {
