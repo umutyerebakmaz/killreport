@@ -74,7 +74,7 @@ export function killmailShareProps(km: Killmail): KillmailShareCardProps {
     victimName: victimName(km),
     memberships,
     shipImage: eveImageUrl({ kind: 'ship', id: shipType.id, size: 256 }),
-    tierIcon: tier ? SHIP_TIER_ICONS[tier].src : null,
+    tierIcon: SHIP_TIER_ICONS[tier]?.src ?? null,
     date: formatEveDateTime(km.killmailTime),
     total: `${formatISK(km.totalValue)} ISK`,
     destroyed: `${formatISK(km.destroyedValue)} destroyed`,

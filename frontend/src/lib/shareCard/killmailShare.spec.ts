@@ -98,6 +98,15 @@ describe('killmailShareProps', () => {
     expect(killmailShareProps(k).tierIcon).toBeNull();
   });
 
+  it('has no tier icon for an SDE Tech I hull or an unknown one', () => {
+    const t1 = km();
+    t1.victim.shipType!.metaGroupId = 1;
+    expect(killmailShareProps(t1).tierIcon).toBeNull();
+    const unknown = km();
+    unknown.victim.shipType!.dogmaAttributes = [];
+    expect(killmailShareProps(unknown).tierIcon).toBeNull();
+  });
+
   it('falls back to the corp logo without a character', () => {
     const k = km();
     k.victim.character = null;

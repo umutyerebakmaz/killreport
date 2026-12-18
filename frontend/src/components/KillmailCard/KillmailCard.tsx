@@ -1,7 +1,9 @@
 'use client';
 
 import SecurityStatus from '@/components/SecurityStatus/SecurityStatus';
-import ShipTierBadge from '@/components/ShipTierBadge/ShipTierBadge';
+import ShipTierBadge, {
+  SHIP_TIER_ICONS,
+} from '@/components/ShipTierBadge/ShipTierBadge';
 import ShipTierCorner from '@/components/ShipTierCorner/ShipTierCorner';
 import SolarSystemMap from '@/components/SolarSystemMap/SolarSystemMap';
 import Tooltip from '@/components/Tooltip/Tooltip';
@@ -82,7 +84,7 @@ export default function KillmailCard({
         className="transition-opacity duration-200 opacity-0 group-hover:opacity-100"
       />
 
-      {shipTier && (
+      {SHIP_TIER_ICONS[shipTier] && (
         // In the corner itself, as the killmail row seats it.
         <div className="absolute top-0 left-0 z-20">
           <ShipTierBadge tier={shipTier} className="size-10" />

@@ -9,9 +9,12 @@
  * A type the import has not reached yet falls back to the dogma attributes:
  * Attribute ID 422  = techLevel     (1=T1, 2=T2, 3=T3)
  * Attribute ID 1692 = metaGroupID   (1=T1, 2=T2, 3=Storyline, 4=Faction/Navy/Fleet, 5=Officer, 6=Deadspace)
+ *
+ * A type with neither, or no type at all, is 'unknown': nothing says what it
+ * is, so it must not be drawn as Tech I.
  */
 
-export type ShipTier = 'T2' | 'T3' | 'faction' | 'officer' | null;
+export type ShipTier = 'T1' | 'T2' | 'T3' | 'faction' | 'officer' | 'unknown';
 
 interface DogmaAttr {
   attribute_id: number;
@@ -23,7 +26,7 @@ interface TieredType {
   dogmaAttributes?: DogmaAttr[] | null;
 }
 
-/** Meta groups with a badge; every other group (Tech I, Abyssal, …) has none. */
+/** Meta groups with a badge; every other group (Tech I, Abyssal, …) is T1. */
 const BY_META_GROUP: Record<number, ShipTier> = {
   2: 'T2',
   14: 'T3',
@@ -34,14 +37,14 @@ const BY_META_GROUP: Record<number, ShipTier> = {
 };
 
 export function getShipTier(type: TieredType | null | undefined): ShipTier {
-  if (!type) return null;
+  if (!type) return 'unknown';
 
   if (type.metaGroupId != null) {
-    return BY_META_GROUP[type.metaGroupId] ?? null;
+    return BY_META_GROUP[type.metaGroupId] ?? 'T1';
   }
 
   const dogmaAttributes = type.dogmaAttributes;
-  if (!dogmaAttributes || dogmaAttributes.length === 0) return null;
+  if (!dogmaAttributes || dogmaAttributes.length === 0) return 'unknown';
 
   const techLevel =
     dogmaAttributes.find((a) => a.attribute_id === 422)?.value ?? 1;
@@ -53,5 +56,5 @@ export function getShipTier(type: TieredType | null | undefined): ShipTier {
   if (metaGroupId === 5 || metaGroupId === 6) return 'officer'; // Officer / Deadspace
   if (metaGroupId === 3 || metaGroupId === 4) return 'faction'; // Storyline / Faction / Navy / Fleet
 
-  return null;
+  return 'T1';
 }

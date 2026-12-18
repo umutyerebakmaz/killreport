@@ -20,9 +20,9 @@ describe('getShipTier from the SDE meta group', () => {
     expect(getShipTier({ metaGroupId: 6 })).toBe('officer');
   });
 
-  it('gives Tech I and the other groups no badge', () => {
+  it('reads Tech I and every group without a badge as T1', () => {
     for (const metaGroupId of [1, 15, 17, 19, 52, 53, 54]) {
-      expect(getShipTier({ metaGroupId })).toBeNull();
+      expect(getShipTier({ metaGroupId })).toBe('T1');
     }
   });
 
@@ -41,11 +41,15 @@ describe('getShipTier from the SDE meta group', () => {
 });
 
 describe('getShipTier from the dogma attributes', () => {
-  it('returns null without a ship type or attributes', () => {
-    expect(getShipTier(null)).toBeNull();
-    expect(getShipTier(undefined)).toBeNull();
-    expect(getShipTier({ dogmaAttributes: null })).toBeNull();
-    expect(getShipTier(dogma())).toBeNull();
+  it('is unknown without a ship type, a meta group or attributes', () => {
+    expect(getShipTier(null)).toBe('unknown');
+    expect(getShipTier(undefined)).toBe('unknown');
+    expect(getShipTier({ dogmaAttributes: null })).toBe('unknown');
+    expect(getShipTier(dogma())).toBe('unknown');
+    expect(getShipTier({})).toBe('unknown');
+    expect(getShipTier({ metaGroupId: null, dogmaAttributes: [] })).toBe(
+      'unknown',
+    );
   });
 
   it('reads tech level 3 as T3 and 2 as T2', () => {
@@ -72,20 +76,20 @@ describe('getShipTier from the dogma attributes', () => {
     expect(getShipTier(dogma(attr(META_GROUP, 4)))).toBe('faction');
   });
 
-  it('returns null for a plain T1 hull', () => {
-    expect(
-      getShipTier(dogma(attr(TECH_LEVEL, 1), attr(META_GROUP, 1))),
-    ).toBeNull();
+  it('reads a plain hull as T1', () => {
+    expect(getShipTier(dogma(attr(TECH_LEVEL, 1), attr(META_GROUP, 1)))).toBe(
+      'T1',
+    );
   });
 
-  it('defaults a missing attribute to 1, so unrelated attributes give no tier', () => {
-    expect(getShipTier(dogma(attr(9, 42)))).toBeNull();
+  it('defaults a missing attribute to 1, so unrelated attributes read as T1', () => {
+    expect(getShipTier(dogma(attr(9, 42)))).toBe('T1');
   });
 
-  it('returns null for meta group 2, which only the tech level marks as T2', () => {
+  it('reads meta group 2 as T1, which only the tech level marks as T2', () => {
     // Pinned deliberately: metaGroupID 2 also means T2 in EVE, but the dogma
     // fallback reads the tier from attribute 422 alone and leaves 1692 = 2
     // untiered. The SDE meta group above does read 2 as T2.
-    expect(getShipTier(dogma(attr(META_GROUP, 2)))).toBeNull();
+    expect(getShipTier(dogma(attr(META_GROUP, 2)))).toBe('T1');
   });
 });

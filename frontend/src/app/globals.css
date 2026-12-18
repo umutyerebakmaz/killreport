@@ -119,6 +119,10 @@
      because it is a filled shape with white on top. The same hue lifted to
      5.17:1 on surface, beside T2's 4.66:1, so the three corners weigh alike. */
   --color-tier-faction-line: #1fb35f;
+
+  /* A hull nothing tells the tier of: neither the SDE meta group nor ESI's
+     dogma attributes. Grey, so it is not mistaken for Tech I's brown. */
+  --color-tier-unknown: #52525b;
 }
 
 html,

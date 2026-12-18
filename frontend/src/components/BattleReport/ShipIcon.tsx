@@ -32,7 +32,7 @@ export default function ShipIcon({
   shipType: ShipIconType | null | undefined;
   size: number;
 }) {
-  const tier = shipType ? getShipTier(shipType) : null;
+  const tier = getShipTier(shipType);
   return (
     <div
       style={{ width: size, height: size }}

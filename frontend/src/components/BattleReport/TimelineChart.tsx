@@ -185,10 +185,11 @@ function Entity({
  * a page whose stylesheet has not loaded the variable.
  */
 const FALLBACK: Record<string, string> = {
-  '--color-tier-faction': '#02542d',
+  '--color-tier-faction-line': '#1fb35f',
   '--color-tier-t2': '#db7c28',
   '--color-tier-t3': '#c00f0c',
   '--color-amber-800': '#973c00',
+  '--color-tier-unknown': '#52525b',
 };
 /**
  * Any CSS colour as rgb() for the chart. Tailwind v4 writes its palette in
@@ -209,7 +210,7 @@ function toRgb(color: string): string | null {
 
 const tierColors = new Map<string, string>();
 function tierColor(tier: ShipTier): string {
-  const variable = tier ? TIER_CORNER_VAR[tier] : TIER_CORNER_VAR.default;
+  const variable = TIER_CORNER_VAR[tier];
   let color = tierColors.get(variable);
   if (!color) {
     const value =
@@ -253,7 +254,8 @@ function drawLoss(
   const [cx, cy] = api.coord([api.value(0), api.value(1)]);
   const x = cx - size / 2;
   const y = cy - size / 2;
-  const tier = loss.hull ? getShipTier(loss.hull) : null;
+  const tier = getShipTier(loss.hull);
+  const tierIcon = SHIP_TIER_ICONS[tier];
   const color = tierColor(tier);
   const badge = Math.round((size * 3) / 8);
   const children: object[] = [
@@ -286,11 +288,11 @@ function drawLoss(
       style: { fill: fade(color, false) },
     },
   );
-  if (tier)
+  if (tierIcon)
     children.push({
       type: 'image',
       style: {
-        image: SHIP_TIER_ICONS[tier].src,
+        image: tierIcon.src,
         x,
         y,
         width: badge,
