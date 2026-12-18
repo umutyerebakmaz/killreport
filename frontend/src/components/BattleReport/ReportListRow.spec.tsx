@@ -302,7 +302,9 @@ describe('ReportListRow hull tiers', () => {
       />,
     );
     expect(container.querySelector('.from-tier-t2')).not.toBeNull();
-    expect(container.querySelector('.from-tier-faction')).not.toBeNull();
+    expect(container.querySelector('.from-tier-faction-line')).not.toBeNull();
+    // and the tier icon in that corner, as every other ship tile has it
+    expect(container.querySelectorAll('[data-tier-badge]')).toHaveLength(2);
   });
 });
 

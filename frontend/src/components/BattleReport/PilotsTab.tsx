@@ -19,9 +19,11 @@ import {
 import { formatISK } from '@/utils/formatISK';
 import { formatPercent } from '@/utils/formatPercent';
 
-import ShipIcon, { type ShipIconType } from './ShipIcon';
+import ShipImage, {
+  type ShipImageType,
+} from '@/components/ShipImage/ShipImage';
 
-export type PilotShipType = ShipIconType;
+export type PilotShipType = ShipImageType;
 
 export interface PilotShip {
   shipType?: PilotShipType | null;
@@ -199,7 +201,7 @@ function Pilot({
         }`}
       >
         <div className="flex items-center gap-3 px-4 py-2">
-          <ShipIcon shipType={summary.primary?.shipType} size={32} />
+          <ShipImage shipType={summary.primary?.shipType} size={32} />
           <div className="flex-1 min-w-0">
             {/* Coloured as the killmail row colours a victim, without its bold:
               the name muted, the hull orange, the damage it took red. */}
@@ -273,7 +275,7 @@ function Pilot({
             <ul className="pb-2 pl-[60px] pr-4 space-y-1">
               {ships.map((ship, i) => (
                 <li key={i} className="flex items-center gap-2 text-xs">
-                  <ShipIcon shipType={ship.shipType} size={24} />
+                  <ShipImage shipType={ship.shipType} size={24} />
                   <span className="flex-1 min-w-0 text-orange-400 truncate">
                     {ship.shipType?.name ?? UNKNOWN_SHIP}
                   </span>

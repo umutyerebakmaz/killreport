@@ -6,10 +6,12 @@ interface ShipTierBadgeProps {
   className?: string;
 }
 
-/** The four tiers that have an icon, and what it is called. */
-export const SHIP_TIER_ICONS: Record<
-  Exclude<ShipTier, null>,
-  { src: string; alt: string }
+/**
+ * The four tiers that have an icon, and what it is called. Tech I and an
+ * unknown hull have none.
+ */
+export const SHIP_TIER_ICONS: Partial<
+  Record<ShipTier, { src: string; alt: string }>
 > = {
   T2: { src: '/icons/t2.svg', alt: 'T2' },
   T3: { src: '/icons/t3.svg', alt: 'T3' },
@@ -28,9 +30,8 @@ export default function ShipTierBadge({
   tier,
   className = 'size-6',
 }: ShipTierBadgeProps) {
-  if (!tier) return null;
-
   const icon = SHIP_TIER_ICONS[tier];
+  if (!icon) return null;
 
   return (
     <Image

@@ -1,13 +1,12 @@
 'use client';
 
 import IskEfficiencyBar from '@/components/IskEfficiencyBar/IskEfficiencyBar';
-import ShipTierBadge from '@/components/ShipTierBadge/ShipTierBadge';
+import ShipImage from '@/components/ShipImage/ShipImage';
 import Tooltip from '@/components/Tooltip/Tooltip';
 import EveImage from '@/components/ui/EveImage';
 import PilotFlagBadges from '@/components/PilotFlagBadges/PilotFlagBadges';
 import { IntelPilotStatus } from '@/generated/graphql';
 import { formatTimeAgo } from '@/utils/date';
-import { getShipTier } from '@/utils/shipTier';
 import {
   ChevronDownIcon,
   ChevronRightIcon,
@@ -51,24 +50,10 @@ type ShipType = IntelPilotData['dscanShips'][number];
 
 /** A 32px ship slot, as in the attackers card, with the ship's name on hover. */
 function ShipSlot({ ship, label }: { ship: ShipType | null; label: string }) {
-  if (!ship) {
-    return (
-      <div className="flex items-center justify-center size-8 bg-surface-inset">
-        <QuestionMarkCircleIcon className="text-ink-muted size-4" />
-      </div>
-    );
-  }
-  const tier = getShipTier(ship);
+  if (!ship) return <ShipImage shipType={null} size={32} />;
   return (
     <Tooltip content={`${label}: ${ship.name}`}>
-      <div className="relative">
-        {tier && (
-          <div className="absolute top-0 left-0 z-20">
-            <ShipTierBadge tier={tier} className="size-4" />
-          </div>
-        )}
-        <EveImage kind="ship" id={ship.id} name={ship.name} size={32} />
-      </div>
+      <ShipImage shipType={ship} size={32} />
     </Tooltip>
   );
 }

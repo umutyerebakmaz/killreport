@@ -7,30 +7,31 @@ interface ShipTierCornerProps {
 }
 
 /**
- * The three tiers with a colour of their own. A Tech I hull keeps the brown
- * the corner has always had. No ship sits in the officer meta group.
+ * Every tier's corner colour. Tech I keeps the brown the corner has always
+ * had; a hull whose tier nothing tells is grey, so it is not read as Tech I.
+ * No ship sits in the officer meta group.
  */
-const FROM: Partial<Record<Exclude<ShipTier, null>, string>> = {
-  faction: 'from-tier-faction',
+const FROM: Record<ShipTier, string> = {
+  T1: 'from-amber-800',
   T2: 'from-tier-t2',
   T3: 'from-tier-t3',
+  faction: 'from-tier-faction-line',
+  officer: 'from-amber-800',
+  unknown: 'from-tier-unknown',
 };
-
-const DEFAULT_FROM = 'from-amber-800';
 
 /**
  * The same corner colours as CSS variables, for what draws on a canvas and so
  * reads no class: the battle report's timeline chart resolves them with
  * getComputedStyle. Keep them in step with FROM above.
  */
-export const TIER_CORNER_VAR: Record<Exclude<ShipTier, null>, string> & {
-  default: string;
-} = {
-  faction: '--color-tier-faction',
+export const TIER_CORNER_VAR: Record<ShipTier, string> = {
+  T1: '--color-amber-800',
   T2: '--color-tier-t2',
   T3: '--color-tier-t3',
+  faction: '--color-tier-faction-line',
   officer: '--color-amber-800',
-  default: '--color-amber-800',
+  unknown: '--color-tier-unknown',
 };
 
 /**
@@ -41,7 +42,7 @@ export default function ShipTierCorner({
   tier,
   className = '',
 }: ShipTierCornerProps) {
-  const from = (tier && FROM[tier]) || DEFAULT_FROM;
+  const from = FROM[tier];
 
   return (
     <div

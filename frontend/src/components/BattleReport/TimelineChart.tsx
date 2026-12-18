@@ -26,7 +26,9 @@ import { TIER_CORNER_VAR } from '@/components/ShipTierCorner/ShipTierCorner';
 import SecurityStatus from '@/components/SecurityStatus/SecurityStatus';
 import EveImage from '@/components/ui/EveImage';
 
-import ShipIcon, { type ShipIconType } from './ShipIcon';
+import ShipImage, {
+  type ShipImageType,
+} from '@/components/ShipImage/ShipImage';
 import { TEAM_HEX } from './teamColors';
 
 // ECharts cannot render on the server; the growth charts load it the same way.
@@ -42,7 +44,7 @@ export interface TimelineChartLoss {
   characterId: number | null;
   corporation: { id: number; name: string } | null;
   alliance: { id: number; name: string } | null;
-  hull: (ShipIconType & { group?: string | null }) | null;
+  hull: (ShipImageType & { group?: string | null }) | null;
   system: string;
   security: number | null;
   value: number;
@@ -135,7 +137,7 @@ function LossTooltip({ loss }: { loss: TimelineChartLoss }) {
         </div>
       </div>
       <div className="flex items-center gap-2.5 px-2.5 py-2.5">
-        <ShipIcon shipType={loss.hull} size={40} />
+        <ShipImage shipType={loss.hull} size={40} />
         <div className="min-w-0 leading-tight">
           <div className="truncate text-orange-400">
             {loss.hull?.name ?? UNKNOWN_SHIP}
@@ -185,10 +187,11 @@ function Entity({
  * a page whose stylesheet has not loaded the variable.
  */
 const FALLBACK: Record<string, string> = {
-  '--color-tier-faction': '#02542d',
+  '--color-tier-faction-line': '#1fb35f',
   '--color-tier-t2': '#db7c28',
   '--color-tier-t3': '#c00f0c',
   '--color-amber-800': '#973c00',
+  '--color-tier-unknown': '#52525b',
 };
 /**
  * Any CSS colour as rgb() for the chart. Tailwind v4 writes its palette in
@@ -209,7 +212,7 @@ function toRgb(color: string): string | null {
 
 const tierColors = new Map<string, string>();
 function tierColor(tier: ShipTier): string {
-  const variable = tier ? TIER_CORNER_VAR[tier] : TIER_CORNER_VAR.default;
+  const variable = TIER_CORNER_VAR[tier];
   let color = tierColors.get(variable);
   if (!color) {
     const value =
@@ -253,7 +256,8 @@ function drawLoss(
   const [cx, cy] = api.coord([api.value(0), api.value(1)]);
   const x = cx - size / 2;
   const y = cy - size / 2;
-  const tier = loss.hull ? getShipTier(loss.hull) : null;
+  const tier = getShipTier(loss.hull);
+  const tierIcon = SHIP_TIER_ICONS[tier];
   const color = tierColor(tier);
   const badge = Math.round((size * 3) / 8);
   const children: object[] = [
@@ -286,11 +290,11 @@ function drawLoss(
       style: { fill: fade(color, false) },
     },
   );
-  if (tier)
+  if (tierIcon)
     children.push({
       type: 'image',
       style: {
-        image: SHIP_TIER_ICONS[tier].src,
+        image: tierIcon.src,
         x,
         y,
         width: badge,

@@ -17,7 +17,9 @@ import {
 import SecurityStatus from '@/components/SecurityStatus/SecurityStatus';
 import { formatISK } from '@/utils/formatISK';
 
-import ShipIcon, { type ShipIconType } from './ShipIcon';
+import ShipImage, {
+  type ShipImageType,
+} from '@/components/ShipImage/ShipImage';
 import { TEAM_HEX } from './teamColors';
 import TimelineChart, { type TimelineChartLoss } from './TimelineChart';
 
@@ -30,7 +32,7 @@ export interface LossRow {
   character?: { id: number; name: string } | null;
   corporation?: { id: number; name: string; ticker: string } | null;
   alliance?: { id: number; name: string; ticker: string } | null;
-  shipType?: (ShipIconType & { group?: { name: string } | null }) | null;
+  shipType?: (ShipImageType & { group?: { name: string } | null }) | null;
   value: number;
   damageTaken: number;
   solarSystem: {
@@ -245,7 +247,7 @@ function LossItem({
           className="md:hidden size-2 shrink-0"
           style={{ backgroundColor: TEAM_HEX[team] }}
         />
-        <ShipIcon shipType={loss.shipType} size={32} />
+        <ShipImage shipType={loss.shipType} size={32} />
         {/* Spaced as the Pilots rows, so the two tabs share one row height. */}
         <div className="flex-1 min-w-0">
           <div className="truncate text-ink-muted">{lossLabel(loss)}</div>
