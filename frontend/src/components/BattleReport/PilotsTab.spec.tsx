@@ -55,6 +55,27 @@ describe('PilotsTab', () => {
     expect(felix).toHaveTextContent('[2]');
   });
 
+  it('marks the pilot on the most kills, apart from the top hitter', () => {
+    const killer = {
+      ...ship(11987, 'Guardian', 5_000),
+      kills: 9,
+    };
+    render(
+      <PilotsTab
+        pilots={[
+          pilot(1, 'Felix', [ship(17738, 'Typhoon Fleet', 30_000)]),
+          pilot(2, 'Mikhail', [killer]),
+        ]}
+      />,
+    );
+    expect(within(row('Mikhail')).getByText('[9]')).toHaveClass(
+      'text-green-400',
+    );
+    expect(within(row('Felix')).getByText('[2]')).not.toHaveClass(
+      'text-green-400',
+    );
+  });
+
   it('shows a loss with what the ship tanked, linked, and a lost pod', () => {
     render(
       <PilotsTab

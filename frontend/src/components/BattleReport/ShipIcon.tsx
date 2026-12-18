@@ -12,9 +12,13 @@ export interface ShipIconType {
 
 /**
  * The tier icon at the killmail row's proportion: 24px on a 64px render is
- * 3/8 of it, so 12px here on 32 and 10px on 24.
+ * 3/8 of it, so 15px here on 40, 12px on 32 and 10px on 24.
  */
-const BADGE_SIZE: Record<number, string> = { 32: 'size-3', 24: 'size-2.5' };
+const BADGE_SIZE: Record<number, string> = {
+  40: 'size-[15px]',
+  32: 'size-3',
+  24: 'size-2.5',
+};
 
 /**
  * A hull's icon with the killmail row's tech-tier corner and tier icon; an

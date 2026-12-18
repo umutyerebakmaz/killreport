@@ -149,6 +149,7 @@ query BattleReport($id: ID!) {
       solarSystem {
         id
         name
+        securityStatus
       }
     }
   }

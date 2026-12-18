@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { Roboto_Condensed } from 'next/font/google';
 import ApolloWrapper from '../components/ApolloWrapper';
 import Footer from '../components/Footer/Footer';
+import WarpToTop from '../components/WarpToTop/WarpToTop';
 import Header from '../components/Header/Header';
 import { SovereigntyAlertsProvider } from '../components/Sovereignty/SovereigntyAlertsProvider';
 import './globals.css';
@@ -84,6 +85,7 @@ export default function RootLayout({
             {/* Main Content */}
             <main className="flex-1 w-full px-6 py-8 mx-auto text-gray-100 lg:px-8 xl:px-12 2xl:px-16 max-w-480">
               {children}
+              <WarpToTop />
             </main>
 
             <Footer />

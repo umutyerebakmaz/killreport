@@ -19,7 +19,7 @@ export default function ReportTotal({
       >
         {value}
       </div>
-      <div className="text-[11px] text-ink-faint">{label}</div>
+      <div className="text-xs text-ink-faint">{label}</div>
     </div>
   );
 }

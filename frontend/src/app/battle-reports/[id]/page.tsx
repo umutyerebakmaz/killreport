@@ -182,7 +182,7 @@ function ReportView({ report }: { report: Report }) {
           role="tabpanel"
           id="report-panel"
           aria-labelledby={`report-tab-${tab}`}
-          className="border border-white/10 bg-surface"
+          className="bg-surface"
         >
           {tab === 'pilots' && (
             <div className={`grid ${grid} md:divide-x md:divide-white/10`}>

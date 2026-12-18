@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import type { CSSProperties } from 'react';
 
 import Tooltip from '@/components/Tooltip/Tooltip';
 import {
@@ -12,7 +13,7 @@ import { formatISK } from '@/utils/formatISK';
 import { formatPercent } from '@/utils/formatPercent';
 
 import ReportTotal from './ReportTotal';
-import { TEAM_SWATCH } from './teamColors';
+import { TEAM_HEX, TEAM_SWATCH } from './teamColors';
 import UnitImage from './UnitImage';
 
 export interface TeamCardUnit {
@@ -93,7 +94,9 @@ export default function TeamCard({
   return (
     <section className="border border-white/10 bg-surface">
       <header className="px-4 py-3 border-b border-white/10">
-        <h2 className="flex items-center gap-2 mb-2 text-lg font-semibold text-white">
+        {/* Typed as every card title on the site (.card-title): the team's
+            figures below are what the card is about, not its name. */}
+        <h2 className="flex items-center gap-2 mb-2 card-title">
           <span aria-hidden className={`size-3 ${TEAM_SWATCH[index]}`} />
           Team {teamLetter(index)}
         </h2>
@@ -148,7 +151,10 @@ export default function TeamCard({
             </>
           );
           return (
-            <li key={unit.key} className="flex items-center gap-3 px-4 py-2">
+            <li
+              key={unit.key}
+              className="relative flex items-center gap-3 px-4 py-2 overflow-hidden transition-colors group hover:bg-surface-inset"
+            >
               {href ? (
                 <Tooltip content={unitTip(unit)} position="top">
                   <Link href={href} prefetch={false} className="block shrink-0">
@@ -178,13 +184,18 @@ export default function TeamCard({
                     title
                   )}
                 </div>
-                <div className="text-xs tabular-nums text-ink-muted">
+                <div className="text-xs tabular-nums text-ink-faint">
                   {formatISK(unit.iskLost)} ISK lost · {unit.shipsLost} ships
                   lost
                 </div>
               </div>
               <ReportTotal label="pilots" value={String(unit.pilots)} />
-              <div className="flex gap-1 shrink-0">
+              {/* With a mouse the moves wait past the row's right edge (the
+                  row clips them) and slide in over the pilot count when the
+                  row is pointed at or a move has focus; with reduced motion
+                  they fade in instead. A touch screen has no pointing, so
+                  there they stay as they are. */}
+              <div className="flex gap-1 shrink-0 pointer-fine:absolute pointer-fine:inset-y-0 pointer-fine:right-0 pointer-fine:items-center pointer-fine:pl-3 pointer-fine:pr-4 pointer-fine:bg-surface-inset pointer-fine:motion-reduce:opacity-0 pointer-fine:motion-safe:translate-x-full pointer-fine:pointer-events-none pointer-fine:transition pointer-fine:duration-200 pointer-fine:ease-out pointer-fine:motion-reduce:group-hover:opacity-100 pointer-fine:motion-safe:group-hover:translate-x-0 pointer-fine:group-hover:pointer-events-auto pointer-fine:motion-reduce:group-focus-within:opacity-100 pointer-fine:motion-safe:group-focus-within:translate-x-0 pointer-fine:group-focus-within:pointer-events-auto">
                 {targets.map((target) => {
                   const letter = teamLetter(target);
                   return (
@@ -197,7 +208,13 @@ export default function TeamCard({
                         type="button"
                         onClick={() => onMove(unit.key, target)}
                         aria-label={`Move ${name} to team ${letter}`}
-                        className="px-1.5 py-0.5 text-xs border border-white/10 text-ink-muted hover:bg-surface-inset hover:text-white"
+                        // The target team's colour as a 2px foot, like the
+                        // balance bar's, and a faint fill under the pointer.
+                        // Shown only with the moves themselves, so it is no
+                        // noise; the letter stays neutral, a team colour is
+                        // not always 4.5:1 as text.
+                        style={{ '--team': TEAM_HEX[target] } as CSSProperties}
+                        className="px-1.5 py-0.5 text-xs border border-white/10 border-b-2 border-b-(--team) text-ink-muted transition-colors hover:bg-(--team)/20 hover:text-white"
                       >
                         {letter}
                       </button>

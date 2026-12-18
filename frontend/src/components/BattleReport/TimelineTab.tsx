@@ -14,6 +14,7 @@ import {
   UNKNOWN_SHIP,
   type Teams,
 } from '@/utils/battleReport';
+import SecurityStatus from '@/components/SecurityStatus/SecurityStatus';
 import { formatISK } from '@/utils/formatISK';
 
 import ShipIcon, { type ShipIconType } from './ShipIcon';
@@ -28,10 +29,15 @@ export interface LossRow {
   corporationId: number;
   character?: { id: number; name: string } | null;
   corporation?: { id: number; name: string; ticker: string } | null;
+  alliance?: { id: number; name: string; ticker: string } | null;
   shipType?: (ShipIconType & { group?: { name: string } | null }) | null;
   value: number;
   damageTaken: number;
-  solarSystem: { id: number; name: string };
+  solarSystem: {
+    id: number;
+    name: string;
+    securityStatus?: number | null;
+  };
 }
 
 const lossLabel = (loss: LossRow) =>
@@ -83,6 +89,9 @@ export default function TimelineTab({
         at: Date.parse(loss.time),
         team: teamOf.get(loss.unitKey) ?? 0,
         pilot: lossLabel(loss),
+        characterId: loss.character?.id ?? null,
+        corporation: loss.corporation ?? null,
+        alliance: loss.alliance ?? null,
         hull: loss.shipType
           ? {
               id: loss.shipType.id,
@@ -94,6 +103,7 @@ export default function TimelineTab({
             }
           : null,
         system: loss.solarSystem.name,
+        security: loss.solarSystem.securityStatus ?? null,
         value: loss.value,
         damageTaken: loss.damageTaken,
       })),
@@ -170,7 +180,7 @@ export default function TimelineTab({
           'minute' in row ? (
             <li
               key={`m${i}`}
-              className="px-4 py-1 text-xs col-span-full text-ink-faint bg-ground tabular-nums"
+              className="px-4 py-1 text-xs col-span-full text-ink-muted bg-surface tabular-nums"
             >
               {row.minute}
             </li>
@@ -189,7 +199,9 @@ export default function TimelineTab({
                 <li
                   key={`${row.loss.killmailId}-${column}`}
                   aria-hidden
-                  className="hidden md:block"
+                  // The page ground, as the loss rows and minute headings sit
+                  // on: the panel's grey showed through an empty side.
+                  className="hidden md:block bg-ground"
                 />
               ),
             )
@@ -221,8 +233,10 @@ function LossItem({
         prefetch={false}
         onMouseEnter={() => onHover(loss.killmailId)}
         onMouseLeave={() => onHover(null)}
-        className={`flex items-center gap-3 px-4 py-1.5 text-sm transition-colors bg-red-500/15 hover:bg-red-500/20 ${
-          active ? 'outline outline-1 -outline-offset-1 outline-orange-400' : ''
+        // The loss the chart points at looks as the row does under the
+        // pointer: the killmail table's deeper red, no frame of its own.
+        className={`flex items-center gap-3 px-4 py-2 text-sm transition-colors hover:bg-red-500/20 ${
+          active ? 'bg-red-500/20' : 'bg-red-500/15'
         }`}
       >
         {/* On a phone the columns stack: the swatch says whose loss it is. */}
@@ -232,15 +246,22 @@ function LossItem({
           style={{ backgroundColor: TEAM_HEX[team] }}
         />
         <ShipIcon shipType={loss.shipType} size={32} />
-        <div className="flex-1 min-w-0 leading-tight">
+        {/* Spaced as the Pilots rows, so the two tabs share one row height. */}
+        <div className="flex-1 min-w-0">
           <div className="truncate text-ink-muted">{lossLabel(loss)}</div>
           <div className="text-xs text-orange-400 truncate">
             {loss.shipType?.name ?? UNKNOWN_SHIP}
           </div>
         </div>
-        <div className="text-xs leading-tight text-right tabular-nums">
+        <div className="text-xs text-right tabular-nums">
           <div className="text-ink-faint">
-            {formatLossTime(loss.time, withDate)} · {loss.solarSystem.name}
+            {formatLossTime(loss.time, withDate)} ·{' '}
+            {/* Orange with its security status, as every system on the site. */}
+            <span className="text-orange-400">{loss.solarSystem.name}</span>{' '}
+            <SecurityStatus
+              securityStatus={loss.solarSystem.securityStatus}
+              size="inherit"
+            />
           </div>
           <div>
             <span className="text-destroyed">

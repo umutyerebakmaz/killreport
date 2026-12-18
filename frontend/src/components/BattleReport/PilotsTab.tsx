@@ -94,11 +94,15 @@ function DamageLine({
   kills,
   teamDamage,
   top,
+  topKills,
 }: {
   damage: number;
   kills: number;
   teamDamage: number;
+  /** The team's top hitter. */
   top: boolean;
+  /** On the most kills of anyone on the team. */
+  topKills: boolean;
 }) {
   return (
     <span className="tabular-nums text-ink-faint">
@@ -115,8 +119,17 @@ function DamageLine({
         </Tooltip>
       )}
       {kills > 0 && (
-        <Tooltip content="Kills the pilot was on" position="top">
-          <span className="ml-1 cursor-help">[{kills}]</span>
+        <Tooltip
+          content={
+            topKills ? 'Top kills on the team' : 'Kills the pilot was on'
+          }
+          position="top"
+        >
+          <span
+            className={`ml-1 cursor-help ${topKills ? 'text-green-400' : ''}`}
+          >
+            [{kills}]
+          </span>
         </Tooltip>
       )}
     </span>
@@ -159,10 +172,12 @@ function Pilot({
   pilot,
   teamDamage,
   topDamage,
+  topKills,
 }: {
   pilot: PilotRow;
   teamDamage: number;
   topDamage: number;
+  topKills: number;
 }) {
   const [open, setOpen] = useState(false);
   const summary = pilotSummary(pilot.ships);
@@ -192,7 +207,9 @@ function Pilot({
               <Tooltip
                 content="Show Character Info"
                 position="top"
-                className="w-full! min-w-0"
+                // The name's own width, capped at the row's so a long one still
+                // truncates: w-full centred the tooltip on the whole row.
+                className="max-w-full"
               >
                 <Link
                   href={`/characters/${pilot.characterId}`}
@@ -245,6 +262,7 @@ function Pilot({
                 kills={summary.kills}
                 teamDamage={teamDamage}
                 top={summary.damage > 0 && summary.damage === topDamage}
+                topKills={summary.kills > 0 && summary.kills === topKills}
               />
             </div>
           </div>
@@ -273,6 +291,7 @@ function Pilot({
                       kills={ship.kills}
                       teamDamage={teamDamage}
                       top={false}
+                      topKills={false}
                     />
                   </span>
                 </li>
@@ -294,6 +313,9 @@ export default function PilotsTab({ pilots }: { pilots: PilotRow[] }) {
   const damages = pilots.map(pilotDamage);
   const teamDamage = damages.reduce((sum, d) => sum + d, 0);
   const topDamage = Math.max(...damages);
+  const topKills = Math.max(
+    ...pilots.map((pilot) => pilotSummary(pilot.ships).kills),
+  );
   return (
     <ul className="divide-y divide-white/5">
       {sortPilots(pilots).map((pilot) => (
@@ -302,6 +324,7 @@ export default function PilotsTab({ pilots }: { pilots: PilotRow[] }) {
           pilot={pilot}
           teamDamage={teamDamage}
           topDamage={topDamage}
+          topKills={topKills}
         />
       ))}
     </ul>
