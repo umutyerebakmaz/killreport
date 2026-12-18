@@ -41,7 +41,7 @@
 - Modify: `frontend/src/components/BattleReport/TimelineChart.tsx:211-213,256,290-295`
 - Modify: `frontend/src/lib/shareCard/killmailShare.ts:52,77`
 - Modify: `frontend/src/app/globals.css` (`--color-tier-unknown: #52525b;` tier token'larının yanına)
-- Test: `frontend/src/lib/shareCard/killmailShare.spec.ts` (yoksa oluştur)
+- Test: `frontend/src/lib/shareCard/killmailShare.spec.ts`
 
 **Interfaces:**
 
@@ -88,7 +88,7 @@ Expected: PASS
 
 - [ ] **Step 5: Share card için başarısız test**
 
-`killmailShare.spec.ts`'te, share verisini kuran fonksiyon (`killmailShare.ts` içinde `getShipTier` çağıran fonksiyon) `metaGroupId: 1` ve `shipType: null` gemiyle çağrıldığında `tierIcon` `null`; `metaGroupId: 2` ile `'/icons/t2.svg'`.
+`killmailShare.spec.ts`'e: `killmailShareProps(km)` kurbanın gemisi `metaGroupId: 1` iken `tierIcon` `null`; `metaGroupId: 2` iken `'/icons/t2.svg'`. Mevcut spec'teki killmail fixture'ını kullan.
 
 Run: `yarn workspace frontend vitest run src/lib/shareCard`
 Expected: FAIL ya da tip hatası (`SHIP_TIER_ICONS['T1']` undefined)
