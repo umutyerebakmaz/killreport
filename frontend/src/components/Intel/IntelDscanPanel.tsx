@@ -1,10 +1,8 @@
 'use client';
 
-import ShipTierBadge from '@/components/ShipTierBadge/ShipTierBadge';
-import ShipTierCorner from '@/components/ShipTierCorner/ShipTierCorner';
+import ShipImage from '@/components/ShipImage/ShipImage';
 import SecurityStatus from '@/components/SecurityStatus/SecurityStatus';
 import EveImage from '@/components/ui/EveImage';
-import { getShipTier } from '@/utils/shipTier';
 import Link from 'next/link';
 import { useState } from 'react';
 
@@ -46,7 +44,6 @@ function ShipTile({
   /** Its class's name is hovered: the border pulses. */
   highlighted?: boolean;
 }) {
-  const tier = getShipTier(type);
   return (
     <div
       data-ship-tile
@@ -59,21 +56,7 @@ function ShipTile({
           : 'border-white/10 bg-surface hover:bg-surface-inset'
       }`}
     >
-      <div className="relative block shrink-0">
-        <ShipTierCorner tier={tier} />
-        {tier && (
-          <div className="absolute top-0 left-0 z-20">
-            <ShipTierBadge tier={tier} />
-          </div>
-        )}
-        <EveImage
-          kind="ship"
-          id={type.id}
-          name={type.name}
-          size={64}
-          className="size-16"
-        />
-      </div>
+      <ShipImage shipType={type} size={64} />
       <div className="flex-1 min-w-0 leading-tight">
         <div className="font-medium text-orange-400 truncate">{type.name}</div>
         {subtitle && (

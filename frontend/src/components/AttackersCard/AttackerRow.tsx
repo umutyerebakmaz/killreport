@@ -1,11 +1,10 @@
 import { formatPercent } from '@/utils/formatPercent';
 import { attackerBadge } from '../KillmailsTable/attackerBadge';
 import { KillmailQuery } from '@/generated/graphql';
-import { getShipTier } from '@/utils/shipTier';
 import { QuestionMarkCircleIcon } from '@heroicons/react/24/outline';
 import Link from 'next/link';
 import EveImage from '../ui/EveImage';
-import ShipTierBadge from '../ShipTierBadge/ShipTierBadge';
+import ShipImage from '../ShipImage/ShipImage';
 import Tooltip from '../Tooltip/Tooltip';
 
 interface AttackerProps {
@@ -100,28 +99,10 @@ export default function AttackerRow({
 
         <div className="flex flex-col pr-4 shrink-0">
           <Tooltip content={attacker.shipType?.name || 'Unknown Ship'}>
-            <div className="relative">
-              {attacker.shipType?.id && getShipTier(attacker.shipType) && (
-                <div className="absolute top-0 left-0 z-20">
-                  <ShipTierBadge
-                    tier={getShipTier(attacker.shipType)}
-                    className="size-4"
-                  />
-                </div>
-              )}
-              {attacker.shipType?.id ? (
-                <EveImage
-                  kind="ship"
-                  id={attacker.shipType.id}
-                  name={attacker.shipType.name || 'Ship'}
-                  size={32}
-                />
-              ) : (
-                <div className="flex items-center justify-center shadow-md size-8">
-                  <QuestionMarkCircleIcon className="text-ink-muted size-4" />
-                </div>
-              )}
-            </div>
+            <ShipImage
+              shipType={attacker.shipType?.id ? attacker.shipType : null}
+              size={32}
+            />
           </Tooltip>
           <Tooltip content={attacker.weaponType?.name || 'Unknown Weapon'}>
             {attacker.weaponType?.id ? (

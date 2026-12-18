@@ -1,13 +1,11 @@
 'use client';
 
 import SecurityStatus from '@/components/SecurityStatus/SecurityStatus';
-import ShipTierBadge from '@/components/ShipTierBadge/ShipTierBadge';
-import ShipTierCorner from '@/components/ShipTierCorner/ShipTierCorner';
+import ShipImage from '@/components/ShipImage/ShipImage';
 import SolarSystemMap from '@/components/SolarSystemMap/SolarSystemMap';
 import Tooltip from '@/components/Tooltip/Tooltip';
 import { formatKillmailDateTime, formatKillmailTime } from '@/utils/date';
 import { formatISK } from '@/utils/formatISK';
-import { getShipTier } from '@/utils/shipTier';
 import Link from 'next/link';
 import { getKillmailRowStyles } from './killmailRowStyles';
 import { KillmailRowProps } from './types';
@@ -28,8 +26,6 @@ export default function KillmailRow({
     corporationId,
     allianceId,
   });
-
-  const shipTier = getShipTier(km.victim?.shipType);
 
   return (
     <tr
@@ -67,22 +63,13 @@ export default function KillmailRow({
             <Tooltip content="View Killmail Details" position="top">
               <Link
                 href={`/killmails/${km.id}`}
-                className="relative block shrink-0"
+                className="block shrink-0"
                 prefetch={false}
               >
-                <ShipTierCorner tier={shipTier} />
-                {/* Ship tier badge */}
-                {shipTier && (
-                  <div className="absolute top-0 left-0 z-20">
-                    <ShipTierBadge tier={shipTier} />
-                  </div>
-                )}
-                <EveImage
-                  kind="ship"
-                  id={km.victim.shipType.id}
-                  name={km.victim.shipType.name || 'Ship'}
+                <ShipImage
+                  shipType={km.victim.shipType}
                   size={64}
-                  className="transition-opacity size-16 hover:opacity-80"
+                  className="transition-opacity hover:opacity-80"
                 />
               </Link>
             </Tooltip>

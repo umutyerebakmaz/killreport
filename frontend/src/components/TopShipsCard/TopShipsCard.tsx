@@ -3,10 +3,8 @@
 import { Loader } from '@/components/Loader/Loader';
 import Card from '@/components/ui/Card';
 import RankNumber from '@/components/ui/RankNumber';
-import ShipTierBadge from '@/components/ShipTierBadge/ShipTierBadge';
-import { getShipTier } from '@/utils/shipTier';
+import ShipImage from '@/components/ShipImage/ShipImage';
 import { ReactNode } from 'react';
-import EveImage from '../ui/EveImage';
 
 export interface TopShip {
   id: number;
@@ -58,30 +56,13 @@ export default function TopShipsCard({
       ) : (
         <div className="flex flex-col divide-y divide-white/5">
           {ships.map((ship, index) => {
-            const shipTier = getShipTier(ship);
-
             return (
               <div key={ship.id} className="card-row">
                 <div className="flex items-center gap-3">
                   {/* Rank */}
                   <RankNumber rank={index + 1} />
 
-                  {/* Ship Image */}
-                  <div className="relative shrink-0">
-                    {/* Ship tier badge */}
-                    {shipTier && (
-                      <div className="absolute top-0 left-0 z-20">
-                        <ShipTierBadge tier={shipTier} className="size-4" />
-                      </div>
-                    )}
-                    <EveImage
-                      kind="ship"
-                      id={ship.id}
-                      name={ship.name}
-                      size={32}
-                      className="size-8"
-                    />
-                  </div>
+                  <ShipImage shipType={ship} size={32} />
 
                   {/* Info */}
                   <div className="flex items-center justify-between flex-1 min-w-0 gap-2">

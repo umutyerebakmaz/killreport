@@ -1,9 +1,8 @@
 import Link from 'next/link';
 import { Fragment } from 'react';
 
-import ShipTierCorner from '@/components/ShipTierCorner/ShipTierCorner';
+import ShipImage from '@/components/ShipImage/ShipImage';
 import Tooltip from '@/components/Tooltip/Tooltip';
-import EveImage from '@/components/ui/EveImage';
 import {
   durationLabel,
   reportSpanLabel,
@@ -13,7 +12,6 @@ import {
   unitLabel,
 } from '@/utils/battleReport';
 import { formatISK } from '@/utils/formatISK';
-import { getShipTier } from '@/utils/shipTier';
 
 import ReportLocation, { type ReportSystem } from './ReportLocation';
 import ReportMeta from './ReportMeta';
@@ -75,10 +73,11 @@ function teamShips(units: ListUnit[]) {
 }
 
 /**
- * A team's hulls, as the killmail page's item grid draws its items: the type
- * icon on a square tile, the count on solid black in the bottom right, left
- * off at 1, and the name in the tooltip. Smaller than that grid's 64px, so a
- * team's fleet fits under its logos.
+ * A team's hulls, laid out as the killmail page's item grid lays out its
+ * items: each hull on a ShipImage tile with its tier corner and icon, the
+ * count on solid black in the bottom right, left off at 1, and the name in
+ * the tooltip. Smaller than that grid's 64px, so a team's fleet fits under
+ * its logos.
  */
 function TeamShips({ label, units }: { label: string; units: ListUnit[] }) {
   const { shown, hidden } = splitForDisplay(teamShips(units), MAX_SHIPS);
@@ -88,22 +87,13 @@ function TeamShips({ label, units }: { label: string; units: ListUnit[] }) {
       {shown.map(({ count, shipType }) => (
         <li key={shipType.id}>
           <Tooltip content={`${count} x ${shipType.name}`} position="top">
-            <div className="relative size-8 bg-white/5">
-              {/* The killmail row's tier corner: faction, T2 and T3 lines
-                  fading from the top left, brown for Tech I. */}
-              <ShipTierCorner tier={getShipTier(shipType)} />
-              <EveImage
-                kind="type"
-                id={shipType.id}
-                name={shipType.name}
-                size={32}
-              />
+            <ShipImage shipType={shipType} size={32}>
               {count > 1 && (
-                <span className="absolute bottom-0 right-0 px-0.5 text-[10px] leading-3 text-gray-200 bg-black">
+                <span className="absolute bottom-0 right-0 z-20 px-0.5 text-[10px] leading-3 text-gray-200 bg-black">
                   {count}
                 </span>
               )}
-            </div>
+            </ShipImage>
           </Tooltip>
         </li>
       ))}

@@ -3,11 +3,9 @@
 import type { KillmailQuery } from '@/generated/graphql';
 import { useTabList } from '@/hooks/useTabList';
 import { formatISK } from '@/utils/formatISK';
-import { getShipTier } from '@/utils/shipTier';
 import { useState, useSyncExternalStore } from 'react';
 import RadioGroup from '../RadioGroup/RadioGroup';
-import ShipTierBadge from '../ShipTierBadge/ShipTierBadge';
-import EveImage from '../ui/EveImage';
+import ShipImage from '../ShipImage/ShipImage';
 import SummaryRow from '../ui/SummaryRow';
 import FittingSection from './FittingSection';
 import { FittingScope, FittingView } from './types';
@@ -171,24 +169,7 @@ export default function KillmailSummaryCard({
               <h3 className="card-title">Ship</h3>
             </div>
             <div className="flex items-center gap-3 px-2 py-2 transition-colors hover:bg-destroyed-fill/50 bg-destroyed-fill/40">
-              <div className="relative shrink-0">
-                {getShipTier(victim.shipType) && (
-                  <div className="absolute top-0 left-0 z-20">
-                    <ShipTierBadge
-                      tier={getShipTier(victim.shipType)}
-                      className="size-5"
-                    />
-                  </div>
-                )}
-                <EveImage
-                  kind="ship"
-                  id={victim.shipType.id}
-                  name={victim.shipType.name}
-                  size={64}
-                  className="border size-16 border-amber-900/80"
-                  priority
-                />
-              </div>
+              <ShipImage shipType={victim.shipType} size={64} priority />
               <div className="flex-1 min-w-0">
                 <div className="font-medium text-orange-400 truncate">
                   {victim.shipType.name}

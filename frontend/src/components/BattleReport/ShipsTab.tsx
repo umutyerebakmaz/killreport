@@ -1,9 +1,11 @@
 import type { ShipRow } from '@/utils/battleReport';
 import { formatISK } from '@/utils/formatISK';
 
-import ShipIcon, { type ShipIconType } from './ShipIcon';
+import ShipImage, {
+  type ShipImageType,
+} from '@/components/ShipImage/ShipImage';
 
-export type ShipsTabType = ShipIconType & { group?: { name: string } | null };
+export type ShipsTabType = ShipImageType & { group?: { name: string } | null };
 
 /** Column widths, shared by the heading and every row so they line up. */
 const FIGURE = 'w-16 text-right shrink-0';
@@ -36,7 +38,7 @@ export default function ShipsTab({
             key={ship.shipTypeId}
             className="flex items-center gap-3 px-4 py-2 transition-colors hover:bg-surface-inset"
           >
-            <ShipIcon shipType={ship.shipType} size={32} />
+            <ShipImage shipType={ship.shipType} size={32} />
             <div className="flex-1 min-w-0">
               <div className="text-orange-400 truncate">{ship.name}</div>
               {ship.shipType?.group && (

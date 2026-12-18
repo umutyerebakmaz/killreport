@@ -26,7 +26,9 @@ import { TIER_CORNER_VAR } from '@/components/ShipTierCorner/ShipTierCorner';
 import SecurityStatus from '@/components/SecurityStatus/SecurityStatus';
 import EveImage from '@/components/ui/EveImage';
 
-import ShipIcon, { type ShipIconType } from './ShipIcon';
+import ShipImage, {
+  type ShipImageType,
+} from '@/components/ShipImage/ShipImage';
 import { TEAM_HEX } from './teamColors';
 
 // ECharts cannot render on the server; the growth charts load it the same way.
@@ -42,7 +44,7 @@ export interface TimelineChartLoss {
   characterId: number | null;
   corporation: { id: number; name: string } | null;
   alliance: { id: number; name: string } | null;
-  hull: (ShipIconType & { group?: string | null }) | null;
+  hull: (ShipImageType & { group?: string | null }) | null;
   system: string;
   security: number | null;
   value: number;
@@ -135,7 +137,7 @@ function LossTooltip({ loss }: { loss: TimelineChartLoss }) {
         </div>
       </div>
       <div className="flex items-center gap-2.5 px-2.5 py-2.5">
-        <ShipIcon shipType={loss.hull} size={40} />
+        <ShipImage shipType={loss.hull} size={40} />
         <div className="min-w-0 leading-tight">
           <div className="truncate text-orange-400">
             {loss.hull?.name ?? UNKNOWN_SHIP}
