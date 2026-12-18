@@ -236,6 +236,77 @@ export function pilotDamage(pilot: { ships: PilotShipLike[] }): number {
   return pilot.ships.reduce((sum, ship) => sum + ship.damageDealt, 0);
 }
 
+/** The two capsule hulls: the standard one and Genolution's 'Auroral' 197-variant. */
+const CAPSULE_TYPE_IDS = new Set([670, 33328]);
+
+export function isCapsule(typeId: number | null | undefined): boolean {
+  return typeId != null && CAPSULE_TYPE_IDS.has(typeId);
+}
+
+/** Damage as a fight report reads it: `412`, `32.3k`, `384k`, `1.28M`. */
+export function formatDamage(damage: number): string {
+  const n = Math.round(damage);
+  if (n < 1_000) return n.toLocaleString('en-US');
+  if (n < 1_000_000) return `${(n / 1_000).toFixed(n < 100_000 ? 1 : 0)}k`;
+  return `${(n / 1_000_000).toFixed(2)}M`;
+}
+
+interface PilotShipSummaryLike {
+  shipType?: { id: number } | null;
+  damageDealt: number;
+  kills: number;
+  lossValue?: number | null;
+  lossKillmailId?: number | null;
+  damageTaken?: number | null;
+}
+
+/**
+ * One pilot's fight in a line: the hull to lead with — the one that did the
+ * most damage, a lost one first on a tie, a capsule only when it flew nothing
+ * else — and the totals over every ship. Tanked damage counts hulls only.
+ */
+export function pilotSummary<S extends PilotShipSummaryLike>(ships: S[]) {
+  const hulls = ships.filter((s) => !isCapsule(s.shipType?.id));
+  const lost = ships.filter((s) => s.lossKillmailId);
+  const lostHulls = hulls.filter((s) => s.lossKillmailId);
+  // A killmail may leave an attacker's hull out: that entry has no name, and
+  // it never leads while a named ship exists — a named hull first, then a
+  // named capsule, and an unnamed one only when nothing is named.
+  const named = ships.filter((s) => s.shipType);
+  const namedHulls = named.filter((s) => !isCapsule(s.shipType?.id));
+  const pool =
+    namedHulls.length > 0 ? namedHulls : named.length > 0 ? named : ships;
+  const [primary = null] = [...pool].sort(
+    (x, y) =>
+      y.damageDealt - x.damageDealt ||
+      Number(Boolean(y.lossKillmailId)) - Number(Boolean(x.lossKillmailId)),
+  );
+  return {
+    primary,
+    damage: ships.reduce((sum, s) => sum + s.damageDealt, 0),
+    kills: ships.reduce((sum, s) => sum + s.kills, 0),
+    lossValue: ships.reduce((sum, s) => sum + (s.lossValue ?? 0), 0),
+    tanked:
+      lostHulls.length > 0
+        ? lostHulls.reduce((sum, s) => sum + (s.damageTaken ?? 0), 0)
+        : null,
+    lostShip: lostHulls.length > 0,
+    lostPod: lost.some((s) => isCapsule(s.shipType?.id)),
+    /** The killmail to link the row to, when the pilot lost exactly one ship. */
+    lossKillmailId: lost.length === 1 ? (lost[0].lossKillmailId ?? null) : null,
+  };
+}
+
+/**
+ * The ships a pilot's row lists: the unnamed hull a killmail left out is
+ * dropped once any ship is named, kept only when it is all there is. Its
+ * damage and kills still count in the row's totals.
+ */
+export function shownShips<S extends { shipType?: unknown }>(ships: S[]): S[] {
+  const named = ships.filter((s) => s.shipType);
+  return named.length > 0 ? named : ships;
+}
+
 /** Loss value descending, then damage dealt descending. */
 export function sortPilots<T extends { ships: PilotShipLike[] }>(
   pilots: T[],
@@ -246,9 +317,13 @@ export function sortPilots<T extends { ships: PilotShipLike[] }>(
   );
 }
 
-export interface ShipRow {
-  shipTypeId: number | null;
+type HullLike = { id: number; name: string };
+
+export interface ShipRow<S extends HullLike = HullLike> {
+  shipTypeId: number;
   name: string;
+  /** The hull as the query gave it, for its tier and group. */
+  shipType: S;
   pilots: number;
   lost: number;
   iskLost: number;
@@ -256,23 +331,28 @@ export interface ShipRow {
 
 /**
  * One row per (team, hull): the per-unit rows of every unit on a team folded
- * together, biggest ISK loss first. Unplaced units are left out.
+ * together, the most flown hull first so the table reads as the fleet that
+ * came, the costlier loss first on a tie. Unplaced units are left out, and so
+ * is the unnamed hull: a killmail that leaves an attacker's ship out says
+ * nothing of the fleet, the pilot is counted under the hull they are known to
+ * have flown, and a loss always names its hull, so nothing lost goes missing.
  */
-export function shipsByTeam(
+export function shipsByTeam<S extends HullLike>(
   ships: {
     unitKey: string;
-    shipType?: { id: number; name: string } | null;
+    shipType?: S | null;
     pilots: number;
     lost: number;
     iskLost: number;
   }[],
   teams: Teams,
-): ShipRow[][] {
-  const fold = (rows: typeof ships): ShipRow[] => {
-    const merged = new Map<string, ShipRow>();
+): ShipRow<S>[][] {
+  const fold = (rows: typeof ships): ShipRow<S>[] => {
+    const merged = new Map<string, ShipRow<S>>();
     for (const row of rows) {
-      const id = row.shipType?.id ?? null;
-      const mapKey = String(id);
+      const shipType = row.shipType;
+      if (!shipType) continue;
+      const mapKey = String(shipType.id);
       const existing = merged.get(mapKey);
       if (existing) {
         existing.pilots += row.pilots;
@@ -280,8 +360,9 @@ export function shipsByTeam(
         existing.iskLost += row.iskLost;
       } else {
         merged.set(mapKey, {
-          shipTypeId: id,
-          name: row.shipType?.name ?? UNKNOWN_SHIP,
+          shipTypeId: shipType.id,
+          name: shipType.name,
+          shipType,
           pilots: row.pilots,
           lost: row.lost,
           iskLost: row.iskLost,
@@ -289,7 +370,7 @@ export function shipsByTeam(
       }
     }
     return [...merged.values()].sort(
-      (x, y) => y.iskLost - x.iskLost || y.pilots - x.pilots,
+      (x, y) => y.pilots - x.pilots || y.iskLost - x.iskLost,
     );
   };
   return byTeam(ships, teams).map(fold);
@@ -324,13 +405,25 @@ export function durationLabel(
   return h > 0 ? `${h}h ${String(m).padStart(2, '0')}m` : `${m}m`;
 }
 
-/** Largest ISK loss first; ties keep the larger pilot count first. */
+/** Most pilots first, as a fleet is sized; ties keep the larger ISK loss first. */
 export function sortUnits<T extends { iskLost: number; pilots: number }>(
   units: T[],
 ): T[] {
   return [...units].sort(
-    (x, y) => y.iskLost - x.iskLost || y.pilots - x.pilots,
+    (x, y) => y.pilots - x.pilots || y.iskLost - x.iskLost,
   );
+}
+
+/** The unit's own detail page, once its entity is fetched. */
+export function unitHref(unit: {
+  alliance?: { id: number } | null;
+  corporation?: { id: number } | null;
+  character?: { id: number } | null;
+}): string | null {
+  if (unit.alliance) return `/alliances/${unit.alliance.id}`;
+  if (unit.corporation) return `/corporations/${unit.corporation.id}`;
+  if (unit.character) return `/characters/${unit.character.id}`;
+  return null;
 }
 
 /** True when the ISO times do not all fall on the same UTC day. */
@@ -378,6 +471,79 @@ export function reportSpanLabel(start: string, end: string): string {
       ? `${day(start)}, ${time(start)}–${time(end)}`
       : `${day(start)}, ${time(start)} – ${day(end)}, ${time(end)}`;
   return `${span} UTC`;
+}
+
+/**
+ * The whole span of a report's ranges, from the earliest start to the latest
+ * end; null without ranges. ISO 8601 UTC strings compare in time order.
+ */
+export function rangesSpan(
+  ranges: { start: string; end: string }[],
+): { start: string; end: string } | null {
+  if (ranges.length === 0) return null;
+  return {
+    start: ranges.reduce(
+      (min, r) => (r.start < min ? r.start : min),
+      ranges[0].start,
+    ),
+    end: ranges.reduce((max, r) => (r.end > max ? r.end : max), ranges[0].end),
+  };
+}
+
+/** Each range's solar system once, in saved order. */
+export function uniqueSystems<S extends { id: number }>(
+  ranges: { solarSystem: S }[],
+): S[] {
+  const seen = new Map<number, S>();
+  for (const { solarSystem } of ranges)
+    if (!seen.has(solarSystem.id)) seen.set(solarSystem.id, solarSystem);
+  return [...seen.values()];
+}
+
+/**
+ * Each team's ISK destroyed as it grew, for the timeline's step lines: one
+ * [ms, total] point per loss the team scored, by the rule of `teamTotals` — a
+ * loss counts for every team with a shooter on it other than the victim's.
+ * Every line starts at 0 on the first loss and runs to the last, so all of
+ * them span the same stretch of time. Empty without losses.
+ */
+export function destroyedOverTime(
+  losses: (LossTotals & { time: string })[],
+  teams: Teams,
+): [number, number][][] {
+  if (losses.length === 0) return teams.map(() => []);
+  const teamOf = new Map<string, number>();
+  teams.forEach((team, index) => team.forEach((key) => teamOf.set(key, index)));
+  const ordered = [...losses].sort(
+    (x, y) => Date.parse(x.time) - Date.parse(y.time),
+  );
+  const first = Date.parse(ordered[0].time);
+  const last = Date.parse(ordered[ordered.length - 1].time);
+  const sums = teams.map(() => 0);
+  const series: [number, number][][] = teams.map(() => [[first, 0]]);
+  for (const loss of ordered) {
+    const victimTeam = teamOf.get(loss.unitKey);
+    const shooters = new Set<number>();
+    for (const key of loss.attackerUnitKeys) {
+      const index = teamOf.get(key);
+      if (index !== undefined && index !== victimTeam) shooters.add(index);
+    }
+    for (const index of shooters) {
+      sums[index] += loss.value;
+      series[index].push([Date.parse(loss.time), sums[index]]);
+    }
+  }
+  for (const [index, points] of series.entries())
+    if (points[points.length - 1][0] !== last) points.push([last, sums[index]]);
+  return series;
+}
+
+/**
+ * A loss's icon on the timeline: every hull at 32px, a capsule at half that,
+ * so a pod reads as the afterthought it is beside the ship that died first.
+ */
+export function lossIconSize(typeId: number | null | undefined): number {
+  return isCapsule(typeId) ? 16 : 32;
 }
 
 /** The first `max` items, and how many did not fit. */

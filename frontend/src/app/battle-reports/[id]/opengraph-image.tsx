@@ -11,7 +11,7 @@ import { ImageResponse } from 'next/og';
 
 export const size = SHARE_CARD_SIZE;
 export const contentType = 'image/png';
-export const alt = 'Battle report share card';
+export const alt = 'Battle Report share card';
 /** ISR: each id is rendered on its first request, then served from the cache. */
 export const dynamic = 'force-static';
 /** Late killmails and team edits change a report, so the image is remade every 15 minutes. */

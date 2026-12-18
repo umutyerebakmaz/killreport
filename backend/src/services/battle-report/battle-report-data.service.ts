@@ -27,6 +27,8 @@ interface KillRow {
   victim_corporation_id: number | bigint;
   victim_alliance_id: number | bigint | null;
   victim_ship_type_id: number | bigint;
+  solar_system_id: number | bigint;
+  victim_damage_taken: number | bigint;
 }
 
 interface AttackerRow {
@@ -105,7 +107,9 @@ function queryKills(ranges: BattleRange[]) {
       v.character_id AS victim_character_id,
       v.corporation_id AS victim_corporation_id,
       v.alliance_id AS victim_alliance_id,
-      v.ship_type_id AS victim_ship_type_id
+      v.ship_type_id AS victim_ship_type_id,
+      k.solar_system_id,
+      v.damage_taken AS victim_damage_taken
     FROM killmails k
     JOIN victims v ON v.killmail_id = k.killmail_id
     WHERE ${killSetWhere(ranges)}
@@ -136,7 +140,12 @@ interface PilotAcc {
   corporationId: number;
   allianceId: number | null;
   attacks: Map<number, { damageDealt: number; kills: Set<number> }>;
-  losses: { shipTypeId: number; value: number; killmailId: number }[];
+  losses: {
+    shipTypeId: number;
+    value: number;
+    killmailId: number;
+    damageTaken: number;
+  }[];
 }
 
 /** Aggregates the kill set per unit, pilot and ship. Pure. */
@@ -219,9 +228,34 @@ function aggregate(
 
   const kills = new Map<
     number,
-    { time: string; victimUnit: string; attackerUnits: Set<string> }
+    {
+      time: string;
+      victimUnit: string;
+      attackerUnits: Set<string>;
+      /** Index of the range the kill falls in; -1 when none does. */
+      range: number;
+    }
   >();
   const losses: BattleLoss[] = [];
+
+  // Ranges come canonical: one system's ranges never overlap, so a kill falls
+  // in at most one of them.
+  const perRange = ranges.map(() => ({
+    killCount: 0,
+    pilots: new Set<number>(),
+    iskLost: 0,
+    firstKillAt: null as string | null,
+    lastKillAt: null as string | null,
+  }));
+  const rangeOf = (systemId: number, time: string) => {
+    const at = Date.parse(time);
+    return ranges.findIndex(
+      (r) =>
+        r.systemId === systemId &&
+        at >= r.start.getTime() &&
+        at < r.end.getTime(),
+    );
+  };
 
   for (const row of killRows) {
     const killmailId = num(row.killmail_id);
@@ -233,11 +267,23 @@ function aggregate(
     const unitKey = unitKeyOf(characterId, corporationId, allianceId);
     if (unitKey === null) continue; // a rat; the query already drops these
 
+    const range = rangeOf(num(row.solar_system_id), row.time);
     kills.set(killmailId, {
       time: row.time,
       victimUnit: unitKey,
       attackerUnits: new Set(),
+      range,
     });
+    const totals = perRange[range];
+    if (totals) {
+      totals.killCount += 1;
+      totals.iskLost += value;
+      if (totals.firstKillAt === null || row.time < totals.firstKillAt)
+        totals.firstKillAt = row.time;
+      if (totals.lastKillAt === null || row.time > totals.lastKillAt)
+        totals.lastKillAt = row.time;
+      if (characterId !== null) totals.pilots.add(characterId);
+    }
     const victimUnit = unit(unitKey);
     victimUnit.kills.add(killmailId);
     victimUnit.shipsLost += 1;
@@ -256,6 +302,8 @@ function aggregate(
       allianceId,
       shipTypeId,
       value,
+      systemId: num(row.solar_system_id),
+      damageTaken: num(row.victim_damage_taken),
     });
 
     if (characterId !== null) {
@@ -267,7 +315,12 @@ function aggregate(
         allianceId,
         row.time,
         killmailId,
-      ).losses.push({ shipTypeId, value, killmailId });
+      ).losses.push({
+        shipTypeId,
+        value,
+        killmailId,
+        damageTaken: num(row.victim_damage_taken),
+      });
     }
   }
 
@@ -288,6 +341,7 @@ function aggregate(
     kill.attackerUnits.add(unitKey);
 
     if (characterId === null) continue; // a structure: damage only
+    perRange[kill.range]?.pilots.add(characterId);
     const shipTypeId = numOrNull(row.ship_type_id) ?? 0;
     ship(unitKey, shipTypeId).pilotIds.add(characterId);
     const pilot = touchPilot(
@@ -339,6 +393,7 @@ function aggregate(
           kills: attack.kills.size,
           lossValue: null,
           lossKillmailId: null,
+          damageTaken: null,
         },
       ]);
     }
@@ -350,6 +405,7 @@ function aggregate(
       if (open) {
         open.lossValue = loss.value;
         open.lossKillmailId = loss.killmailId;
+        open.damageTaken = loss.damageTaken;
       } else {
         list.push({
           shipTypeId: loss.shipTypeId,
@@ -357,6 +413,7 @@ function aggregate(
           kills: 0,
           lossValue: loss.value,
           lossKillmailId: loss.killmailId,
+          damageTaken: loss.damageTaken,
         });
       }
       entries.set(loss.shipTypeId, list);
@@ -390,6 +447,10 @@ function aggregate(
     systemIds: [...new Set(ranges.map((r) => r.systemId))].sort(
       (x, y) => x - y,
     ),
+    ranges: perRange.map(({ pilots: ids, ...rest }) => ({
+      ...rest,
+      pilotCount: ids.size,
+    })),
     units: [...units.values()]
       .map(({ kills: involved, ...rest }) => ({
         ...rest,
@@ -421,7 +482,10 @@ export async function getBattleRaw(
   ranges: BattleRange[],
   now: Date,
 ): Promise<BattleRaw> {
-  const cacheKey = `battle-report:raw:${rangesHash(ranges)}`;
+  // Bumped whenever the raw shape changes, so no stale shape is served:
+  // v3 added per-range totals and the damage each lost ship took; v4 put
+  // the system and that damage on every loss.
+  const cacheKey = `battle-report:raw:v4:${rangesHash(ranges)}`;
   const cached = await redis.get(cacheKey);
   if (cached) return JSON.parse(cached) as BattleRaw;
 

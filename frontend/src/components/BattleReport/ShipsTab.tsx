@@ -1,43 +1,64 @@
-import EveImage from '@/components/ui/EveImage';
 import type { ShipRow } from '@/utils/battleReport';
 import { formatISK } from '@/utils/formatISK';
 
-export default function ShipsTab({ ships }: { ships: ShipRow[] }) {
+import ShipIcon, { type ShipIconType } from './ShipIcon';
+
+export type ShipsTabType = ShipIconType & { group?: { name: string } | null };
+
+/** Column widths, shared by the heading and every row so they line up. */
+const FIGURE = 'w-16 text-right shrink-0';
+const VALUE = 'w-20 text-right shrink-0';
+
+/**
+ * A team's fleet by hull, the most flown first: the hull with its group
+ * below, then how many pilots flew it, how many were lost and what that cost.
+ * Coloured as the Pilots rows: the hull orange, a loss red.
+ */
+export default function ShipsTab({
+  ships,
+}: {
+  ships: ShipRow<ShipsTabType>[];
+}) {
   if (ships.length === 0) {
     return <p className="p-4 text-sm text-ink-muted">No ships on this team.</p>;
   }
   return (
-    <table className="w-full text-sm tabular-nums">
-      <thead className="text-xs text-left text-ink-muted">
-        <tr>
-          <th className="px-4 py-2 font-normal">Ship</th>
-          <th className="px-2 py-2 font-normal text-right">Pilots</th>
-          <th className="px-2 py-2 font-normal text-right">Lost</th>
-          <th className="px-4 py-2 font-normal text-right">ISK lost</th>
-        </tr>
-      </thead>
-      <tbody className="divide-y divide-white/5">
+    <div className="text-sm tabular-nums">
+      <div className="flex items-center gap-3 px-4 py-2 text-xs text-ink-faint">
+        <span className="flex-1">Ship</span>
+        <span className={FIGURE}>Involved</span>
+        <span className={FIGURE}>Lost</span>
+        <span className={VALUE}>Loss value</span>
+      </div>
+      <ul className="divide-y divide-white/5">
         {ships.map((ship) => (
-          <tr key={ship.shipTypeId ?? 'unknown'}>
-            <td className="flex items-center gap-2 px-4 py-1.5 text-white">
-              {ship.shipTypeId && (
-                <EveImage
-                  kind="type"
-                  id={ship.shipTypeId}
-                  name={ship.name}
-                  size={24}
-                />
+          <li
+            key={ship.shipTypeId}
+            className="flex items-center gap-3 px-4 py-2 transition-colors hover:bg-surface-inset"
+          >
+            <ShipIcon shipType={ship.shipType} size={32} />
+            <div className="flex-1 min-w-0">
+              <div className="text-orange-400 truncate">{ship.name}</div>
+              {ship.shipType?.group && (
+                <div className="text-xs truncate text-ink-faint">
+                  {ship.shipType.group.name}
+                </div>
               )}
-              {ship.name}
-            </td>
-            <td className="px-2 py-1.5 text-right">{ship.pilots}</td>
-            <td className="px-2 py-1.5 text-right">{ship.lost}</td>
-            <td className="px-4 py-1.5 text-right">
-              {formatISK(ship.iskLost)}
-            </td>
-          </tr>
+            </div>
+            <span className={`${FIGURE} text-white`}>{ship.pilots}</span>
+            <span
+              className={`${FIGURE} ${ship.lost > 0 ? 'text-destroyed' : 'text-ink-faint'}`}
+            >
+              {ship.lost > 0 ? ship.lost : '-'}
+            </span>
+            <span
+              className={`${VALUE} ${ship.iskLost > 0 ? 'text-destroyed' : 'text-ink-faint'}`}
+            >
+              {ship.iskLost > 0 ? formatISK(ship.iskLost) : '-'}
+            </span>
+          </li>
         ))}
-      </tbody>
-    </table>
+      </ul>
+    </div>
   );
 }

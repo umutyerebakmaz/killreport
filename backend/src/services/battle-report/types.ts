@@ -1,3 +1,4 @@
+import type { BattleRange } from './ranges';
 import type { HostilityEdge } from './team-split';
 
 /**
@@ -27,6 +28,8 @@ export interface BattlePilotShip {
   kills: number;
   lossValue: number | null;
   lossKillmailId: number | null;
+  /** Damage the ship took on the killmail that lost it; null if it survived. */
+  damageTaken: number | null;
 }
 
 export interface BattlePilot {
@@ -54,6 +57,10 @@ export interface BattleLoss {
   allianceId: number | null;
   shipTypeId: number;
   value: number;
+  /** The solar system the ship died in. */
+  systemId: number;
+  /** Damage the ship took before it died, as its killmail records it. */
+  damageTaken: number;
   /**
    * Units with an attacker on the killmail, sorted; rats are left out. May
    * include the victim's own unit (friendly fire). Absent on raw data cached
@@ -62,11 +69,28 @@ export interface BattleLoss {
   attackerUnitKeys?: string[];
 }
 
+/** Totals of one range's kills; a pilot in two ranges counts in each. */
+export interface BattleRangeStats {
+  killCount: number;
+  /** Distinct characters, victims and attackers; structures are not pilots. */
+  pilotCount: number;
+  iskLost: number;
+  firstKillAt: string | null;
+  lastKillAt: string | null;
+}
+
+/** A saved range with the totals of its kills, as the report shows it. */
+export interface BattleRangeWithStats extends BattleRange {
+  stats: BattleRangeStats;
+}
+
 export interface BattleRaw {
   killCount: number;
   firstKillAt: string | null;
   lastKillAt: string | null;
   systemIds: number[];
+  /** One entry per range, in the order of the ranges asked for. */
+  ranges: BattleRangeStats[];
   units: BattleUnit[];
   pilots: BattlePilot[];
   ships: BattleShip[];

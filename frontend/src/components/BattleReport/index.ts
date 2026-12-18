@@ -5,3 +5,4 @@ export { default as TeamCard } from './TeamCard';
 export { default as TimelineTab } from './TimelineTab';
 export { default as ReportListRow } from './ReportListRow';
 export { default as TeamBalanceBar } from './TeamBalanceBar';
+export { default as ReportHeader } from './ReportHeader';

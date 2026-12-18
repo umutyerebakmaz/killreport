@@ -7,19 +7,21 @@ a time when you want comparable numbers. The Rust versions are the default.
 
 ## 📋 Simple Daily Sequence
 
-Start the three workers first and leave them running:
+Queue the whole chain with one command. The workers only consume: without
+this step their queues stay empty and they sit idle.
+
+```bash
+yarn queue:alliance-chain:rs
+# = yarn queue:alliances:rs && yarn queue:alliance-corporations:rs
+```
+
+Then start the three workers and leave them running. The queues are durable,
+so the messages wait until a worker picks them up:
 
 ```bash
 yarn worker:info:alliances:rs        # esi_alliance_info_queue → alliances table
 yarn worker:alliance-corporations:rs # esi_alliance_corporations_queue → esi_corporation_info_queue
 yarn worker:info:corporations:rs     # esi_corporation_info_queue → corporations table
-```
-
-Then queue the whole chain with one command:
-
-```bash
-yarn queue:alliance-chain:rs
-# = yarn queue:alliances:rs && yarn queue:alliance-corporations:rs
 ```
 
 When `esi_corporation_info_queue` has drained, recount the alliances and take

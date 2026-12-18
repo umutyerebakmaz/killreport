@@ -40,7 +40,7 @@ const config: CodegenConfig = {
           BattleReport:
             '@services/battle-report/battle-report.service#StoredBattleReport as StoredBattleReportModel',
           BattleReportRange:
-            '@services/battle-report/ranges#BattleRange as BattleRangeModel',
+            '@services/battle-report/types#BattleRangeWithStats as BattleRangeModel',
           BattleReportUnit:
             '@services/battle-report/types#BattleUnit as BattleUnitModel',
           BattleReportPilot:

@@ -30,7 +30,7 @@ function BattleReportsContent() {
       <div className="flex flex-wrap items-start justify-between gap-4 mb-6">
         <div>
           <h1 className="mb-1 text-2xl font-semibold text-white">
-            Battle reports
+            Battle Reports
           </h1>
           <p className="text-sm text-ink-muted">
             Saved fights, newest first. All times are UTC.
@@ -54,7 +54,7 @@ function BattleReportsContent() {
         </p>
       ) : (
         <>
-          <div className="border-t border-white/5">
+          <div className="border border-white/10 divide-y divide-white/5">
             {items.map((item) => (
               <ReportListRow key={item.id} item={item} />
             ))}

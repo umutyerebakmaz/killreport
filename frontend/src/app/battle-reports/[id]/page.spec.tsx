@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { recordView, updateTeams, state } = vi.hoisted(() => ({
@@ -171,5 +171,101 @@ describe('BattleReportPage teams', () => {
     state.report = report({ creator: null });
     render(<BattleReportPage />);
     expect(screen.queryByText(/Prepared by/)).toBeNull();
+  });
+});
+
+describe('BattleReportPage header', () => {
+  const system = (id: number, name: string) => ({
+    id,
+    name,
+    securityStatus: 0.1,
+    constellation: { region: { id: 10000054, name: 'Aridia' } },
+  });
+  const range = (s: ReturnType<typeof system>, start: string, end: string) => ({
+    solarSystem: s,
+    start: `2026-12-09T${start}:00.000Z`,
+    end: `2026-12-09T${end}:00.000Z`,
+    killCount: 0,
+    pilotCount: 0,
+    iskLost: 0,
+    firstKillAt: null as string | null,
+    lastKillAt: null as string | null,
+  });
+
+  it('totals each opened range, with its kill window on hover', () => {
+    state.report = report({
+      ranges: [
+        {
+          ...range(system(1, 'Shafrak'), '10:00', '23:00'),
+          killCount: 77,
+          pilotCount: 79,
+          iskLost: 12_400_000_000,
+          firstKillAt: '2026-12-09T15:48:00.000Z',
+          lastKillAt: '2026-12-09T16:06:00.000Z',
+        },
+        range(system(2, 'Defsunun'), '10:00', '23:00'),
+      ],
+    });
+    render(<BattleReportPage />);
+    fireEvent.click(screen.getByRole('button', { name: /\+1 system/ }));
+
+    const [shafrak, defsunun] = screen
+      .getAllByRole('listitem')
+      .filter((li) => /Shafrak|Defsunun/.test(li.textContent ?? ''));
+    expect(shafrak).toHaveTextContent('77 kills');
+    expect(shafrak).toHaveTextContent('79 pilots');
+    expect(within(shafrak).getByLabelText('Duration')).toHaveTextContent('18m');
+    // A range without kills shows no duration.
+    expect(defsunun).toHaveTextContent('0 kills');
+    expect(within(defsunun).queryByLabelText('Duration')).toBeNull();
+  });
+
+  it('keeps many ranges to one line until they are opened', () => {
+    state.report = report({
+      ranges: [
+        range(system(1, 'Shafrak'), '10:00', '23:00'),
+        range(system(2, 'Defsunun'), '10:00', '23:00'),
+        range(system(1, 'Shafrak'), '09:00', '09:30'),
+      ],
+    });
+    render(<BattleReportPage />);
+
+    expect(screen.getByText('Dec 9, 09:00–23:00 UTC')).toBeInTheDocument();
+    // Rendered so it can slide open, but hidden until it does.
+    const hidden = () =>
+      screen.getByText('Defsunun').closest('[aria-hidden="true"]');
+    expect(hidden()).not.toBeNull();
+
+    const toggle = screen.getByRole('button', { name: /\+1 system/ });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(toggle);
+
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(hidden()).toBeNull();
+    expect(screen.getByText('Defsunun')).toBeInTheDocument();
+    expect(screen.getByText('Dec 9, 09:00–09:30 UTC')).toBeInTheDocument();
+  });
+
+  it('offers nothing to open for a single range', () => {
+    state.report = report({
+      ranges: [range(system(1, 'Shafrak'), '10:00', '23:00')],
+    });
+    render(<BattleReportPage />);
+    expect(screen.queryByRole('button', { name: /system|ranges/ })).toBeNull();
+  });
+
+  it('shows the views and the three totals', () => {
+    state.report = report({
+      views: 171,
+      ranges: [range(system(1, 'Shafrak'), '10:00', '23:00')],
+    });
+    render(<BattleReportPage />);
+    const header = within(
+      screen.getByRole('heading', { name: 'Battle Report' }).closest('header')!,
+    );
+    expect(header.getByLabelText('Views')).toHaveTextContent('171');
+    expect(header.getByText('ISK destroyed')).toBeInTheDocument();
+    expect(header.getByText('pilots')).toBeInTheDocument();
+    expect(header.getByText('kills')).toBeInTheDocument();
   });
 });

@@ -1,12 +1,6 @@
-import {
-  CalendarDateRangeIcon,
-  ClockIcon,
-  EyeIcon,
-} from '@heroicons/react/24/outline';
 import Link from 'next/link';
 import { Fragment } from 'react';
 
-import SecurityStatus from '@/components/SecurityStatus/SecurityStatus';
 import ShipTierCorner from '@/components/ShipTierCorner/ShipTierCorner';
 import Tooltip from '@/components/Tooltip/Tooltip';
 import EveImage from '@/components/ui/EveImage';
@@ -15,12 +9,15 @@ import {
   reportSpanLabel,
   splitForDisplay,
   teamLetter,
+  unitHref,
   unitLabel,
 } from '@/utils/battleReport';
-import { formatTimeAgo } from '@/utils/date';
 import { formatISK } from '@/utils/formatISK';
 import { getShipTier } from '@/utils/shipTier';
 
+import ReportLocation, { type ReportSystem } from './ReportLocation';
+import ReportMeta from './ReportMeta';
+import ReportTotal from './ReportTotal';
 import UnitImage from './UnitImage';
 
 const MAX_LOGOS = 4;
@@ -50,26 +47,13 @@ export interface ReportListRowItem {
   id: string;
   start: string;
   end: string;
-  solarSystems: {
-    id: number;
-    name: string;
-    securityStatus?: number | null;
-    constellation?: { region?: { id: number; name: string } | null } | null;
-  }[];
+  solarSystems: ReportSystem[];
   /** The saved teams, team A first. */
   teams: ListUnit[][];
   kills?: number | null;
   pilots?: number | null;
   iskDestroyed?: number | null;
   views?: number;
-}
-
-/** The unit's own detail page, once its entity is fetched. */
-function unitHref(unit: ListUnit): string | null {
-  if (unit.alliance) return `/alliances/${unit.alliance.id}`;
-  if (unit.corporation) return `/corporations/${unit.corporation.id}`;
-  if (unit.character) return `/characters/${unit.character.id}`;
-  return null;
 }
 
 /**
@@ -175,24 +159,6 @@ function Team({ label, units }: { label: string; units: ListUnit[] }) {
   );
 }
 
-function Total({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="text-right">
-      <div className="text-sm font-medium text-white tabular-nums">{value}</div>
-      <div className="text-[11px] text-ink-faint">{label}</div>
-    </div>
-  );
-}
-
-/**
- * The place a fight was in, coloured as on the most valuable killmail card:
- * the system orange, as the killmail row links it, and its region blue.
- */
-const SYSTEM_LINK =
-  'font-medium text-orange-400 transition-colors hover:text-orange-500';
-const REGION_LINK =
-  'font-medium text-blue-400 transition-colors hover:text-blue-500';
-
 const count = (n: number | null | undefined) =>
   n === null || n === undefined ? '—' : n.toLocaleString('en-US');
 
@@ -205,48 +171,17 @@ export default function ReportListRow({ item }: { item: ReportListRowItem }) {
   const systems = item.solarSystems.map((system) => system.name).join(', ');
   const span = reportSpanLabel(item.start, item.end);
   const [first, ...others] = item.solarSystems;
-  const firstRegion = first.constellation?.region;
   return (
-    <div className="relative grid gap-3 px-4 py-3 transition-colors border-b border-white/5 hover:bg-white/5 md:grid-cols-[1fr_auto] md:items-center">
+    <div className="relative grid gap-3 px-4 py-3 transition-colors bg-surface hover:bg-surface-inset md:grid-cols-[1fr_auto] md:items-center">
       <Link
         href={`/battle-reports/${item.id}`}
         aria-label={`Battle report: ${systems}, ${span}`}
         className="absolute inset-0"
       />
       <div className="min-w-0 space-y-1.5">
-        {/* The first system with its security status and region; the rest
-            counted, their names in the tooltip. A fight across eight systems
-            spelled out every one of them. Above the row's report link, like
-            the logos, so each name opens its page. */}
-        <div className="relative z-10 flex flex-wrap items-baseline gap-x-1.5 w-fit">
-          <Tooltip content="Show Solar System Info" position="top">
-            <Link
-              href={`/solar-systems/${first.id}`}
-              className={SYSTEM_LINK}
-              prefetch={false}
-            >
-              {first.name}
-            </Link>
-          </Tooltip>
-          {typeof first.securityStatus === 'number' && (
-            <SecurityStatus securityStatus={first.securityStatus} />
-          )}
-          {firstRegion && (
-            <>
-              <span aria-hidden className="text-ink-muted">
-                ·
-              </span>
-              <Tooltip content="Show Region Info" position="top">
-                <Link
-                  href={`/regions/${firstRegion.id}`}
-                  className={REGION_LINK}
-                  prefetch={false}
-                >
-                  {firstRegion.name}
-                </Link>
-              </Tooltip>
-            </>
-          )}
+        {/* The rest of the systems counted, their names in the tooltip. A
+            fight across eight systems spelled out every one of them. */}
+        <ReportLocation system={first}>
           {others.length > 0 && (
             <Tooltip
               content={others.map((system) => system.name).join(', ')}
@@ -260,39 +195,13 @@ export default function ReportListRow({ item }: { item: ReportListRowItem }) {
               </span>
             </Tooltip>
           )}
-        </div>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-0.5 text-xs text-ink-muted tabular-nums">
-          <span className="inline-flex items-center gap-1.5">
-            <CalendarDateRangeIcon aria-hidden className="size-4 shrink-0" />
-            <span>{span}</span>
-            <span className="text-ink-faint">{formatTimeAgo(item.start)}</span>
-          </span>
-          {/* Above the report link, or the hover would never reach it. */}
-          <span className="relative z-10">
-            <Tooltip content="Duration" position="top">
-              <span
-                aria-label="Duration"
-                className="inline-flex items-center gap-1"
-              >
-                <ClockIcon aria-hidden className="size-4 shrink-0" />
-                {durationLabel(item.start, item.end)}
-              </span>
-            </Tooltip>
-          </span>
-          {item.views !== undefined && (
-            <span className="relative z-10">
-              <Tooltip content="Views" position="top">
-                <span
-                  aria-label="Views"
-                  className="inline-flex items-center gap-1"
-                >
-                  <EyeIcon aria-hidden className="size-4 shrink-0" />
-                  {item.views.toLocaleString('en-US')}
-                </span>
-              </Tooltip>
-            </span>
-          )}
-        </div>
+        </ReportLocation>
+        <ReportMeta
+          start={item.start}
+          end={item.end}
+          duration={durationLabel(item.start, item.end)}
+          views={item.views}
+        />
         <div className="relative z-10 flex flex-wrap items-start gap-4 w-fit">
           {item.teams.map((units, index) => (
             <Fragment key={index}>
@@ -305,10 +214,11 @@ export default function ReportListRow({ item }: { item: ReportListRowItem }) {
         </div>
       </div>
       <div className="grid grid-cols-3 gap-6">
-        <Total label="pilots" value={count(item.pilots)} />
-        <Total label="kills" value={count(item.kills)} />
-        <Total
+        <ReportTotal label="pilots" value={count(item.pilots)} />
+        <ReportTotal label="kills" value={count(item.kills)} />
+        <ReportTotal
           label="ISK destroyed"
+          isk
           value={
             item.iskDestroyed === null || item.iskDestroyed === undefined
               ? '—'

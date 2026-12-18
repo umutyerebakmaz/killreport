@@ -27,6 +27,8 @@ export interface StoredBattleReport {
   teams: Teams;
   /** The character who created it; null on reports saved before ownership. */
   creatorCharacterId: number | null;
+  /** Times the report page was opened, once per browser session. */
+  views: number;
 }
 
 const graphqlError = (code: string) => (message: string) =>
@@ -42,6 +44,7 @@ function toStored(row: {
   teams: unknown;
   creator_character_id: number | null;
   created_at: Date;
+  views: number;
 }): StoredBattleReport {
   return {
     id: row.id,
@@ -50,6 +53,7 @@ function toStored(row: {
     rangesHash: row.ranges_hash,
     teams: row.teams as Teams,
     creatorCharacterId: row.creator_character_id,
+    views: row.views,
   };
 }
 

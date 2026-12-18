@@ -16,6 +16,11 @@ query BattleReport($id: ID!) {
       }
       start
       end
+      killCount
+      pilotCount
+      iskLost
+      firstKillAt
+      lastKillAt
     }
     summary {
       killCount
@@ -26,6 +31,7 @@ query BattleReport($id: ID!) {
     }
     teams
     canEdit
+    views
     creator {
       characterId
       name
@@ -73,11 +79,17 @@ query BattleReport($id: ID!) {
         shipType {
           id
           name
+          metaGroupId
+          dogmaAttributes(ids: [422, 1692]) {
+            attribute_id
+            value
+          }
         }
         damageDealt
         kills
         lossValue
         lossKillmailId
+        damageTaken
       }
     }
     ships {
@@ -85,6 +97,15 @@ query BattleReport($id: ID!) {
       shipType {
         id
         name
+        group {
+          id
+          name
+        }
+        metaGroupId
+        dogmaAttributes(ids: [422, 1692]) {
+          attribute_id
+          value
+        }
       }
       pilots
       lost
@@ -113,8 +134,23 @@ query BattleReport($id: ID!) {
       shipType {
         id
         name
+        group {
+          id
+          name
+        }
+        metaGroupId
+        dogmaAttributes(ids: [422, 1692]) {
+          attribute_id
+          value
+        }
       }
       value
+      damageTaken
+      solarSystem {
+        id
+        name
+        securityStatus
+      }
     }
   }
 }
