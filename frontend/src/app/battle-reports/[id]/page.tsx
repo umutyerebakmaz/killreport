@@ -128,9 +128,8 @@ function RangesEditor({
     }
   };
 
-  // The creator's way out, apart from the rest at the button row's far end.
-  // It looks like the other buttons; only the Delete that confirms it is in
-  // the danger red, as that is the step that cannot be undone.
+  // The creator's way out, apart from the rest at the button row's far end:
+  // the danger red ground, with the white lettering every other button has.
   const deleteControls = report.canEdit && (
     <span className="flex flex-wrap items-center gap-1 ml-auto">
       {confirmingDelete ? (
@@ -142,7 +141,7 @@ function RangesEditor({
             type="button"
             onClick={deleteReport}
             disabled={deleting}
-            className="button button-danger button-sm"
+            className="button button-danger button-sm text-white"
           >
             {deleting ? 'Deleting...' : 'Delete'}
           </button>
@@ -159,7 +158,7 @@ function RangesEditor({
         <button
           type="button"
           onClick={() => setConfirmingDelete(true)}
-          className="button button-secondary button-sm"
+          className="button button-danger button-sm text-white"
         >
           Delete report
         </button>
