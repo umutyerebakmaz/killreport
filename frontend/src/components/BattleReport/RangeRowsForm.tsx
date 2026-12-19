@@ -454,14 +454,16 @@ export default function RangeRowsForm({
                 }`}
               >
                 {/* Clips only while it slides: the system search list hangs
-                  below its row and must not be cut off once it is open. */}
+                  below its row and must not be cut off once it is open. No
+                  padding here: padding does not shrink with the grid row, so
+                  the row would stop 16px short of shut and then snap. */}
                 <div
-                  className={`min-h-0 pb-4 ${isLeaving || isEntering ? 'overflow-hidden' : ''}`}
+                  className={`min-h-0 ${isLeaving || isEntering ? 'overflow-hidden' : ''}`}
                 >
                   <div
                     role="group"
                     aria-label={`Range ${index + 1}`}
-                    className="grid items-end gap-3 md:grid-cols-[1.5fr_1fr_1fr_auto]"
+                    className="grid items-end gap-3 pb-4 md:grid-cols-[1.5fr_1fr_1fr_auto]"
                   >
                     <div>
                       <label
