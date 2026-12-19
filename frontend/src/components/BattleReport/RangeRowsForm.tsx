@@ -12,6 +12,8 @@ import { PlusIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import { useMemo, useState } from 'react';
 
 const MAX_ROWS = 10;
+// How long a removed row takes to fold shut: Collapse's duration-300.
+const ROW_FOLD_MS = 300;
 
 // Row ids only need to be unique and stable; a module counter keeps refs out of render.
 let rowKeyCounter = 0;
@@ -301,12 +303,20 @@ export default function RangeRowsForm({
       end: splitIso(row.end),
     })),
   );
+  const [leaving, setLeaving] = useState<ReadonlySet<number>>(new Set());
+  const liveRows = useMemo(
+    () => rows.filter((row) => !leaving.has(row.key)),
+    [rows, leaving],
+  );
   const [validationError, setValidationError] = useState<string | null>(null);
   // The rows as they were when first shown, and when last analysed: submit
   // can wait for a change, and a preview of other rows must not show.
   const [initialRows] = useState(() => JSON.stringify(rowsKey(rows)));
   const [analysedRows, setAnalysedRows] = useState<string | null>(null);
-  const currentRows = useMemo(() => JSON.stringify(rowsKey(rows)), [rows]);
+  const currentRows = useMemo(
+    () => JSON.stringify(rowsKey(liveRows)),
+    [liveRows],
+  );
   const rangesChanged = currentRows !== initialRows;
   const shownPreview = preview && analysedRows === currentRows ? preview : null;
 
@@ -319,7 +329,8 @@ export default function RangeRowsForm({
   // neighbouring systems in the same hours, so only the system is new.
   const addRow = () =>
     setRows((current) => {
-      const last = current[current.length - 1];
+      const live = current.filter((row) => !leaving.has(row.key));
+      const last = live[live.length - 1];
       return [
         ...current,
         {
@@ -334,13 +345,24 @@ export default function RangeRowsForm({
       ];
     });
 
-  const removeRow = (key: number) =>
-    setRows((current) => current.filter((row) => row.key !== key));
+  // A removed row folds shut before it leaves the state. Until then it is
+  // out of everything the form reads: the checks, the preview, the count.
+  const removeRow = (key: number) => {
+    setLeaving((current) => new Set(current).add(key));
+    setTimeout(() => {
+      setRows((current) => current.filter((row) => row.key !== key));
+      setLeaving((current) => {
+        const next = new Set(current);
+        next.delete(key);
+        return next;
+      });
+    }, ROW_FOLD_MS);
+  };
 
   /** The rows as values, or null after showing what is missing. */
   const checkedRows = (): RangeRowValue[] | null => {
     const values: RangeRowValue[] = [];
-    for (const [index, row] of rows.entries()) {
+    for (const [index, row] of liveRows.entries()) {
       const label = `Row ${index + 1}`;
       if (row.systemId === null) {
         setValidationError(`${label}: choose a solar system.`);
@@ -380,71 +402,94 @@ export default function RangeRowsForm({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
-      <div>
-        <div className="space-y-4">
+      {/* mb-0 lifts the form's gap: each row and the analysis carry their
+          own bottom space, so a row folds shut together with its gap. */}
+      <div className="mb-0">
+        <div>
           {rows.map((row, index) => {
             // Wide rows line up under the first row's labels; stacked rows keep their own.
-            const labelClassName = index > 0 ? 'md:sr-only' : '';
+            const isLeaving = leaving.has(row.key);
+            // The first row still in the form carries them, so they move down
+            // as soon as the row above starts to fold.
+            const labelled =
+              row.key === liveRows[0]?.key || (isLeaving && index === 0);
+            const labelClassName = labelled ? '' : 'md:sr-only';
             return (
               <div
                 key={row.key}
-                role="group"
-                aria-label={`Range ${index + 1}`}
-                className="grid items-end gap-3 md:grid-cols-[1.5fr_1fr_1fr_auto]"
+                aria-hidden={isLeaving}
+                inert={isLeaving}
+                className={`grid transition-[grid-template-rows,opacity] duration-300 ease-in-out motion-reduce:transition-none ${
+                  isLeaving
+                    ? 'grid-rows-[0fr] opacity-0'
+                    : 'grid-rows-[1fr] opacity-100'
+                }`}
               >
-                <div>
-                  <label
-                    htmlFor={`range-system-${row.key}`}
-                    className={`block mb-1 text-xs font-medium text-ink-muted ${labelClassName}`}
-                  >
-                    Solar System
-                  </label>
-                  <SystemPicker
-                    id={`range-system-${row.key}`}
-                    systemId={row.systemId}
-                    systemName={row.systemName}
-                    systemRegion={row.systemRegion}
-                    systemSecurity={row.systemSecurity}
-                    onSelect={(
-                      systemId,
-                      systemName,
-                      systemRegion,
-                      systemSecurity,
-                    ) =>
-                      update(row.key, {
-                        systemId,
-                        systemName,
-                        systemRegion,
-                        systemSecurity,
-                      })
-                    }
-                  />
-                </div>
-                <DateTimeField
-                  id={`range-start-${row.key}`}
-                  label="Start"
-                  labelClassName={labelClassName}
-                  date={row.start.date}
-                  time={row.start.time}
-                  onChange={(patch) => update(row.key, { start: patch })}
-                />
-                <DateTimeField
-                  id={`range-end-${row.key}`}
-                  label="End"
-                  labelClassName={labelClassName}
-                  date={row.end.date}
-                  time={row.end.time}
-                  onChange={(patch) => update(row.key, { end: patch })}
-                />
-                <button
-                  type="button"
-                  onClick={() => removeRow(row.key)}
-                  disabled={rows.length === 1}
-                  className="mb-2 button button-ghost p-1 justify-self-start"
-                  aria-label="Remove row"
+                {/* Clips only while folding: the system search list hangs
+                  below its row and must not be cut off. */}
+                <div
+                  className={`min-h-0 pb-4 ${isLeaving ? 'overflow-hidden' : ''}`}
                 >
-                  <XMarkIcon className="w-4 h-4" />
-                </button>
+                  <div
+                    role="group"
+                    aria-label={`Range ${index + 1}`}
+                    className="grid items-end gap-3 md:grid-cols-[1.5fr_1fr_1fr_auto]"
+                  >
+                    <div>
+                      <label
+                        htmlFor={`range-system-${row.key}`}
+                        className={`block mb-1 text-xs font-medium text-ink-muted ${labelClassName}`}
+                      >
+                        Solar System
+                      </label>
+                      <SystemPicker
+                        id={`range-system-${row.key}`}
+                        systemId={row.systemId}
+                        systemName={row.systemName}
+                        systemRegion={row.systemRegion}
+                        systemSecurity={row.systemSecurity}
+                        onSelect={(
+                          systemId,
+                          systemName,
+                          systemRegion,
+                          systemSecurity,
+                        ) =>
+                          update(row.key, {
+                            systemId,
+                            systemName,
+                            systemRegion,
+                            systemSecurity,
+                          })
+                        }
+                      />
+                    </div>
+                    <DateTimeField
+                      id={`range-start-${row.key}`}
+                      label="Start"
+                      labelClassName={labelClassName}
+                      date={row.start.date}
+                      time={row.start.time}
+                      onChange={(patch) => update(row.key, { start: patch })}
+                    />
+                    <DateTimeField
+                      id={`range-end-${row.key}`}
+                      label="End"
+                      labelClassName={labelClassName}
+                      date={row.end.date}
+                      time={row.end.time}
+                      onChange={(patch) => update(row.key, { end: patch })}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => removeRow(row.key)}
+                      disabled={liveRows.length === 1}
+                      className="mb-2 button button-ghost p-1 justify-self-start"
+                      aria-label="Remove row"
+                    >
+                      <XMarkIcon className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
               </div>
             );
           })}
@@ -456,9 +501,9 @@ export default function RangeRowsForm({
           {preview && (
             <ul
               aria-label="Analysis"
-              className="grid gap-3 pt-4 md:grid-cols-2"
+              className="grid gap-3 pb-4 md:grid-cols-2"
             >
-              {rows.map(
+              {liveRows.map(
                 (row, index) =>
                   preview.ranges[index] && (
                     <RowPreview
@@ -484,7 +529,7 @@ export default function RangeRowsForm({
         <button
           type="button"
           onClick={addRow}
-          disabled={rows.length >= MAX_ROWS}
+          disabled={liveRows.length >= MAX_ROWS}
           className="button button-secondary button-sm"
           aria-label="Add row"
         >

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/generated/graphql', () => ({
@@ -46,6 +46,24 @@ describe('RangeRowsForm', () => {
   it("shows the picked system's security status", () => {
     renderForm({ initial: [{ ...initialRow, systemSecurity: 0.946 }] });
     expect(screen.getByText('0.9')).toBeTruthy();
+  });
+
+  it('folds a removed row shut before taking it out', () => {
+    vi.useFakeTimers();
+    try {
+      renderForm();
+      fireEvent.click(addButton());
+      fireEvent.click(
+        within(rows()[1]).getByRole('button', { name: /remove row/i }),
+      );
+      // Hidden at once, still in the page while it folds.
+      expect(rows()).toHaveLength(1);
+      expect(screen.getAllByRole('group', { hidden: true })).toHaveLength(2);
+      act(() => vi.advanceTimersByTime(300));
+      expect(screen.getAllByRole('group', { hidden: true })).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('adds rows with + and disables it at 10 rows', () => {
