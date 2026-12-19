@@ -300,7 +300,9 @@ function ReportView({ report }: { report: Report }) {
           className={tab === 'pilots' ? '' : 'bg-surface'}
         >
           {tab === 'pilots' && (
-            <div className={`grid gap-4 ${grid}`}>
+            // items-start: a team column ends with its pilots, not with the
+            // longest team beside it.
+            <div className={`grid items-start gap-4 ${grid}`}>
               {pilots.map((rows, index) => (
                 <div key={index} className="border border-white/10 bg-surface">
                   <PilotsTab pilots={rows} />
