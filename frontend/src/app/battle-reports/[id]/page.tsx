@@ -6,6 +6,7 @@ import {
   ReportHeader,
   ShipsTab,
   FleetComposition,
+  FleetTab,
   TeamCard,
   TimelineTab,
 } from '@/components/BattleReport';
@@ -40,7 +41,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
 type Report = NonNullable<BattleReportQuery['battleReport']>;
-type TabId = 'pilots' | 'ships' | 'timeline';
+type TabId = 'pilots' | 'ships' | 'timeline' | 'fleet';
 
 /** Columns per team count; literal strings so Tailwind sees every class. */
 const TEAM_GRID: Record<number, string> = {
@@ -53,6 +54,7 @@ const TABS: { id: TabId; label: string }[] = [
   { id: 'pilots', label: 'Pilots' },
   { id: 'ships', label: 'Ships' },
   { id: 'timeline', label: 'Timeline' },
+  { id: 'fleet', label: 'Fleet' },
 ];
 const TAB_IDS = TABS.map((t) => t.id);
 
@@ -319,6 +321,7 @@ function ReportView({ report }: { report: Report }) {
           {tab === 'timeline' && (
             <TimelineTab losses={report.losses} teams={teams} grid={grid} />
           )}
+          {tab === 'fleet' && <FleetTab {...fleet} />}
         </div>
       </section>
     </div>

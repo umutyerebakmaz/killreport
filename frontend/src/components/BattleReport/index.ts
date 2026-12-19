@@ -1,4 +1,5 @@
 export { default as FleetComposition } from './FleetComposition';
+export { default as FleetTab } from './FleetTab';
 export { default as PilotsTab } from './PilotsTab';
 export { default as RangeRowsForm } from './RangeRowsForm';
 export { default as ShipsTab } from './ShipsTab';
