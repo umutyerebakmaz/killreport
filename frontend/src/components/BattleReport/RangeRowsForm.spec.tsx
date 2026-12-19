@@ -42,6 +42,11 @@ describe('RangeRowsForm', () => {
     );
   });
 
+  it("shows the picked system's security status", () => {
+    renderForm({ initial: [{ ...initialRow, systemSecurity: 0.946 }] });
+    expect(screen.getByText('0.9')).toBeTruthy();
+  });
+
   it('adds rows with + and disables it at 10 rows', () => {
     renderForm();
     for (let i = 0; i < 9; i++) fireEvent.click(addButton());

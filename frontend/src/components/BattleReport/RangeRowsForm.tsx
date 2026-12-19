@@ -1,5 +1,6 @@
 'use client';
 
+import SecurityStatus from '@/components/SecurityStatus/SecurityStatus';
 import DateTimeInput from '@/components/ui/DateTimeInput';
 import { useSearchSolarSystemsQuery } from '@/generated/graphql';
 import { useDebounce } from '@/hooks/useDebounce';
@@ -63,6 +64,7 @@ export interface RangeRowInitial {
   systemId: number | null;
   systemName?: string;
   systemRegion?: string;
+  systemSecurity?: number | null;
   /** ISO 8601, or empty for a blank row. */
   start: string;
   end: string;
@@ -138,6 +140,7 @@ interface Row {
   systemId: number | null;
   systemName: string;
   systemRegion: string;
+  systemSecurity: number | null;
   start: { date: string; time: string };
   end: { date: string; time: string };
 }
@@ -151,13 +154,20 @@ function SystemPicker({
   systemId,
   systemName,
   systemRegion,
+  systemSecurity,
   onSelect,
 }: {
   id: string;
   systemId: number | null;
   systemName: string;
   systemRegion: string;
-  onSelect: (id: number | null, name: string, region: string) => void;
+  systemSecurity: number | null;
+  onSelect: (
+    id: number | null,
+    name: string,
+    region: string,
+    security: number | null,
+  ) => void;
 }) {
   const [search, setSearch] = useState('');
   const debounced = useDebounce(search, 500);
@@ -175,12 +185,15 @@ function SystemPicker({
         <span className="text-white truncate">
           {systemName || `System ${systemId}`}
         </span>
+        {systemSecurity != null && (
+          <SecurityStatus securityStatus={systemSecurity} size="inherit" />
+        )}
         {systemRegion && (
           <span className="text-ink-muted truncate">{systemRegion}</span>
         )}
         <button
           type="button"
-          onClick={() => onSelect(null, '', '')}
+          onClick={() => onSelect(null, '', '', null)}
           className="ml-auto button button-ghost p-1"
           aria-label="Change solar system"
         >
@@ -212,11 +225,20 @@ function SystemPicker({
                   system.id,
                   system.name,
                   system.constellation?.region?.name ?? '',
+                  system.securityStatus ?? null,
                 )
               }
               className="menu-row w-full text-left"
             >
               <span className="font-medium text-white">{system.name}</span>
+              {system.securityStatus != null && (
+                <span className="ml-2">
+                  <SecurityStatus
+                    securityStatus={system.securityStatus}
+                    size="inherit"
+                  />
+                </span>
+              )}
               {system.constellation?.region?.name && (
                 <span className="ml-2 text-sm text-ink-muted">
                   {system.constellation.region.name}
@@ -253,6 +275,7 @@ export default function RangeRowsForm({
       systemId: row.systemId,
       systemName: row.systemName ?? '',
       systemRegion: row.systemRegion ?? '',
+      systemSecurity: row.systemSecurity ?? null,
       start: splitIso(row.start),
       end: splitIso(row.end),
     })),
@@ -283,6 +306,7 @@ export default function RangeRowsForm({
           systemId: null,
           systemName: '',
           systemRegion: '',
+          systemSecurity: null,
           start: last ? { ...last.start } : splitIso(''),
           end: last ? { ...last.end } : splitIso(''),
         },
@@ -357,8 +381,19 @@ export default function RangeRowsForm({
                 systemId={row.systemId}
                 systemName={row.systemName}
                 systemRegion={row.systemRegion}
-                onSelect={(systemId, systemName, systemRegion) =>
-                  update(row.key, { systemId, systemName, systemRegion })
+                systemSecurity={row.systemSecurity}
+                onSelect={(
+                  systemId,
+                  systemName,
+                  systemRegion,
+                  systemSecurity,
+                ) =>
+                  update(row.key, {
+                    systemId,
+                    systemName,
+                    systemRegion,
+                    systemSecurity,
+                  })
                 }
               />
             </div>

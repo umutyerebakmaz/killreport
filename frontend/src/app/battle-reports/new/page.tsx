@@ -47,6 +47,7 @@ function NewBattleReport() {
           ...prefill,
           systemName: data?.solarSystem?.name,
           systemRegion: data?.solarSystem?.constellation?.region?.name,
+          systemSecurity: data?.solarSystem?.securityStatus,
         },
       ]
     : [{ systemId: null, start: '', end: '' }];

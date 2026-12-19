@@ -141,6 +141,7 @@ function RangesEditor({
     systemId: range.solarSystem.id,
     systemName: range.solarSystem.name,
     systemRegion: range.solarSystem.constellation?.region?.name ?? '',
+    systemSecurity: range.solarSystem.securityStatus,
     start: range.start,
     end: range.end,
   }));
