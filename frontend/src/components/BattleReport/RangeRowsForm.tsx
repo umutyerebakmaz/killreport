@@ -304,6 +304,8 @@ export default function RangeRowsForm({
     })),
   );
   const [leaving, setLeaving] = useState<ReadonlySet<number>>(new Set());
+  // Rows still sliding open after Add row: they clip until they are open.
+  const [entering, setEntering] = useState<ReadonlySet<number>>(new Set());
   const liveRows = useMemo(
     () => rows.filter((row) => !leaving.has(row.key)),
     [rows, leaving],
@@ -327,14 +329,25 @@ export default function RangeRowsForm({
 
   // A new row starts at the last row's times: most fights spread over
   // neighbouring systems in the same hours, so only the system is new.
-  const addRow = () =>
+  const addRow = () => {
+    const key = newKey();
+    setEntering((current) => new Set(current).add(key));
+    setTimeout(
+      () =>
+        setEntering((current) => {
+          const next = new Set(current);
+          next.delete(key);
+          return next;
+        }),
+      ROW_FOLD_MS,
+    );
     setRows((current) => {
       const live = current.filter((row) => !leaving.has(row.key));
       const last = live[live.length - 1];
       return [
         ...current,
         {
-          key: newKey(),
+          key,
           systemId: null,
           systemName: '',
           systemRegion: '',
@@ -344,6 +357,7 @@ export default function RangeRowsForm({
         },
       ];
     });
+  };
 
   // A removed row folds shut before it leaves the state. Until then it is
   // out of everything the form reads: the checks, the preview, the count.
@@ -405,15 +419,24 @@ export default function RangeRowsForm({
       {/* mb-0 lifts the form's gap: each row and the analysis carry their
           own bottom space, so a row folds shut together with its gap. */}
       <div className="mb-0">
+        {/* On wide screens the column names sit once above the rows, outside
+            them, so adding or removing a row never moves them. Each row keeps
+            its own labels for stacked screens and screen readers. */}
+        <div
+          aria-hidden
+          className="hidden gap-3 mb-1 text-xs font-medium md:grid text-ink-muted md:grid-cols-[1.5fr_1fr_1fr_auto]"
+        >
+          <span>Solar System</span>
+          <span>Start</span>
+          <span>End</span>
+          {/* The remove button's width, so the columns line up. */}
+          <span className="w-6" />
+        </div>
         <div>
           {rows.map((row, index) => {
-            // Wide rows line up under the first row's labels; stacked rows keep their own.
             const isLeaving = leaving.has(row.key);
-            // The first row still in the form carries them, so they move down
-            // as soon as the row above starts to fold.
-            const labelled =
-              row.key === liveRows[0]?.key || (isLeaving && index === 0);
-            const labelClassName = labelled ? '' : 'md:sr-only';
+            const isEntering = entering.has(row.key);
+            const labelClassName = 'md:sr-only';
             return (
               <div
                 key={row.key}
@@ -423,12 +446,17 @@ export default function RangeRowsForm({
                   isLeaving
                     ? 'grid-rows-[0fr] opacity-0'
                     : 'grid-rows-[1fr] opacity-100'
+                } ${
+                  // A new row starts shut and slides open as it first paints.
+                  isEntering
+                    ? 'starting:grid-rows-[0fr] starting:opacity-0'
+                    : ''
                 }`}
               >
-                {/* Clips only while folding: the system search list hangs
-                  below its row and must not be cut off. */}
+                {/* Clips only while it slides: the system search list hangs
+                  below its row and must not be cut off once it is open. */}
                 <div
-                  className={`min-h-0 pb-4 ${isLeaving ? 'overflow-hidden' : ''}`}
+                  className={`min-h-0 pb-4 ${isLeaving || isEntering ? 'overflow-hidden' : ''}`}
                 >
                   <div
                     role="group"
