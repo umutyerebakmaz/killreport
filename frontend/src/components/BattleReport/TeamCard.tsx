@@ -199,10 +199,8 @@ export default function TeamCard({
                   )}
                 </div>
                 <div className="text-xs tabular-nums text-ink-faint">
-                  <span className="text-destroyed">
-                    {formatISK(unit.iskLost)}
-                  </span>{' '}
-                  ISK lost · {unit.shipsLost} ships lost
+                  {formatISK(unit.iskLost)} ISK lost · {unit.shipsLost} ships
+                  lost
                 </div>
               </div>
               <ReportTotal label="pilots" value={String(unit.pilots)} />
