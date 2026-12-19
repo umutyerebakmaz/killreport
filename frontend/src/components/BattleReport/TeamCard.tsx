@@ -223,7 +223,7 @@ export default function TeamCard({
                         onClick={() => onMove(unit.key, target)}
                         aria-label={`Move ${name} to team ${letter}`}
                         // The target team's colour as a 2px foot, like the
-                        // balance bar's, and a faint fill under the pointer.
+                        // team swatches', and a faint fill under the pointer.
                         // Shown only with the moves themselves, so it is no
                         // noise; the letter stays neutral, a team colour is
                         // not always 4.5:1 as text.

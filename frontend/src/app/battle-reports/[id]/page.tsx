@@ -5,7 +5,6 @@ import {
   PilotsTab,
   ReportHeader,
   ShipsTab,
-  TeamBalanceBar,
   TeamCard,
   TimelineTab,
 } from '@/components/BattleReport';
@@ -218,8 +217,6 @@ function ReportView({ report }: { report: Report }) {
           setTeams(next);
         }}
       />
-
-      <TeamBalanceBar totals={totals} />
 
       <div className="flex flex-wrap items-center gap-3 text-sm">
         {teams.length < MAX_TEAMS && (
