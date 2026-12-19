@@ -16,6 +16,7 @@ import {
   fleetChartOption,
   teamOfSeries,
 } from './fleetChartOption';
+import FleetComposition from './FleetComposition';
 import { TEAM_HEX, TEAM_SWATCH } from './teamColors';
 
 // ECharts cannot render on the server; the timeline loads it the same way.
@@ -39,8 +40,8 @@ interface ChartPointerEvent {
  * The fleets side by side as a chart: pilots per ship class per team, two
  * teams as a butterfly and more as grouped bars (fleetChartOption). Hovering
  * a bar shows that team's hulls of the class, pictured with their counts as
- * the battle report list draws them. The same figures as the Fleet
- * composition card, which stays the place a screen reader reads them.
+ * the battle report list draws them. Under it the same figures as a table
+ * (FleetComposition), every hull pictured in its cell.
  */
 export default function FleetTab({
   classes,
@@ -94,34 +95,45 @@ export default function FleetTab({
 
   const height = fleetChartHeight(classes.length, teamPilots.length, width);
   return (
-    <div className="p-4">
-      <ul className="flex flex-wrap mb-3 text-xs gap-x-6 gap-y-1 text-ink-muted">
-        {teamPilots.map((pilots, index) => (
-          <li key={index} className="flex items-center gap-2">
-            <span aria-hidden className={`size-2 ${TEAM_SWATCH[index]}`} />
-            Team {teamLetter(index)}
-            <span className="tabular-nums text-ink-faint">{pilots} pilots</span>
-          </li>
-        ))}
-      </ul>
-      <div ref={box} className="relative">
-        <ReactECharts
-          // A change of layout (team count, or a narrow screen) is a new
-          // chart; anything else updates this one, so the bars slide.
-          key={`${teamPilots.length}-${width >= BUTTERFLY_MIN_WIDTH}`}
-          option={option}
-          opts={{
-            devicePixelRatio: Math.max(2, globalThis.devicePixelRatio ?? 1),
-          }}
-          onEvents={onEvents}
-          style={{ height, width: '100%' }}
-        />
-        <TipLayer tip={tip}>
-          {({ row, team }) => (
-            <FleetTooltip row={row} team={team} teamPilots={teamPilots[team]} />
-          )}
-        </TipLayer>
+    <div>
+      <div className="p-4">
+        <ul className="flex flex-wrap mb-3 text-xs gap-x-6 gap-y-1 text-ink-muted">
+          {teamPilots.map((pilots, index) => (
+            <li key={index} className="flex items-center gap-2">
+              <span aria-hidden className={`size-2 ${TEAM_SWATCH[index]}`} />
+              Team {teamLetter(index)}
+              <span className="tabular-nums text-ink-faint">
+                {pilots} pilots
+              </span>
+            </li>
+          ))}
+        </ul>
+        <div ref={box} className="relative">
+          <ReactECharts
+            // A change of layout (team count, or a narrow screen) is a new
+            // chart; anything else updates this one, so the bars slide.
+            key={`${teamPilots.length}-${width >= BUTTERFLY_MIN_WIDTH}`}
+            option={option}
+            opts={{
+              devicePixelRatio: Math.max(2, globalThis.devicePixelRatio ?? 1),
+            }}
+            onEvents={onEvents}
+            style={{ height, width: '100%' }}
+          />
+          <TipLayer tip={tip}>
+            {({ row, team }) => (
+              <FleetTooltip
+                row={row}
+                team={team}
+                teamPilots={teamPilots[team]}
+              />
+            )}
+          </TipLayer>
+        </div>
       </div>
+      {/* The same figures as a table, each hull pictured in its cell: what a
+          screen reader reads, and the detail the chart keeps for hover. */}
+      <FleetComposition classes={classes} max={max} teamPilots={teamPilots} />
     </div>
   );
 }

@@ -31,8 +31,10 @@ export default function FleetComposition({
   if (classes.length === 0 || max <= 0) return null;
 
   return (
-    <section className="p-4 border border-white/10 bg-surface">
-      <h2 className="mb-3 card-title">Fleet composition</h2>
+    <section
+      aria-label="Pilots per ship class"
+      className="p-4 border-t border-white/10"
+    >
       <table className="w-full text-xs table-fixed tabular-nums">
         <thead>
           <tr className="text-left text-ink-faint">

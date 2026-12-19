@@ -5,7 +5,6 @@ import {
   PilotsTab,
   ReportHeader,
   ShipsTab,
-  FleetComposition,
   FleetTab,
   TeamCard,
   TimelineTab,
@@ -222,8 +221,6 @@ function ReportView({ report }: { report: Report }) {
           setTeams(next);
         }}
       />
-
-      <FleetComposition {...fleet} />
 
       <div className="flex flex-wrap items-center gap-3 text-sm">
         {teams.length < MAX_TEAMS && (
