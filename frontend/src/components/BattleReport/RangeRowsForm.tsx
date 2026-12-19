@@ -1,6 +1,7 @@
 'use client';
 
 import SecurityStatus from '@/components/SecurityStatus/SecurityStatus';
+import Collapse from '@/components/ui/Collapse';
 import DateTimeInput from '@/components/ui/DateTimeInput';
 import { useSearchSolarSystemsQuery } from '@/generated/graphql';
 import { useDebounce } from '@/hooks/useDebounce';
@@ -379,87 +380,98 @@ export default function RangeRowsForm({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
-      {rows.map((row, index) => {
-        // Wide rows line up under the first row's labels; stacked rows keep their own.
-        const labelClassName = index > 0 ? 'md:sr-only' : '';
-        return (
-          <div
-            key={row.key}
-            role="group"
-            aria-label={`Range ${index + 1}`}
-            className="grid items-end gap-3 md:grid-cols-[1.5fr_1fr_1fr_auto]"
-          >
-            <div>
-              <label
-                htmlFor={`range-system-${row.key}`}
-                className={`block mb-1 text-xs font-medium text-ink-muted ${labelClassName}`}
+      <div>
+        <div className="space-y-4">
+          {rows.map((row, index) => {
+            // Wide rows line up under the first row's labels; stacked rows keep their own.
+            const labelClassName = index > 0 ? 'md:sr-only' : '';
+            return (
+              <div
+                key={row.key}
+                role="group"
+                aria-label={`Range ${index + 1}`}
+                className="grid items-end gap-3 md:grid-cols-[1.5fr_1fr_1fr_auto]"
               >
-                Solar System
-              </label>
-              <SystemPicker
-                id={`range-system-${row.key}`}
-                systemId={row.systemId}
-                systemName={row.systemName}
-                systemRegion={row.systemRegion}
-                systemSecurity={row.systemSecurity}
-                onSelect={(
-                  systemId,
-                  systemName,
-                  systemRegion,
-                  systemSecurity,
-                ) =>
-                  update(row.key, {
-                    systemId,
-                    systemName,
-                    systemRegion,
-                    systemSecurity,
-                  })
-                }
-              />
-            </div>
-            <DateTimeField
-              id={`range-start-${row.key}`}
-              label="Start"
-              labelClassName={labelClassName}
-              date={row.start.date}
-              time={row.start.time}
-              onChange={(patch) => update(row.key, { start: patch })}
-            />
-            <DateTimeField
-              id={`range-end-${row.key}`}
-              label="End"
-              labelClassName={labelClassName}
-              date={row.end.date}
-              time={row.end.time}
-              onChange={(patch) => update(row.key, { end: patch })}
-            />
-            <button
-              type="button"
-              onClick={() => removeRow(row.key)}
-              disabled={rows.length === 1}
-              className="mb-2 button button-ghost p-1 justify-self-start"
-              aria-label="Remove row"
-            >
-              <XMarkIcon className="w-4 h-4" />
-            </button>
-          </div>
-        );
-      })}
-
-      {shownPreview && (
-        <ul aria-label="Analysis" className="grid gap-3 md:grid-cols-2">
-          {rows.map(
-            (row, index) =>
-              shownPreview.ranges[index] && (
-                <RowPreview
-                  key={row.key}
-                  system={row}
-                  row={shownPreview.ranges[index]}
+                <div>
+                  <label
+                    htmlFor={`range-system-${row.key}`}
+                    className={`block mb-1 text-xs font-medium text-ink-muted ${labelClassName}`}
+                  >
+                    Solar System
+                  </label>
+                  <SystemPicker
+                    id={`range-system-${row.key}`}
+                    systemId={row.systemId}
+                    systemName={row.systemName}
+                    systemRegion={row.systemRegion}
+                    systemSecurity={row.systemSecurity}
+                    onSelect={(
+                      systemId,
+                      systemName,
+                      systemRegion,
+                      systemSecurity,
+                    ) =>
+                      update(row.key, {
+                        systemId,
+                        systemName,
+                        systemRegion,
+                        systemSecurity,
+                      })
+                    }
+                  />
+                </div>
+                <DateTimeField
+                  id={`range-start-${row.key}`}
+                  label="Start"
+                  labelClassName={labelClassName}
+                  date={row.start.date}
+                  time={row.start.time}
+                  onChange={(patch) => update(row.key, { start: patch })}
                 />
-              ),
+                <DateTimeField
+                  id={`range-end-${row.key}`}
+                  label="End"
+                  labelClassName={labelClassName}
+                  date={row.end.date}
+                  time={row.end.time}
+                  onChange={(patch) => update(row.key, { end: patch })}
+                />
+                <button
+                  type="button"
+                  onClick={() => removeRow(row.key)}
+                  disabled={rows.length === 1}
+                  className="mb-2 button button-ghost p-1 justify-self-start"
+                  aria-label="Remove row"
+                >
+                  <XMarkIcon className="w-4 h-4" />
+                </button>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Slides open below the rows. It keeps the last preview while it
+          closes, so the boxes fold away rather than vanish. */}
+        <Collapse open={shownPreview !== null}>
+          {preview && (
+            <ul
+              aria-label="Analysis"
+              className="grid gap-3 pt-4 md:grid-cols-2"
+            >
+              {rows.map(
+                (row, index) =>
+                  preview.ranges[index] && (
+                    <RowPreview
+                      key={row.key}
+                      system={row}
+                      row={preview.ranges[index]}
+                    />
+                  ),
+              )}
+            </ul>
           )}
-        </ul>
-      )}
+        </Collapse>
+      </div>
 
       {shownPreview && shownPreview.killCount > 5000 && (
         <p className="text-sm text-red-400">
