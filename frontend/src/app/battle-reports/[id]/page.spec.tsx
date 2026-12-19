@@ -1,10 +1,11 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { recordView, update, create, push, state } = vi.hoisted(() => ({
+const { recordView, update, create, remove, push, state } = vi.hoisted(() => ({
   recordView: vi.fn(async () => ({ data: { recordBattleReportView: true } })),
   update: vi.fn(),
   create: vi.fn(),
+  remove: vi.fn(),
   push: vi.fn(),
   state: {
     report: undefined as unknown,
@@ -85,6 +86,7 @@ vi.mock('@/generated/graphql', () => ({
   useRecordBattleReportViewMutation: () => [recordView],
   useUpdateBattleReportMutation: () => [update, { loading: false }],
   useCreateBattleReportMutation: () => [create, { loading: false }],
+  useDeleteBattleReportMutation: () => [remove, { loading: false }],
   useBattleReportPreviewLazyQuery: () => [
     vi.fn(),
     { data: undefined, loading: false, error: state.previewError },
@@ -387,5 +389,53 @@ describe('BattleReportPage header', () => {
     expect(header.getByText('ISK destroyed')).toBeInTheDocument();
     expect(header.getByText('pilots')).toBeInTheDocument();
     expect(header.getByText('kills')).toBeInTheDocument();
+  });
+});
+
+describe('BattleReportPage delete', () => {
+  it('lets the creator delete the report after asking once more', async () => {
+    remove.mockResolvedValue({ data: { deleteBattleReport: true } });
+    state.report = report();
+    render(<BattleReportPage />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete report' }));
+    expect(
+      screen.getByText('Delete this report for good?'),
+    ).toBeInTheDocument();
+    expect(remove).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    await vi.waitFor(() =>
+      expect(push).toHaveBeenCalledWith('/battle-reports'),
+    );
+    expect(remove).toHaveBeenCalledWith({ variables: { id: 'abcDEF1234' } });
+  });
+
+  it('steps back on Cancel', () => {
+    state.report = report();
+    render(<BattleReportPage />);
+    fireEvent.click(screen.getByRole('button', { name: 'Delete report' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(
+      screen.getByRole('button', { name: 'Delete report' }),
+    ).toBeInTheDocument();
+  });
+
+  it('shows why a delete failed and stays on the report', async () => {
+    remove.mockRejectedValue(
+      new Error('Only the report\u2019s creator can delete it'),
+    );
+    state.report = report();
+    render(<BattleReportPage />);
+    fireEvent.click(screen.getByRole('button', { name: 'Delete report' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/creator/);
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it('offers no delete to anyone but the creator', () => {
+    state.report = report({ canEdit: false });
+    render(<BattleReportPage />);
+    expect(screen.queryByRole('button', { name: 'Delete report' })).toBeNull();
   });
 });

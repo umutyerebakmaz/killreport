@@ -1528,6 +1528,13 @@ export type Mutation = {
   createBattleReport: BattleReport;
   createUser: CreateUserPayload;
   /**
+   * Deletes a report for good; the killmails it was computed from stay. Only the
+   * report's creator may: fails with UNAUTHENTICATED without login, FORBIDDEN
+   * for anyone else and on reports saved before reports had a creator, and
+   * NOT_FOUND for an unknown report. True once deleted.
+   */
+  deleteBattleReport: Scalars['Boolean']['output'];
+  /**
    * Builds the authorization URL for Eve Online SSO login.
    *
    * `returnTo` is the relative path of the page where login was clicked; the user
@@ -1614,6 +1621,11 @@ export type MutationCreateBattleReportArgs = {
 
 export type MutationCreateUserArgs = {
   input: CreateUserInput;
+};
+
+
+export type MutationDeleteBattleReportArgs = {
+  id: Scalars['ID']['input'];
 };
 
 
@@ -3404,6 +3416,13 @@ export type UpdateBattleReportMutationVariables = Exact<{
 
 
 export type UpdateBattleReportMutation = { __typename?: 'Mutation', updateBattleReport: { __typename?: 'BattleReport', id: string, teams: Array<Array<string>> } };
+
+export type DeleteBattleReportMutationVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type DeleteBattleReportMutation = { __typename?: 'Mutation', deleteBattleReport: boolean };
 
 export type BattleReportPreviewQueryVariables = Exact<{
   ranges: Array<BattleReportRangeInput> | BattleReportRangeInput;
@@ -5490,6 +5509,37 @@ export function useUpdateBattleReportMutation(baseOptions?: Apollo.MutationHookO
 export type UpdateBattleReportMutationHookResult = ReturnType<typeof useUpdateBattleReportMutation>;
 export type UpdateBattleReportMutationResult = Apollo.MutationResult<UpdateBattleReportMutation>;
 export type UpdateBattleReportMutationOptions = Apollo.BaseMutationOptions<UpdateBattleReportMutation, UpdateBattleReportMutationVariables>;
+export const DeleteBattleReportDocument = gql`
+    mutation DeleteBattleReport($id: ID!) {
+  deleteBattleReport(id: $id)
+}
+    `;
+export type DeleteBattleReportMutationFn = Apollo.MutationFunction<DeleteBattleReportMutation, DeleteBattleReportMutationVariables>;
+
+/**
+ * __useDeleteBattleReportMutation__
+ *
+ * To run a mutation, you first call `useDeleteBattleReportMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useDeleteBattleReportMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [deleteBattleReportMutation, { data, loading, error }] = useDeleteBattleReportMutation({
+ *   variables: {
+ *      id: // value for 'id'
+ *   },
+ * });
+ */
+export function useDeleteBattleReportMutation(baseOptions?: Apollo.MutationHookOptions<DeleteBattleReportMutation, DeleteBattleReportMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return Apollo.useMutation<DeleteBattleReportMutation, DeleteBattleReportMutationVariables>(DeleteBattleReportDocument, options);
+      }
+export type DeleteBattleReportMutationHookResult = ReturnType<typeof useDeleteBattleReportMutation>;
+export type DeleteBattleReportMutationResult = Apollo.MutationResult<DeleteBattleReportMutation>;
+export type DeleteBattleReportMutationOptions = Apollo.BaseMutationOptions<DeleteBattleReportMutation, DeleteBattleReportMutationVariables>;
 export const BattleReportPreviewDocument = gql`
     query BattleReportPreview($ranges: [BattleReportRangeInput!]!) {
   battleReportPreview(ranges: $ranges) {

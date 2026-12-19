@@ -16,6 +16,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useTabList } from '@/hooks/useTabList';
 import {
   useBattleReportPreviewLazyQuery,
+  useDeleteBattleReportMutation,
   useBattleReportQuery,
   useCreateBattleReportMutation,
   useRecordBattleReportViewMutation,
@@ -88,6 +89,15 @@ function RangesEditor({
     awaitRefetchQueries: true,
   });
   const [create, { loading: creating }] = useCreateBattleReportMutation();
+  const [remove, { loading: deleting }] = useDeleteBattleReportMutation({
+    // The list the page goes back to must not show the report from cache.
+    update: (cache) => {
+      cache.evict({ fieldName: 'battleReports' });
+      cache.gc();
+    },
+  });
+  // Delete asks once more in place, as the page opens no dialogs.
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [analyze, { data: preview, loading: analyzing, error: previewError }] =
     useBattleReportPreviewLazyQuery({ fetchPolicy: 'network-only' });
 
@@ -106,6 +116,55 @@ function RangesEditor({
       fail(e);
     }
   };
+
+  const deleteReport = async () => {
+    setError(null);
+    try {
+      await remove({ variables: { id: report.id } });
+      router.push('/battle-reports');
+    } catch (e) {
+      fail(e);
+      setConfirmingDelete(false);
+    }
+  };
+
+  // The creator's way out, apart from the rest at the toolbar's far end and
+  // in the danger red: deleting cannot be undone.
+  const deleteControls = report.canEdit && (
+    <span className="flex flex-wrap items-center gap-1 ml-auto">
+      {confirmingDelete ? (
+        <>
+          <span className="mr-2 text-sm text-ink-muted">
+            Delete this report for good?
+          </span>
+          <button
+            type="button"
+            onClick={deleteReport}
+            disabled={deleting}
+            className="button button-danger button-sm"
+          >
+            {deleting ? 'Deleting...' : 'Delete'}
+          </button>
+          <button
+            type="button"
+            onClick={() => setConfirmingDelete(false)}
+            disabled={deleting}
+            className="button button-secondary button-sm"
+          >
+            Cancel
+          </button>
+        </>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setConfirmingDelete(true)}
+          className="button button-danger button-sm"
+        >
+          Delete report
+        </button>
+      )}
+    </span>
+  );
 
   const save = async (rows: RangeRowValue[]) => {
     setError(null);
@@ -176,7 +235,12 @@ function RangesEditor({
           submitRequiresChange
           otherChanges={teamsChanged}
           secondaryAction={{ label: 'Create new BR', onRun: createNew }}
-          extraActions={extraActions}
+          extraActions={
+            <>
+              {extraActions}
+              {deleteControls}
+            </>
+          }
           actionsAbove
         />
       ) : (

@@ -242,6 +242,10 @@ mutation UpdateBattleReport(
   }
 }
 
+mutation DeleteBattleReport($id: ID!) {
+  deleteBattleReport(id: $id)
+}
+
 query BattleReportPreview($ranges: [BattleReportRangeInput!]!) {
   battleReportPreview(ranges: $ranges) {
     killCount
