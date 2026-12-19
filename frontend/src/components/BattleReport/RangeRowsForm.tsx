@@ -114,8 +114,14 @@ interface RangeRowsFormProps {
 
 const hhmm = (iso: string) => isoToDisplay(iso).split(' ')[1];
 
-/** One row's preview, under it: what Analyze found in its range. */
-function RowPreview({ row }: { row: RangeRowPreview }) {
+/** One row's preview, in its own box below the rows: what Analyze found. */
+function RowPreview({
+  system,
+  row,
+}: {
+  system: Pick<Row, 'systemName' | 'systemRegion' | 'systemSecurity'>;
+  row: RangeRowPreview;
+}) {
   let text: string;
   if (row.killCount === 0) text = 'No killmails in this range.';
   else if (row.pilotCount == null || row.iskLost == null)
@@ -126,12 +132,26 @@ function RowPreview({ row }: { row: RangeRowPreview }) {
       text += ` · ${hhmm(row.firstKillAt)}–${hhmm(row.lastKillAt)}`;
   }
   return (
-    <p
-      role="status"
-      className={`md:col-span-4 text-sm ${row.killCount === 0 ? 'text-ink-faint' : 'text-ink-muted'}`}
-    >
-      {text}
-    </p>
+    <li className="p-3 border border-white/10 bg-surface">
+      <div className="flex items-baseline gap-2 text-sm">
+        <span className="text-white truncate">{system.systemName}</span>
+        {system.systemSecurity != null && (
+          <SecurityStatus
+            securityStatus={system.systemSecurity}
+            size="inherit"
+          />
+        )}
+        {system.systemRegion && (
+          <span className="text-ink-muted truncate">{system.systemRegion}</span>
+        )}
+      </div>
+      <p
+        role="status"
+        className={`mt-1 text-sm ${row.killCount === 0 ? 'text-ink-faint' : 'text-ink-muted'}`}
+      >
+        {text}
+      </p>
+    </li>
   );
 }
 
@@ -422,12 +442,24 @@ export default function RangeRowsForm({
             >
               <XMarkIcon className="w-4 h-4" />
             </button>
-            {shownPreview?.ranges[index] && (
-              <RowPreview row={shownPreview.ranges[index]} />
-            )}
           </div>
         );
       })}
+
+      {shownPreview && (
+        <ul aria-label="Analysis" className="grid gap-3 md:grid-cols-2">
+          {rows.map(
+            (row, index) =>
+              shownPreview.ranges[index] && (
+                <RowPreview
+                  key={row.key}
+                  system={row}
+                  row={shownPreview.ranges[index]}
+                />
+              ),
+          )}
+        </ul>
+      )}
 
       {shownPreview && shownPreview.killCount > 5000 && (
         <p className="text-sm text-red-400">

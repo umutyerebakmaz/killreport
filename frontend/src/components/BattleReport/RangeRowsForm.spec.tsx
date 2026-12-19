@@ -28,6 +28,7 @@ const renderForm = (props: Partial<Parameters<typeof RangeRowsForm>[0]> = {}) =>
 
 const rows = () => screen.getAllByRole('group');
 const addButton = () => screen.getByRole('button', { name: /add row/i });
+const analysis = () => screen.getByRole('list', { name: /analysis/i });
 
 describe('RangeRowsForm', () => {
   it('opens prefilled from initial, day and time shown as UTC', () => {
@@ -203,7 +204,7 @@ describe('RangeRowsForm Analyze', () => {
     ]);
   });
 
-  it("shows each row's totals under it once analysed", () => {
+  it('shows each system in its own box below the rows once analysed', () => {
     const { rerender } = renderForm({ onAnalyze: vi.fn(), preview: null });
     fireEvent.click(screen.getByRole('button', { name: /analyze/i }));
     rerender(
@@ -216,11 +217,13 @@ describe('RangeRowsForm Analyze', () => {
         preview={preview}
       />,
     );
-    const status = within(rows()[0]).getByRole('status');
+    const status = within(analysis()).getByRole('status');
     expect(status.textContent).toMatch(/4 killmails/);
     expect(status.textContent).toMatch(/4 pilots/);
     expect(status.textContent).toMatch(/36\.0?0?M/);
     expect(status.textContent).toMatch(/12:04.*12:05/);
+    expect(within(analysis()).getByText('Jita')).toBeTruthy();
+    expect(within(rows()[0]).queryByRole('status')).toBeNull();
   });
 
   it('says so for a row without kills', () => {
@@ -248,7 +251,7 @@ describe('RangeRowsForm Analyze', () => {
         }}
       />,
     );
-    expect(within(rows()[0]).getByRole('status').textContent).toMatch(
+    expect(within(analysis()).getByRole('status').textContent).toMatch(
       /no killmails/i,
     );
   });
@@ -265,8 +268,8 @@ describe('RangeRowsForm Analyze', () => {
       preview,
     };
     rerender(<RangeRowsForm {...props} />);
-    expect(within(rows()[0]).queryByRole('status')).not.toBeNull();
+    expect(screen.queryByRole('list', { name: /analysis/i })).not.toBeNull();
     fireEvent.click(addButton());
-    expect(within(rows()[0]).queryByRole('status')).toBeNull();
+    expect(screen.queryByRole('list', { name: /analysis/i })).toBeNull();
   });
 });
