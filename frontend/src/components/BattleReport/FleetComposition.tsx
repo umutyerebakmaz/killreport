@@ -1,3 +1,6 @@
+import ShipImage, {
+  type ShipImageType,
+} from '@/components/ShipImage/ShipImage';
 import Tooltip from '@/components/Tooltip/Tooltip';
 import { teamLetter, type FleetClass } from '@/utils/battleReport';
 import { formatPercent } from '@/utils/formatPercent';
@@ -7,9 +10,9 @@ import { TEAM_SWATCH } from './teamColors';
  * What each team brought, by ship class: one row per class, one column per
  * team, a bar in the team's own colour as long as its pilots in that class.
  * Colour only ever names the team, as it does on the cards, so the classes
- * need no palette of their own; every bar shares one scale, so a column
- * reads as a fleet and a row as a match-up. A table under the bars, so a
- * screen reader gets the numbers. Bars slide when a unit changes team
+ * need no palette of their own; each class is pictured by its most flown
+ * hull. Every bar shares one scale, so a column reads as a fleet and a row
+ * as a match-up. A table under the bars, so a screen reader gets the numbers. Bars slide when a unit changes team
  * (200ms ease-out, as the team rows move). Nothing until a ship is placed.
  */
 export default function FleetComposition({
@@ -17,7 +20,7 @@ export default function FleetComposition({
   max,
   teamPilots,
 }: {
-  classes: FleetClass[];
+  classes: FleetClass<ShipImageType & { group?: { name: string } | null }>[];
   max: number;
   teamPilots: number[];
 }) {
@@ -29,7 +32,7 @@ export default function FleetComposition({
       <table className="w-full text-xs table-fixed tabular-nums">
         <thead>
           <tr className="text-left text-ink-faint">
-            <th scope="col" className="w-40 pb-2 font-normal">
+            <th scope="col" className="w-56 pb-2 font-normal">
               Ship class
             </th>
             {teamPilots.map((_, index) => (
@@ -50,9 +53,18 @@ export default function FleetComposition({
             <tr key={row.name}>
               <th
                 scope="row"
-                className="py-1 pr-2 font-normal text-left truncate text-ink-muted"
+                className="py-1 pr-2 font-normal text-left text-ink-muted"
               >
-                {row.name}
+                <span className="flex items-center min-w-0 gap-2">
+                  {/* The class shown by its most flown hull; Other mixes
+                      classes, so it keeps the space but no picture. */}
+                  {row.hull ? (
+                    <ShipImage shipType={row.hull} size={24} />
+                  ) : (
+                    <span aria-hidden className="size-6 shrink-0" />
+                  )}
+                  <span className="truncate">{row.name}</span>
+                </span>
               </th>
               {row.counts.map((count, index) => (
                 <td key={index} className="py-1 pl-4">

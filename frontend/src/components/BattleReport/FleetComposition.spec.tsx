@@ -5,8 +5,13 @@ import FleetComposition from './FleetComposition';
 
 const fleet = {
   classes: [
-    { name: 'Heavy Assault Cruiser', counts: [10, 4], total: 14 },
-    { name: 'Logistics', counts: [3, 0], total: 3 },
+    {
+      name: 'Heavy Assault Cruiser',
+      counts: [10, 4],
+      total: 14,
+      hull: { id: 12005, name: 'Ishtar' },
+    },
+    { name: 'Other', counts: [3, 0], total: 3, hull: null },
   ],
   max: 10,
   teamPilots: [13, 4],
@@ -18,7 +23,7 @@ describe('FleetComposition', () => {
     expect(
       screen.getAllByRole('columnheader').map((cell) => cell.textContent),
     ).toEqual(['Ship class', 'Team A', 'Team B']);
-    const logi = screen.getByRole('row', { name: /logistics/i });
+    const logi = screen.getByRole('row', { name: /other/i });
     expect(
       within(logi)
         .getAllByRole('cell')
@@ -32,6 +37,13 @@ describe('FleetComposition', () => {
       ...container.querySelectorAll<HTMLElement>('td [style]'),
     ].map((bar) => bar.style.width);
     expect(widths).toEqual(['100%', '40%', '30%', '0%']);
+  });
+
+  it('pictures a class by its hull, and Other by none', () => {
+    render(<FleetComposition {...fleet} />);
+    const [hac, other] = screen.getAllByRole('rowheader');
+    expect(hac.querySelector('img')).not.toBeNull();
+    expect(other.querySelector('img')).toBeNull();
   });
 
   it('shows nothing before any ship is placed', () => {

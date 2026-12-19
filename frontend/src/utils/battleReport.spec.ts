@@ -670,7 +670,11 @@ describe('fleetComposition', () => {
   const hull = (id: number, group: string | null, pilots: number) => ({
     shipTypeId: id,
     pilots,
-    shipType: { group: group === null ? null : { name: group } },
+    shipType: {
+      id,
+      name: `Hull ${id}`,
+      group: group === null ? null : { name: group },
+    },
   });
 
   it('counts pilots per ship class per team, the biggest class first', () => {
@@ -678,10 +682,17 @@ describe('fleetComposition', () => {
       [hull(1, 'Logistics', 3), hull(2, 'Heavy Assault Cruiser', 10)],
       [hull(3, 'Heavy Assault Cruiser', 4), hull(4, 'Interdictor', 1)],
     ]);
-    expect(result.classes).toEqual([
-      { name: 'Heavy Assault Cruiser', counts: [10, 4], total: 14 },
-      { name: 'Logistics', counts: [3, 0], total: 3 },
-      { name: 'Interdictor', counts: [0, 1], total: 1 },
+    expect(
+      result.classes.map(({ name, counts, total, hull }) => [
+        name,
+        counts,
+        total,
+        hull?.id,
+      ]),
+    ).toEqual([
+      ['Heavy Assault Cruiser', [10, 4], 14, 2],
+      ['Logistics', [3, 0], 3, 1],
+      ['Interdictor', [0, 1], 1, 4],
     ]);
     expect(result.max).toBe(10);
     expect(result.teamPilots).toEqual([13, 5]);
@@ -704,6 +715,29 @@ describe('fleetComposition', () => {
       ['A', 5],
       ['B', 4],
       ['Other', 3],
+    ]);
+  });
+});
+
+describe('fleetComposition hulls', () => {
+  const ship = (id: number, pilots: number) => ({
+    shipTypeId: id,
+    pilots,
+    shipType: { id, name: `Hull ${id}`, group: { name: 'Logistics' } },
+  });
+
+  it('shows a class by its most flown hull across every team', () => {
+    const [logi] = fleetComposition([
+      [ship(11, 3)],
+      [ship(12, 4), ship(11, 2)],
+    ]).classes;
+    expect(logi.hull?.id).toBe(11);
+  });
+
+  it('gives Other no hull of its own', () => {
+    const { classes } = fleetComposition([[ship(11, 1)]], 0);
+    expect(classes).toEqual([
+      { name: 'Other', counts: [1], total: 1, hull: null },
     ]);
   });
 });
