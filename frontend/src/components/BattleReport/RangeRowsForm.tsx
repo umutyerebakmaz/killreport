@@ -377,7 +377,7 @@ export default function RangeRowsForm({
             type="button"
             onClick={() => removeRow(row.key)}
             disabled={rows.length === 1}
-            className="button button-ghost"
+            className="button button-ghost button-icon"
             aria-label="Remove row"
           >
             <XMarkIcon className="w-5 h-5" />
@@ -400,7 +400,7 @@ export default function RangeRowsForm({
           type="button"
           onClick={addRow}
           disabled={rows.length >= MAX_ROWS}
-          className="button button-ghost"
+          className="button button-secondary button-sm"
           aria-label="Add row"
         >
           <PlusIcon className="w-4 h-4" />
@@ -411,7 +411,7 @@ export default function RangeRowsForm({
             type="button"
             onClick={analyze}
             disabled={analyzing}
-            className="button button-ghost"
+            className="button button-secondary button-sm"
           >
             {analyzing ? 'Analyzing...' : 'Analyze'}
           </button>
@@ -422,7 +422,7 @@ export default function RangeRowsForm({
             submitting ||
             (submitRequiresChange && !rangesChanged && !otherChanges)
           }
-          className="button button-secondary"
+          className="button button-secondary button-sm"
         >
           {submitting ? busyLabel : submitLabel}
         </button>
@@ -431,7 +431,7 @@ export default function RangeRowsForm({
             type="button"
             onClick={run(secondaryAction.onRun)}
             disabled={submitting}
-            className="button button-ghost"
+            className="button button-secondary button-sm"
           >
             {secondaryAction.label}
           </button>

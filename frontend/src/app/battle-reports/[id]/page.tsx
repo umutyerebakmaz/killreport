@@ -225,7 +225,7 @@ function ReportView({ report }: { report: Report }) {
           <button
             type="button"
             onClick={() => setTeams((current) => addTeam(current))}
-            className="px-3 py-1 border border-white/10 text-ink-muted hover:bg-surface-inset hover:text-white"
+            className="button button-secondary button-sm"
           >
             Add team
           </button>
@@ -238,7 +238,7 @@ function ReportView({ report }: { report: Report }) {
             <button
               type="button"
               onClick={() => setTeams(saved)}
-              className="px-3 py-1 border border-white/10 text-ink-muted hover:bg-surface-inset hover:text-white"
+              className="button button-secondary button-sm"
             >
               Undo
             </button>
