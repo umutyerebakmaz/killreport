@@ -12,8 +12,8 @@ const efficiencyText = (team: TeamTotals) =>
 
 /**
  * Who won, at a glance: one bar split by each team's share of the ISK
- * destroyed, the share written on each segment, and the figures in a small
- * table under it. Destroyed is the ISK yellow and lost the destroyed red, as
+ * destroyed, the share written on each segment, and one quiet line of
+ * figures under it. Destroyed is the ISK yellow and lost the destroyed red, as
  * everywhere else. Nothing when nobody destroyed anything, because there is
  * no share to show.
  *
@@ -28,7 +28,7 @@ export default function TeamBalanceBar({ totals }: { totals: TeamTotals[] }) {
   return (
     <section
       aria-label="ISK destroyed per team"
-      className="p-4 space-y-4 border border-white/10 bg-surface"
+      className="p-4 space-y-3 border border-white/10 bg-surface"
     >
       <div className="flex h-6 overflow-hidden bg-white/5">
         {totals.map((team, index) => {
@@ -65,48 +65,26 @@ export default function TeamBalanceBar({ totals }: { totals: TeamTotals[] }) {
         })}
       </div>
 
-      <table className="text-sm tabular-nums">
-        <thead>
-          <tr className="text-xs text-left text-ink-muted">
-            <th scope="col" className="pb-1 pr-8 font-normal">
-              Team
-            </th>
-            <th scope="col" className="pb-1 pr-8 font-normal text-right">
-              Destroyed
-            </th>
-            <th scope="col" className="pb-1 pr-8 font-normal text-right">
-              Lost
-            </th>
-            <th scope="col" className="pb-1 font-normal text-right">
-              Efficiency
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {totals.map((team, index) => (
-            <tr key={index}>
-              <th scope="row" className="py-0.5 pr-8 font-normal text-left">
-                <span className="flex items-center gap-2 text-white">
-                  <span
-                    aria-hidden
-                    className={`size-3 ${TEAM_SWATCH[index]}`}
-                  />
-                  Team {teamLetter(index)}
-                </span>
-              </th>
-              <td className="py-0.5 pr-8 text-right text-isk">
-                {formatISK(team.iskDestroyed)}
-              </td>
-              <td className="py-0.5 pr-8 text-right text-destroyed">
-                {formatISK(team.iskLost)}
-              </td>
-              <td className="py-0.5 text-right text-white">
-                {efficiencyText(team)}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <ul className="flex flex-wrap text-xs gap-x-6 gap-y-1 tabular-nums">
+        {totals.map((team, index) => (
+          <li key={index} className="flex items-center gap-2">
+            <span aria-hidden className={`size-2 ${TEAM_SWATCH[index]}`} />
+            <span className="text-ink-muted">Team {teamLetter(index)}</span>
+            <span className="text-isk">
+              {formatISK(team.iskDestroyed)}
+              <span className="sr-only"> destroyed</span>
+            </span>
+            <span className="text-destroyed">
+              {formatISK(team.iskLost)}
+              <span className="sr-only"> lost</span>
+            </span>
+            <span className="text-ink-faint">
+              {efficiencyText(team)}
+              <span className="sr-only"> efficiency</span>
+            </span>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

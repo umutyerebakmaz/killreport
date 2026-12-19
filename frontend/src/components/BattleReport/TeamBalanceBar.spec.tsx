@@ -31,15 +31,12 @@ describe('TeamBalanceBar', () => {
 
   it('lists destroyed, lost and efficiency per team', () => {
     render(<TeamBalanceBar totals={[team(3e9, 1e9), team(1e9, 3e9)]} />);
-    const row = screen.getByRole('row', { name: /team a/i });
-    const cells = within(row).getAllByRole('cell');
-    expect(cells.map((cell) => cell.textContent)).toEqual([
-      '3.00B',
-      '1.00B',
-      '75%',
-    ]);
-    expect(cells[0]).toHaveClass('text-isk');
-    expect(cells[1]).toHaveClass('text-destroyed');
+    const [teamA] = screen.getAllByRole('listitem');
+    expect(teamA.textContent).toBe(
+      'Team A3.00B destroyed1.00B lost75% efficiency',
+    );
+    expect(within(teamA).getByText('3.00B')).toHaveClass('text-isk');
+    expect(within(teamA).getByText('1.00B')).toHaveClass('text-destroyed');
   });
 
   it('keeps a 0% segment so a move can slide it open', () => {
