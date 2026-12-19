@@ -129,13 +129,17 @@ function RangesEditor({
   if (isLoading) return null;
   if (!user) {
     return (
-      <div className="flex flex-wrap items-center gap-4 p-4 border border-white/10 bg-surface">
-        <p className="text-sm text-white">
-          Log in with EVE Online to change these ranges or save them as a report
-          of your own.
-        </p>
-        <AuthButton />
-        {extraActions}
+      <div>
+        <div className="flex flex-wrap items-center gap-1 mb-3 empty:hidden">
+          {extraActions}
+        </div>
+        <div className="flex flex-wrap items-center gap-4 p-4 border border-white/10 bg-surface">
+          <p className="text-sm text-white">
+            Log in with EVE Online to change these ranges or save them as a
+            report of your own.
+          </p>
+          <AuthButton />
+        </div>
       </div>
     );
   }
@@ -161,7 +165,7 @@ function RangesEditor({
   };
 
   return (
-    <div className="p-4 border border-white/10 bg-surface">
+    <div>
       {report.canEdit ? (
         <RangeRowsForm
           {...common}
@@ -173,6 +177,7 @@ function RangesEditor({
           otherChanges={teamsChanged}
           secondaryAction={{ label: 'Create new BR', onRun: createNew }}
           extraActions={extraActions}
+          actionsAbove
         />
       ) : (
         <RangeRowsForm
@@ -181,6 +186,7 @@ function RangesEditor({
           submitting={creating}
           submitLabel="Create new BR"
           extraActions={extraActions}
+          actionsAbove
         />
       )}
     </div>
@@ -223,42 +229,35 @@ function ReportView({ report }: { report: Report }) {
           setTeams(next);
         }}
         extraActions={
-          teams.length < MAX_TEAMS && (
-            <button
-              type="button"
-              onClick={() => setTeams((current) => addTeam(current))}
-              className="button button-secondary button-sm"
-            >
-              Add team
-            </button>
-          )
-        }
-      />
-
-      {changed && (
-        <div className="flex flex-wrap items-center gap-3 text-sm">
-          {report.canEdit && (
-            <>
-              <span className="text-ink-muted">
-                Teams changed: Update saves them.
-              </span>
+          <>
+            {teams.length < MAX_TEAMS && (
               <button
                 type="button"
-                onClick={() => setTeams(saved)}
+                onClick={() => setTeams((current) => addTeam(current))}
                 className="button button-secondary button-sm"
               >
-                Undo
+                Add team
               </button>
-            </>
-          )}
-          {!report.canEdit && (
-            <span className="text-ink-muted">
-              Changes are not saved: only the report&apos;s creator can save
-              teams.
-            </span>
-          )}
-        </div>
-      )}
+            )}
+            {changed && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setTeams(saved)}
+                  className="button button-secondary button-sm"
+                >
+                  Undo
+                </button>
+                <span className="ml-2 text-sm text-ink-muted">
+                  {report.canEdit
+                    ? 'Teams changed: Update saves them.'
+                    : "Changes are not saved: only the report's creator can save teams."}
+                </span>
+              </>
+            )}
+          </>
+        }
+      />
 
       <div className={`grid gap-4 ${grid}`}>
         {teams.map((_, index) => (

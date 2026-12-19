@@ -291,3 +291,22 @@ describe('RangeRowsForm Analyze', () => {
     expect(screen.queryByRole('list', { name: /analysis/i })).toBeNull();
   });
 });
+
+describe('RangeRowsForm toolbar', () => {
+  it('puts the buttons above the rows when asked, the page adding its own', () => {
+    renderForm({
+      actionsAbove: true,
+      extraActions: <button type="button">Add team</button>,
+    });
+    const [firstRow] = rows();
+    const addTeam = screen.getByRole('button', { name: 'Add team' });
+    // The toolbar comes first in the document, as the tabs above their panel.
+    expect(
+      addTeam.compareDocumentPosition(firstRow) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(addButton().compareDocumentPosition(firstRow)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+  });
+});

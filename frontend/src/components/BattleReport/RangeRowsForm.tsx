@@ -111,6 +111,11 @@ interface RangeRowsFormProps {
   secondaryAction?: { label: string; onRun: (rows: RangeRowValue[]) => void };
   /** More buttons at the end of the action row, e.g. the page's Add team. */
   extraActions?: ReactNode;
+  /**
+   * The buttons as a toolbar above the rows' box, as the report page's tabs
+   * stand above their panel; otherwise they sit under the rows.
+   */
+  actionsAbove?: boolean;
   /** Asks the page for a preview of the checked rows (Analyze). */
   onAnalyze?: (rows: RangeRowValue[]) => void;
   analyzing?: boolean;
@@ -292,6 +297,7 @@ export default function RangeRowsForm({
   analyzing = false,
   preview,
   extraActions,
+  actionsAbove = false,
 }: RangeRowsFormProps) {
   const [rows, setRows] = useState<Row[]>(() =>
     (initial.length > 0
@@ -418,196 +424,215 @@ export default function RangeRowsForm({
 
   const shownError = validationError ?? error;
 
+  const actions = (
+    <div
+      className={
+        actionsAbove
+          ? 'flex flex-wrap items-center gap-1 mb-3'
+          : 'flex items-center gap-3'
+      }
+    >
+      <button
+        type="button"
+        onClick={addRow}
+        disabled={liveRows.length >= MAX_ROWS}
+        className="button button-secondary button-sm"
+        aria-label="Add row"
+      >
+        <PlusIcon className="w-4 h-4" />
+        Add row
+      </button>
+      {onAnalyze && (
+        <button
+          type="button"
+          onClick={analyze}
+          disabled={analyzing}
+          className="button button-secondary button-sm"
+        >
+          {analyzing ? 'Analyzing...' : 'Analyze'}
+        </button>
+      )}
+      <button
+        type="submit"
+        disabled={
+          submitting ||
+          (submitRequiresChange && !rangesChanged && !otherChanges)
+        }
+        className="button button-secondary button-sm"
+      >
+        {submitting ? busyLabel : submitLabel}
+      </button>
+      {secondaryAction && (
+        <button
+          type="button"
+          onClick={run(secondaryAction.onRun)}
+          disabled={submitting}
+          className="button button-secondary button-sm"
+        >
+          {secondaryAction.label}
+        </button>
+      )}
+      {extraActions}
+    </div>
+  );
+
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      {/* mb-0 lifts the form's gap: each row and the analysis carry their
+    <form onSubmit={handleSubmit}>
+      {actionsAbove && actions}
+      <div
+        className={
+          actionsAbove
+            ? 'p-4 space-y-4 border border-white/10 bg-surface'
+            : 'space-y-4'
+        }
+      >
+        {/* mb-0 lifts the form's gap: each row and the analysis carry their
           own bottom space, so a row folds shut together with its gap. */}
-      <div className="mb-0">
-        {/* On wide screens the column names sit once above the rows, outside
+        <div className="mb-0">
+          {/* On wide screens the column names sit once above the rows, outside
             them, so adding or removing a row never moves them. Each row keeps
             its own labels for stacked screens and screen readers. */}
-        <div
-          aria-hidden
-          className="hidden gap-3 mb-1 text-xs font-medium md:grid text-ink-muted md:grid-cols-[1.5fr_1fr_1fr_auto]"
-        >
-          <span>Solar System</span>
-          <span>Start</span>
-          <span>End</span>
-          {/* The remove button's width, so the columns line up. */}
-          <span className="w-6" />
-        </div>
-        <div>
-          {rows.map((row, index) => {
-            const isLeaving = leaving.has(row.key);
-            const isEntering = entering.has(row.key);
-            const labelClassName = 'md:sr-only';
-            return (
-              <div
-                key={row.key}
-                aria-hidden={isLeaving}
-                inert={isLeaving}
-                className={`grid transition-[grid-template-rows,opacity,translate] duration-200 ease-out motion-reduce:transition-none ${
-                  isLeaving
-                    ? 'grid-rows-[0fr] opacity-0 -translate-y-2'
-                    : 'grid-rows-[1fr] opacity-100'
-                } ${
-                  // A new row starts shut and slides open as it first paints.
-                  isEntering
-                    ? 'starting:grid-rows-[0fr] starting:opacity-0 starting:-translate-y-2'
-                    : ''
-                }`}
-              >
-                {/* Clips only while it slides: the system search list hangs
+          <div
+            aria-hidden
+            className="hidden gap-3 mb-1 text-xs font-medium md:grid text-ink-muted md:grid-cols-[1.5fr_1fr_1fr_auto]"
+          >
+            <span>Solar System</span>
+            <span>Start</span>
+            <span>End</span>
+            {/* The remove button's width, so the columns line up. */}
+            <span className="w-6" />
+          </div>
+          <div>
+            {rows.map((row, index) => {
+              const isLeaving = leaving.has(row.key);
+              const isEntering = entering.has(row.key);
+              const labelClassName = 'md:sr-only';
+              return (
+                <div
+                  key={row.key}
+                  aria-hidden={isLeaving}
+                  inert={isLeaving}
+                  className={`grid transition-[grid-template-rows,opacity,translate] duration-200 ease-out motion-reduce:transition-none ${
+                    isLeaving
+                      ? 'grid-rows-[0fr] opacity-0 -translate-y-2'
+                      : 'grid-rows-[1fr] opacity-100'
+                  } ${
+                    // A new row starts shut and slides open as it first paints.
+                    isEntering
+                      ? 'starting:grid-rows-[0fr] starting:opacity-0 starting:-translate-y-2'
+                      : ''
+                  }`}
+                >
+                  {/* Clips only while it slides: the system search list hangs
                   below its row and must not be cut off once it is open. No
                   padding here: padding does not shrink with the grid row, so
                   the row would stop 16px short of shut and then snap. */}
-                <div
-                  className={`min-h-0 ${isLeaving || isEntering ? 'overflow-hidden' : ''}`}
-                >
                   <div
-                    role="group"
-                    aria-label={`Range ${index + 1}`}
-                    className="grid items-end gap-3 pb-4 md:grid-cols-[1.5fr_1fr_1fr_auto]"
+                    className={`min-h-0 ${isLeaving || isEntering ? 'overflow-hidden' : ''}`}
                   >
-                    <div>
-                      <label
-                        htmlFor={`range-system-${row.key}`}
-                        className={`block mb-1 text-xs font-medium text-ink-muted ${labelClassName}`}
-                      >
-                        Solar System
-                      </label>
-                      <SystemPicker
-                        id={`range-system-${row.key}`}
-                        systemId={row.systemId}
-                        systemName={row.systemName}
-                        systemRegion={row.systemRegion}
-                        systemSecurity={row.systemSecurity}
-                        onSelect={(
-                          systemId,
-                          systemName,
-                          systemRegion,
-                          systemSecurity,
-                        ) =>
-                          update(row.key, {
+                    <div
+                      role="group"
+                      aria-label={`Range ${index + 1}`}
+                      className="grid items-end gap-3 pb-4 md:grid-cols-[1.5fr_1fr_1fr_auto]"
+                    >
+                      <div>
+                        <label
+                          htmlFor={`range-system-${row.key}`}
+                          className={`block mb-1 text-xs font-medium text-ink-muted ${labelClassName}`}
+                        >
+                          Solar System
+                        </label>
+                        <SystemPicker
+                          id={`range-system-${row.key}`}
+                          systemId={row.systemId}
+                          systemName={row.systemName}
+                          systemRegion={row.systemRegion}
+                          systemSecurity={row.systemSecurity}
+                          onSelect={(
                             systemId,
                             systemName,
                             systemRegion,
                             systemSecurity,
-                          })
-                        }
+                          ) =>
+                            update(row.key, {
+                              systemId,
+                              systemName,
+                              systemRegion,
+                              systemSecurity,
+                            })
+                          }
+                        />
+                      </div>
+                      <DateTimeField
+                        id={`range-start-${row.key}`}
+                        label="Start"
+                        labelClassName={labelClassName}
+                        date={row.start.date}
+                        time={row.start.time}
+                        onChange={(patch) => update(row.key, { start: patch })}
                       />
+                      <DateTimeField
+                        id={`range-end-${row.key}`}
+                        label="End"
+                        labelClassName={labelClassName}
+                        date={row.end.date}
+                        time={row.end.time}
+                        onChange={(patch) => update(row.key, { end: patch })}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => removeRow(row.key)}
+                        disabled={liveRows.length === 1}
+                        className="mb-2 button button-ghost p-1 justify-self-start"
+                        aria-label="Remove row"
+                      >
+                        <XMarkIcon className="w-4 h-4" />
+                      </button>
                     </div>
-                    <DateTimeField
-                      id={`range-start-${row.key}`}
-                      label="Start"
-                      labelClassName={labelClassName}
-                      date={row.start.date}
-                      time={row.start.time}
-                      onChange={(patch) => update(row.key, { start: patch })}
-                    />
-                    <DateTimeField
-                      id={`range-end-${row.key}`}
-                      label="End"
-                      labelClassName={labelClassName}
-                      date={row.end.date}
-                      time={row.end.time}
-                      onChange={(patch) => update(row.key, { end: patch })}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => removeRow(row.key)}
-                      disabled={liveRows.length === 1}
-                      className="mb-2 button button-ghost p-1 justify-self-start"
-                      aria-label="Remove row"
-                    >
-                      <XMarkIcon className="w-4 h-4" />
-                    </button>
                   </div>
                 </div>
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
+
+          {/* Slides open below the rows. It keeps the last preview while it
+          closes, so the boxes fold away rather than vanish. */}
+          <Collapse open={shownPreview !== null}>
+            {preview && (
+              <ul
+                aria-label="Analysis"
+                className="grid gap-3 pb-4 md:grid-cols-2"
+              >
+                {liveRows.map(
+                  (row, index) =>
+                    preview.ranges[index] && (
+                      <RowPreview
+                        key={row.key}
+                        system={row}
+                        row={preview.ranges[index]}
+                      />
+                    ),
+                )}
+              </ul>
+            )}
+          </Collapse>
         </div>
 
-        {/* Slides open below the rows. It keeps the last preview while it
-          closes, so the boxes fold away rather than vanish. */}
-        <Collapse open={shownPreview !== null}>
-          {preview && (
-            <ul
-              aria-label="Analysis"
-              className="grid gap-3 pb-4 md:grid-cols-2"
-            >
-              {liveRows.map(
-                (row, index) =>
-                  preview.ranges[index] && (
-                    <RowPreview
-                      key={row.key}
-                      system={row}
-                      row={preview.ranges[index]}
-                    />
-                  ),
-              )}
-            </ul>
-          )}
-        </Collapse>
-      </div>
-
-      {shownPreview && shownPreview.killCount > 5000 && (
-        <p className="text-sm text-red-400">
-          These ranges hold {shownPreview.killCount} killmails; a report holds
-          at most 5000.
-        </p>
-      )}
-
-      <div className="flex items-center gap-3">
-        <button
-          type="button"
-          onClick={addRow}
-          disabled={liveRows.length >= MAX_ROWS}
-          className="button button-secondary button-sm"
-          aria-label="Add row"
-        >
-          <PlusIcon className="w-4 h-4" />
-          Add row
-        </button>
-        {onAnalyze && (
-          <button
-            type="button"
-            onClick={analyze}
-            disabled={analyzing}
-            className="button button-secondary button-sm"
-          >
-            {analyzing ? 'Analyzing...' : 'Analyze'}
-          </button>
+        {shownPreview && shownPreview.killCount > 5000 && (
+          <p className="text-sm text-red-400">
+            These ranges hold {shownPreview.killCount} killmails; a report holds
+            at most 5000.
+          </p>
         )}
-        <button
-          type="submit"
-          disabled={
-            submitting ||
-            (submitRequiresChange && !rangesChanged && !otherChanges)
-          }
-          className="button button-secondary button-sm"
-        >
-          {submitting ? busyLabel : submitLabel}
-        </button>
-        {secondaryAction && (
-          <button
-            type="button"
-            onClick={run(secondaryAction.onRun)}
-            disabled={submitting}
-            className="button button-secondary button-sm"
-          >
-            {secondaryAction.label}
-          </button>
-        )}
-        {extraActions}
-      </div>
 
-      {shownError && (
-        <p role="alert" className="text-sm text-red-400">
-          {shownError}
-        </p>
-      )}
+        {!actionsAbove && actions}
+
+        {shownError && (
+          <p role="alert" className="text-sm text-red-400">
+            {shownError}
+          </p>
+        )}
+      </div>
     </form>
   );
 }
