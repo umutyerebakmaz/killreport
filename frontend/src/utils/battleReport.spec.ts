@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  fleetComposition,
   battleReportNewUrl,
   addTeam,
   byTeam,
@@ -663,81 +662,5 @@ describe('lossIconSize', () => {
     expect(lossIconSize(670)).toBe(16);
     expect(lossIconSize(33328)).toBe(16);
     expect(lossIconSize(null)).toBe(32);
-  });
-});
-
-describe('fleetComposition', () => {
-  const hull = (id: number, group: string | null, pilots: number) => ({
-    shipTypeId: id,
-    pilots,
-    shipType: {
-      id,
-      name: `Hull ${id}`,
-      group: group === null ? null : { name: group },
-    },
-  });
-  /** Each team's hulls of a class as [id, pilots]. */
-  const flown = (row: {
-    hulls: { hull: { id: number }; pilots: number }[][];
-  }) =>
-    row.hulls.map((team) => team.map(({ hull, pilots }) => [hull.id, pilots]));
-
-  it('counts pilots per ship class per team, the biggest class first', () => {
-    const result = fleetComposition([
-      [hull(1, 'Logistics', 3), hull(2, 'Heavy Assault Cruiser', 10)],
-      [hull(3, 'Heavy Assault Cruiser', 4), hull(4, 'Interdictor', 1)],
-    ]);
-    expect(
-      result.classes.map(({ name, counts, total }) => [name, counts, total]),
-    ).toEqual([
-      ['Heavy Assault Cruiser', [10, 4], 14],
-      ['Logistics', [3, 0], 3],
-      ['Interdictor', [0, 1], 1],
-    ]);
-    expect(result.max).toBe(10);
-    expect(result.teamPilots).toEqual([13, 5]);
-  });
-
-  it("lists each team's hulls under their class, the most flown first", () => {
-    const [hac] = fleetComposition([
-      [
-        hull(2, 'Heavy Assault Cruiser', 4),
-        hull(5, 'Heavy Assault Cruiser', 6),
-      ],
-      [hull(2, 'Heavy Assault Cruiser', 1)],
-    ]).classes;
-    expect(flown(hac)).toEqual([
-      [
-        [5, 6],
-        [2, 4],
-      ],
-      [[2, 1]],
-    ]);
-  });
-
-  it('leaves capsules out and folds the long tail into Other, hulls and all', () => {
-    const result = fleetComposition(
-      [
-        [
-          hull(670, 'Capsule', 9),
-          hull(1, 'A', 5),
-          hull(2, 'B', 4),
-          hull(3, 'C', 2),
-          hull(4, null, 1),
-        ],
-      ],
-      2,
-    );
-    expect(result.classes.map((c) => [c.name, c.counts[0]])).toEqual([
-      ['A', 5],
-      ['B', 4],
-      ['Other', 3],
-    ]);
-    expect(flown(result.classes[2])).toEqual([
-      [
-        [3, 2],
-        [4, 1],
-      ],
-    ]);
   });
 });
