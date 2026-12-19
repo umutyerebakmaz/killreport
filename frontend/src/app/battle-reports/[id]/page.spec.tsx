@@ -9,6 +9,7 @@ const { recordView, update, create, push, state } = vi.hoisted(() => ({
   state: {
     report: undefined as unknown,
     user: { characterId: '90000001' } as object | null,
+    previewError: undefined as Error | undefined,
   },
 }));
 
@@ -84,7 +85,7 @@ vi.mock('@/generated/graphql', () => ({
   useCreateBattleReportMutation: () => [create, { loading: false }],
   useBattleReportPreviewLazyQuery: () => [
     vi.fn(),
-    { data: undefined, loading: false },
+    { data: undefined, loading: false, error: state.previewError },
   ],
 }));
 
@@ -131,6 +132,7 @@ beforeEach(() => {
   push.mockReset();
   state.report = undefined;
   state.user = { characterId: '90000001' };
+  state.previewError = undefined;
   window.sessionStorage.clear();
 });
 
@@ -246,6 +248,15 @@ describe('BattleReportPage teams', () => {
     expect(create).toHaveBeenCalledWith({ variables: { ranges: ROWS_INPUT } });
     await vi.waitFor(() =>
       expect(push).toHaveBeenCalledWith('/battle-reports/newREP1234'),
+    );
+  });
+
+  it('shows why Analyze failed', () => {
+    state.previewError = new Error('A range must start before it ends');
+    state.report = report();
+    render(<BattleReportPage />);
+    expect(screen.getByRole('alert').textContent).toBe(
+      'A range must start before it ends',
     );
   });
 

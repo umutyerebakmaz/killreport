@@ -30,7 +30,7 @@ function NewBattleReport() {
 
   const [createBattleReport, { loading, error }] =
     useCreateBattleReportMutation();
-  const [analyze, { data: preview, loading: analyzing }] =
+  const [analyze, { data: preview, loading: analyzing, error: previewError }] =
     useBattleReportPreviewLazyQuery({ fetchPolicy: 'network-only' });
   const toInput = (
     ranges: { systemId: number; start: string; end: string }[],
@@ -96,7 +96,7 @@ function NewBattleReport() {
             initial={initial}
             onSubmit={handleSubmit}
             submitting={loading}
-            error={error?.message ?? null}
+            error={error?.message ?? previewError?.message ?? null}
             onAnalyze={(ranges) =>
               analyze({ variables: { ranges: toInput(ranges) } })
             }

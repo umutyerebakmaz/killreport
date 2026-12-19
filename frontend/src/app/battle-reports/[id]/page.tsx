@@ -86,7 +86,7 @@ function RangesEditor({
     awaitRefetchQueries: true,
   });
   const [create, { loading: creating }] = useCreateBattleReportMutation();
-  const [analyze, { data: preview, loading: analyzing }] =
+  const [analyze, { data: preview, loading: analyzing, error: previewError }] =
     useBattleReportPreviewLazyQuery({ fetchPolicy: 'network-only' });
 
   const fail = (e: unknown) =>
@@ -148,7 +148,8 @@ function RangesEditor({
     // key: the form reads `initial` once; saved ranges must reset it.
     key: JSON.stringify(initial),
     initial,
-    error,
+    // A failed Analyze, e.g. a range that ends before it starts, says why.
+    error: error ?? previewError?.message ?? null,
     onAnalyze: (rows: RangeRowValue[]) =>
       analyze({ variables: { ranges: rows.map(toRangeInput) } }),
     analyzing,
