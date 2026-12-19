@@ -231,10 +231,31 @@ mutation RecordBattleReportView($id: ID!) {
   recordBattleReportView(id: $id)
 }
 
-mutation UpdateBattleReportTeams($id: ID!, $teams: [[String!]!]!) {
-  updateBattleReportTeams(id: $id, teams: $teams) {
+mutation UpdateBattleReport(
+  $id: ID!
+  $ranges: [BattleReportRangeInput!]!
+  $teams: [[String!]!]
+) {
+  updateBattleReport(id: $id, ranges: $ranges, teams: $teams) {
     id
     teams
-    canEdit
+  }
+}
+
+mutation DeleteBattleReport($id: ID!) {
+  deleteBattleReport(id: $id)
+}
+
+query BattleReportPreview($ranges: [BattleReportRangeInput!]!) {
+  battleReportPreview(ranges: $ranges) {
+    killCount
+    withinLimits
+    ranges {
+      killCount
+      pilotCount
+      iskLost
+      firstKillAt
+      lastKillAt
+    }
   }
 }

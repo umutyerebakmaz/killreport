@@ -167,7 +167,7 @@ A saved Battle Report: killmails of a fight, split into two to four teams.
 """
 type BattleReport {
   """
-  True when the logged-in character created the report and may save its teams.
+  True when the logged-in character created the report and may change it.
   """
   canEdit: Boolean!
 
@@ -359,6 +359,51 @@ type BattleReportPilotShip {
 
   """The hull; null when the killmail does not name the attacker's ship."""
   shipType: Type
+}
+
+"""The rows of a Battle Report form, counted before saving."""
+type BattleReportPreview {
+  """Distinct killmails over every row, as a saved report would count them."""
+  killCount: Int!
+
+  """One entry per row, in the order given."""
+  ranges: [BattleReportPreviewRange!]!
+
+  """
+  True when a report with these rows could be saved: 1 to 5000 killmails.
+  """
+  withinLimits: Boolean!
+}
+
+"""One row of a Battle Report form and what its range holds."""
+type BattleReportPreviewRange {
+  """End of the range, ISO 8601 UTC."""
+  end: String!
+
+  """
+  Time of the row's first killmail, ISO 8601 UTC; null without killmails or past the limit.
+  """
+  firstKillAt: String
+
+  """Value of everything lost in this row, in ISK; null past the limit."""
+  iskLost: Float
+
+  """Distinct killmails in this row's range."""
+  killCount: Int!
+
+  """
+  Time of the row's last killmail, ISO 8601 UTC; null without killmails or past the limit.
+  """
+  lastKillAt: String
+
+  """Distinct pilots in this row; null past the 5000-killmail limit."""
+  pilotCount: Int
+
+  """The solar system of the row."""
+  solarSystem: SolarSystem!
+
+  """Start of the range, ISO 8601 UTC."""
+  start: String!
 }
 
 """A saved time range of a Battle Report."""
@@ -1581,14 +1626,22 @@ type Mutation {
   """
   Saves a Battle Report for one to ten time ranges (UTC, all within one
   24-hour window from the earliest start to the latest end, 1 to 5000
-  killmails). Ranges that overlap in the same system are
-  merged, and the same ranges always return the same report, whoever asks.
+  killmails). Ranges that overlap in the same system are merged. Every call
+  saves a new report, even for ranges another report already has.
   Requires login: a new report belongs to the character who created it.
   Fails with UNAUTHENTICATED without login, and with BAD_USER_INPUT on invalid
   ranges, an unknown solar system or a kill count outside the limits.
   """
   createBattleReport(ranges: [BattleReportRangeInput!]!): BattleReport!
   createUser(input: CreateUserInput!): CreateUserPayload!
+
+  """
+  Deletes a report for good; the killmails it was computed from stay. Only the
+  report's creator may: fails with UNAUTHENTICATED without login, FORBIDDEN
+  for anyone else and on reports saved before reports had a creator, and
+  NOT_FOUND for an unknown report. True once deleted.
+  """
+  deleteBattleReport(id: ID!): Boolean!
 
   """
   Builds the authorization URL for Eve Online SSO login.
@@ -1641,13 +1694,18 @@ type Mutation {
   untrack(id: Int!, type: TrackedEntityType!): Boolean!
 
   """
-  Saves a report's teams: two to four, none empty, each unit on one team
-  only, in team order (A first). Only the report's creator may: fails with
-  UNAUTHENTICATED without login, FORBIDDEN for anyone else and on reports
-  saved before reports had a creator, NOT_FOUND for an unknown report and
-  BAD_USER_INPUT for teams that break the rules.
+  Saves a report's ranges and, when given, its teams, in one call. The
+  ranges are checked as createBattleReport checks them. Teams given must be
+  two to four, none empty, each unit on one team only, in team order (A
+  first); they are then carried over to the new ranges: units the ranges
+  bring are placed, units no longer in the fight drop out, and a team left
+  empty goes. Without teams the saved placement is carried over the same way.
+  Fewer than two teams left means the teams are split anew. Only the report's creator
+  may: fails with UNAUTHENTICATED without login, FORBIDDEN for anyone else and
+  on reports saved before reports had a creator, NOT_FOUND for an unknown
+  report and BAD_USER_INPUT for invalid ranges or teams.
   """
-  updateBattleReportTeams(id: ID!, teams: [[String!]!]!): BattleReport!
+  updateBattleReport(id: ID!, ranges: [BattleReportRangeInput!]!, teams: [[String!]!]): BattleReport!
   updateUser(input: UpdateUserInput!): UpdateUserPayload!
 }
 
@@ -1706,6 +1764,16 @@ type Query {
   killmails each time it is asked for.
   """
   battleReport(id: ID!): BattleReport
+
+  """
+  What each row of a Battle Report form would bring in, before anything is
+  saved. The rows are checked as createBattleReport checks ranges, and a
+  malformed one fails the whole request with BAD_USER_INPUT; the rows are then
+  counted one by one, in the order given and without merging. Past 5000
+  killmails only the counts are returned. Requires login: fails with
+  UNAUTHENTICATED without it.
+  """
+  battleReportPreview(ranges: [BattleReportRangeInput!]!): BattleReportPreview!
 
   """
   Saved Battle Reports, newest first, 25 to a page. The totals are the ones

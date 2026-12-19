@@ -1,16 +1,80 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { recordView, updateTeams, state } = vi.hoisted(() => ({
+const { recordView, update, create, remove, push, state } = vi.hoisted(() => ({
   recordView: vi.fn(async () => ({ data: { recordBattleReportView: true } })),
-  updateTeams: vi.fn(),
-  state: { report: undefined as unknown },
+  update: vi.fn(),
+  create: vi.fn(),
+  remove: vi.fn(),
+  push: vi.fn(),
+  state: {
+    report: undefined as unknown,
+    user: { characterId: '90000001' } as object | null,
+    previewError: undefined as Error | undefined,
+  },
+}));
+
+// The rows the stand-in form hands to its actions.
+const ROWS = [
+  {
+    systemId: 30000142,
+    start: '2026-12-09T10:00:00Z',
+    end: '2026-12-09T11:00:00Z',
+  },
+];
+const ROWS_INPUT = [
+  {
+    solarSystemId: 30000142,
+    start: '2026-12-09T10:00:00Z',
+    end: '2026-12-09T11:00:00Z',
+  },
+];
+
+vi.mock('@/hooks/useAuth', () => ({
+  useAuth: () => ({ user: state.user, isLoading: false }),
+}));
+vi.mock('@/components/AuthButton/AuthButton', () => ({
+  default: () => <button type="button">LOGIN</button>,
+}));
+// The form has its own tests; here it only shows which actions the page
+// gives it and runs them with fixed rows.
+vi.mock('@/components/BattleReport/RangeRowsForm', () => ({
+  default: (props: {
+    onSubmit: (rows: typeof ROWS) => void;
+    submitLabel?: string;
+    submitRequiresChange?: boolean;
+    otherChanges?: boolean;
+    secondaryAction?: { label: string; onRun: (rows: typeof ROWS) => void };
+    error: string | null;
+    extraActions?: React.ReactNode;
+  }) => (
+    <div>
+      <button
+        type="button"
+        disabled={props.submitRequiresChange && !props.otherChanges}
+        onClick={() => props.onSubmit(ROWS)}
+      >
+        {props.submitLabel}
+      </button>
+      {props.secondaryAction && (
+        <button
+          type="button"
+          onClick={() => props.secondaryAction!.onRun(ROWS)}
+        >
+          {props.secondaryAction.label}
+        </button>
+      )}
+      {props.extraActions}
+      {props.error && <p role="alert">{props.error}</p>}
+    </div>
+  ),
 }));
 
 vi.mock('@/components/Loader/Loader', () => ({ default: () => null }));
 
 vi.mock('next/navigation', () => ({
   useParams: () => ({ id: 'abcDEF1234' }),
+  useRouter: () => ({ push }),
 }));
 
 vi.mock('@/generated/graphql', () => ({
@@ -20,7 +84,13 @@ vi.mock('@/generated/graphql', () => ({
       ? { data: { battleReport: state.report }, loading: false, error: null }
       : { data: undefined, loading: true, error: null },
   useRecordBattleReportViewMutation: () => [recordView],
-  useUpdateBattleReportTeamsMutation: () => [updateTeams, { loading: false }],
+  useUpdateBattleReportMutation: () => [update, { loading: false }],
+  useCreateBattleReportMutation: () => [create, { loading: false }],
+  useDeleteBattleReportMutation: () => [remove, { loading: false }],
+  useBattleReportPreviewLazyQuery: () => [
+    vi.fn(),
+    { data: undefined, loading: false, error: state.previewError },
+  ],
 }));
 
 import BattleReportPage from './page';
@@ -61,8 +131,12 @@ function report(over: object = {}) {
 
 beforeEach(() => {
   recordView.mockClear();
-  updateTeams.mockReset();
+  update.mockReset();
+  create.mockReset();
+  push.mockReset();
   state.report = undefined;
+  state.user = { characterId: '90000001' };
+  state.previewError = undefined;
   window.sessionStorage.clear();
 });
 
@@ -83,29 +157,32 @@ describe('BattleReportPage views', () => {
 });
 
 describe('BattleReportPage teams', () => {
-  it('offers save and undo to the creator once teams change', () => {
+  it('lets the creator undo moved teams, and Update save them', () => {
     state.report = report();
     render(<BattleReportPage />);
-    expect(screen.queryByRole('button', { name: 'Save teams' })).toBeNull();
+    const updateButton = () =>
+      screen.getByRole('button', { name: 'Update' }) as HTMLButtonElement;
+    expect(updateButton().disabled).toBe(true);
 
     fireEvent.click(screen.getByRole('button', { name: 'Add team' }));
     fireEvent.click(
       screen.getByRole('button', { name: 'Move Bravo to team C' }),
     );
     expect(screen.getByRole('heading', { name: 'Team C' })).toBeInTheDocument();
+    expect(updateButton().disabled).toBe(false);
+    expect(screen.getByText(/Update saves them/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
     expect(screen.queryByRole('heading', { name: 'Team C' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Save teams' })).toBeNull();
+    expect(updateButton().disabled).toBe(true);
   });
 
-  it('saves without empty teams', async () => {
-    updateTeams.mockResolvedValue({
+  it('saves the ranges with the moved teams, without empty ones', async () => {
+    update.mockResolvedValue({
       data: {
-        updateBattleReportTeams: {
+        updateBattleReport: {
           id: 'abcDEF1234',
           teams: [['alliance:2'], ['alliance:1']],
-          canEdit: true,
         },
       },
     });
@@ -116,19 +193,33 @@ describe('BattleReportPage teams', () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'Move Alpha to team C' }),
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Save teams' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Update' }));
 
-    expect(updateTeams).toHaveBeenCalledWith({
-      variables: { id: 'abcDEF1234', teams: [['alliance:2'], ['alliance:1']] },
+    expect(update).toHaveBeenCalledWith({
+      variables: {
+        id: 'abcDEF1234',
+        ranges: ROWS_INPUT,
+        teams: [['alliance:2'], ['alliance:1']],
+      },
     });
     expect(
       await screen.findByRole('heading', { name: 'Team B' }),
     ).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Save teams' })).toBeNull();
+    expect(screen.queryByText(/Update saves them/)).toBeNull();
+  });
+
+  it('lets the creator save the rows as a new report too', () => {
+    state.report = report();
+    render(<BattleReportPage />);
+    fireEvent.click(screen.getByRole('button', { name: 'Create new BR' }));
+    expect(update).not.toHaveBeenCalled();
+    expect(create).toHaveBeenCalledWith({
+      variables: { ranges: ROWS_INPUT },
+    });
   });
 
   it('keeps the edited teams and shows the error when saving fails', async () => {
-    updateTeams.mockRejectedValue(new Error('Not authenticated'));
+    update.mockRejectedValue(new Error('Not authenticated'));
     state.report = report();
     render(<BattleReportPage />);
 
@@ -136,22 +227,53 @@ describe('BattleReportPage teams', () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'Move Bravo to team C' }),
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Save teams' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Update' }));
 
-    expect(await screen.findByText('Not authenticated')).toBeInTheDocument();
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Not authenticated',
+    );
     expect(screen.getByRole('heading', { name: 'Team C' })).toBeInTheDocument();
   });
 
-  it('tells a visitor who is not the creator that changes are not saved', () => {
+  it('offers another pilot only Create new BR, and opens the new report', async () => {
+    create.mockResolvedValue({
+      data: { createBattleReport: { id: 'newREP1234' } },
+    });
     state.report = report({ canEdit: false });
     render(<BattleReportPage />);
 
     fireEvent.click(
       screen.getByRole('button', { name: 'Move Alpha to team B' }),
     );
-
     expect(screen.getByText(/Changes are not saved/)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Save teams' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Update' })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Create new BR' }));
+    expect(create).toHaveBeenCalledWith({ variables: { ranges: ROWS_INPUT } });
+    await vi.waitFor(() =>
+      expect(push).toHaveBeenCalledWith('/battle-reports/newREP1234'),
+    );
+  });
+
+  it('shows why Analyze failed', () => {
+    state.previewError = new Error('A range must start before it ends');
+    state.report = report();
+    render(<BattleReportPage />);
+    expect(screen.getByRole('alert').textContent).toBe(
+      'A range must start before it ends',
+    );
+  });
+
+  it('asks a visitor to log in instead of showing the form', () => {
+    state.user = null;
+    state.report = report({ canEdit: false });
+    render(<BattleReportPage />);
+    expect(screen.getByText(/Log in with EVE Online/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Create new BR' })).toBeNull();
+    // Anyone may try teams out, so Add team waits beside Log in.
+    expect(
+      screen.getByRole('button', { name: 'Add team' }),
+    ).toBeInTheDocument();
   });
 
   it('stops offering new teams at four', () => {
@@ -267,5 +389,53 @@ describe('BattleReportPage header', () => {
     expect(header.getByText('ISK destroyed')).toBeInTheDocument();
     expect(header.getByText('pilots')).toBeInTheDocument();
     expect(header.getByText('kills')).toBeInTheDocument();
+  });
+});
+
+describe('BattleReportPage delete', () => {
+  it('lets the creator delete the report after asking once more', async () => {
+    remove.mockResolvedValue({ data: { deleteBattleReport: true } });
+    state.report = report();
+    render(<BattleReportPage />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete report' }));
+    expect(
+      screen.getByText('Delete this report for good?'),
+    ).toBeInTheDocument();
+    expect(remove).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    await vi.waitFor(() =>
+      expect(push).toHaveBeenCalledWith('/battle-reports'),
+    );
+    expect(remove).toHaveBeenCalledWith({ variables: { id: 'abcDEF1234' } });
+  });
+
+  it('steps back on Cancel', () => {
+    state.report = report();
+    render(<BattleReportPage />);
+    fireEvent.click(screen.getByRole('button', { name: 'Delete report' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(
+      screen.getByRole('button', { name: 'Delete report' }),
+    ).toBeInTheDocument();
+  });
+
+  it('shows why a delete failed and stays on the report', async () => {
+    remove.mockRejectedValue(
+      new Error('Only the report\u2019s creator can delete it'),
+    );
+    state.report = report();
+    render(<BattleReportPage />);
+    fireEvent.click(screen.getByRole('button', { name: 'Delete report' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/creator/);
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it('offers no delete to anyone but the creator', () => {
+    state.report = report({ canEdit: false });
+    render(<BattleReportPage />);
+    expect(screen.queryByRole('button', { name: 'Delete report' })).toBeNull();
   });
 });

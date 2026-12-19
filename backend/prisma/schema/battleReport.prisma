@@ -4,7 +4,7 @@
 model BattleReport {
   id          String   @id
   ranges      Json
-  ranges_hash String   @unique
+  ranges_hash String
   // A JSON array of two to four teams, each an array of unit keys:
   // index 0 = team A, 1 = B, 2 = C, 3 = D. Was { "a": [...], "b": [...] }.
   teams       Json

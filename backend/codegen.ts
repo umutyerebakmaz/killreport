@@ -41,6 +41,10 @@ const config: CodegenConfig = {
             '@services/battle-report/battle-report.service#StoredBattleReport as StoredBattleReportModel',
           BattleReportRange:
             '@services/battle-report/types#BattleRangeWithStats as BattleRangeModel',
+          BattleReportPreview:
+            '@services/battle-report/battle-report-preview.service#BattlePreview as BattlePreviewModel',
+          BattleReportPreviewRange:
+            '@services/battle-report/battle-report-preview.service#BattlePreviewRow as BattlePreviewRowModel',
           BattleReportUnit:
             '@services/battle-report/types#BattleUnit as BattleUnitModel',
           BattleReportPilot:

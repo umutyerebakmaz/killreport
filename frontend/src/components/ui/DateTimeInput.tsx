@@ -185,7 +185,7 @@ export default function DateTimeInput({
               }
             />
             <div className="flex items-center gap-2 px-3 pb-3">
-              <span className="mr-auto text-xs text-ink-muted">Time (UTC)</span>
+              <span className="mr-auto text-xs text-ink-muted">Time</span>
               <Stepper label="hour" value={hour} max={23} onSet={setHour} />
               <span className="text-sm font-medium text-ink-muted">:</span>
               <Stepper
