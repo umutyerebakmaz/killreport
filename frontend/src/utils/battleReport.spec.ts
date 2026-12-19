@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  fleetComposition,
   battleReportNewUrl,
   addTeam,
   byTeam,
@@ -662,5 +663,47 @@ describe('lossIconSize', () => {
     expect(lossIconSize(670)).toBe(16);
     expect(lossIconSize(33328)).toBe(16);
     expect(lossIconSize(null)).toBe(32);
+  });
+});
+
+describe('fleetComposition', () => {
+  const hull = (id: number, group: string | null, pilots: number) => ({
+    shipTypeId: id,
+    pilots,
+    shipType: { group: group === null ? null : { name: group } },
+  });
+
+  it('counts pilots per ship class per team, the biggest class first', () => {
+    const result = fleetComposition([
+      [hull(1, 'Logistics', 3), hull(2, 'Heavy Assault Cruiser', 10)],
+      [hull(3, 'Heavy Assault Cruiser', 4), hull(4, 'Interdictor', 1)],
+    ]);
+    expect(result.classes).toEqual([
+      { name: 'Heavy Assault Cruiser', counts: [10, 4], total: 14 },
+      { name: 'Logistics', counts: [3, 0], total: 3 },
+      { name: 'Interdictor', counts: [0, 1], total: 1 },
+    ]);
+    expect(result.max).toBe(10);
+    expect(result.teamPilots).toEqual([13, 5]);
+  });
+
+  it('leaves capsules out and folds the long tail into Other', () => {
+    const result = fleetComposition(
+      [
+        [
+          hull(670, 'Capsule', 9),
+          hull(1, 'A', 5),
+          hull(2, 'B', 4),
+          hull(3, 'C', 2),
+          hull(4, null, 1),
+        ],
+      ],
+      2,
+    );
+    expect(result.classes.map((c) => [c.name, c.counts[0]])).toEqual([
+      ['A', 5],
+      ['B', 4],
+      ['Other', 3],
+    ]);
   });
 });

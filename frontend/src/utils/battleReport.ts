@@ -376,6 +376,59 @@ export function shipsByTeam<S extends HullLike>(
   return byTeam(ships, teams).map(fold);
 }
 
+export interface FleetClass {
+  name: string;
+  /** Pilots of this class on each team, team A first. */
+  counts: number[];
+  total: number;
+}
+
+/**
+ * What each team brought, by ship class (the hull's group): pilots per class
+ * per team, the class most flown across the fight first. Capsules are left
+ * out, as every pilot ends in one and they say nothing of the fleet. Past the
+ * `top` classes the rest, and any hull without a group, fold into Other, so
+ * the table never grows past top + 1 rows. `max` is the largest single cell,
+ * the length every bar is scaled against.
+ */
+export function fleetComposition(
+  teams: {
+    shipTypeId: number;
+    pilots: number;
+    shipType?: { group?: { name: string } | null } | null;
+  }[][],
+  top = 8,
+): { classes: FleetClass[]; max: number; teamPilots: number[] } {
+  const byName = new Map<string, number[]>();
+  const teamPilots = teams.map(() => 0);
+  const other = teams.map(() => 0);
+  teams.forEach((ships, index) => {
+    for (const ship of ships) {
+      if (isCapsule(ship.shipTypeId)) continue;
+      teamPilots[index] += ship.pilots;
+      const name = ship.shipType?.group?.name;
+      if (!name) {
+        other[index] += ship.pilots;
+        continue;
+      }
+      const counts = byName.get(name) ?? teams.map(() => 0);
+      counts[index] += ship.pilots;
+      byName.set(name, counts);
+    }
+  });
+  const sum = (counts: number[]) => counts.reduce((a, b) => a + b, 0);
+  const sorted = [...byName.entries()]
+    .map(([name, counts]) => ({ name, counts, total: sum(counts) }))
+    .sort((x, y) => y.total - x.total || x.name.localeCompare(y.name));
+  const classes = sorted.slice(0, top);
+  for (const rest of sorted.slice(top))
+    rest.counts.forEach((count, index) => (other[index] += count));
+  if (sum(other) > 0)
+    classes.push({ name: 'Other', counts: other, total: sum(other) });
+  const max = Math.max(0, ...classes.flatMap((row) => row.counts));
+  return { classes, max, teamPilots };
+}
+
 /** Losses of each team, oldest first. */
 export function lossesByTeam<T extends { unitKey: string; time: string }>(
   losses: T[],

@@ -5,6 +5,7 @@ import {
   PilotsTab,
   ReportHeader,
   ShipsTab,
+  FleetComposition,
   TeamCard,
   TimelineTab,
 } from '@/components/BattleReport';
@@ -30,6 +31,7 @@ import {
   moveUnit,
   sameTeams,
   shipsByTeam,
+  fleetComposition,
   teamTotals,
   withoutEmptyTeams,
   type Teams,
@@ -198,6 +200,7 @@ function ReportView({ report }: { report: Report }) {
   );
   const pilots = byTeam(report.pilots, teams);
   const ships = shipsByTeam(report.ships, teams);
+  const fleet = fleetComposition(ships);
 
   return (
     <div className="space-y-4">
@@ -217,6 +220,8 @@ function ReportView({ report }: { report: Report }) {
           setTeams(next);
         }}
       />
+
+      <FleetComposition {...fleet} />
 
       <div className="flex flex-wrap items-center gap-3 text-sm">
         {teams.length < MAX_TEAMS && (
