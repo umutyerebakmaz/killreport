@@ -35,7 +35,7 @@ import {
   type Teams,
 } from '@/utils/battleReport';
 import { useParams, useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 
 type Report = NonNullable<BattleReportQuery['battleReport']>;
 type TabId = 'pilots' | 'ships' | 'timeline';
@@ -71,11 +71,14 @@ function RangesEditor({
   teams,
   teamsChanged,
   onSaved,
+  extraActions,
 }: {
   report: Report;
   teams: Teams;
   teamsChanged: boolean;
   onSaved: (teams: Teams) => void;
+  /** Buttons beside the form's own, or beside Log in: Add team. */
+  extraActions?: ReactNode;
 }) {
   const { user, isLoading } = useAuth();
   const router = useRouter();
@@ -132,6 +135,7 @@ function RangesEditor({
           of your own.
         </p>
         <AuthButton />
+        {extraActions}
       </div>
     );
   }
@@ -168,6 +172,7 @@ function RangesEditor({
           submitRequiresChange
           otherChanges={teamsChanged}
           secondaryAction={{ label: 'Create new BR', onRun: createNew }}
+          extraActions={extraActions}
         />
       ) : (
         <RangeRowsForm
@@ -175,6 +180,7 @@ function RangesEditor({
           onSubmit={createNew}
           submitting={creating}
           submitLabel="Create new BR"
+          extraActions={extraActions}
         />
       )}
     </div>
@@ -216,39 +222,43 @@ function ReportView({ report }: { report: Report }) {
           setSaved(next);
           setTeams(next);
         }}
-      />
-
-      <div className="flex flex-wrap items-center gap-3 text-sm">
-        {teams.length < MAX_TEAMS && (
-          <button
-            type="button"
-            onClick={() => setTeams((current) => addTeam(current))}
-            className="button button-secondary button-sm"
-          >
-            Add team
-          </button>
-        )}
-        {changed && report.canEdit && (
-          <>
-            <span className="text-ink-muted">
-              Teams changed: Update saves them.
-            </span>
+        extraActions={
+          teams.length < MAX_TEAMS && (
             <button
               type="button"
-              onClick={() => setTeams(saved)}
+              onClick={() => setTeams((current) => addTeam(current))}
               className="button button-secondary button-sm"
             >
-              Undo
+              Add team
             </button>
-          </>
-        )}
-        {changed && !report.canEdit && (
-          <span className="text-ink-muted">
-            Changes are not saved: only the report&apos;s creator can save
-            teams.
-          </span>
-        )}
-      </div>
+          )
+        }
+      />
+
+      {changed && (
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          {report.canEdit && (
+            <>
+              <span className="text-ink-muted">
+                Teams changed: Update saves them.
+              </span>
+              <button
+                type="button"
+                onClick={() => setTeams(saved)}
+                className="button button-secondary button-sm"
+              >
+                Undo
+              </button>
+            </>
+          )}
+          {!report.canEdit && (
+            <span className="text-ink-muted">
+              Changes are not saved: only the report&apos;s creator can save
+              teams.
+            </span>
+          )}
+        </div>
+      )}
 
       <div className={`grid gap-4 ${grid}`}>
         {teams.map((_, index) => (

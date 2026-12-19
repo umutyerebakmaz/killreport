@@ -45,6 +45,7 @@ vi.mock('@/components/BattleReport/RangeRowsForm', () => ({
     otherChanges?: boolean;
     secondaryAction?: { label: string; onRun: (rows: typeof ROWS) => void };
     error: string | null;
+    extraActions?: React.ReactNode;
   }) => (
     <div>
       <button
@@ -62,6 +63,7 @@ vi.mock('@/components/BattleReport/RangeRowsForm', () => ({
           {props.secondaryAction.label}
         </button>
       )}
+      {props.extraActions}
       {props.error && <p role="alert">{props.error}</p>}
     </div>
   ),
@@ -266,6 +268,10 @@ describe('BattleReportPage teams', () => {
     render(<BattleReportPage />);
     expect(screen.getByText(/Log in with EVE Online/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Create new BR' })).toBeNull();
+    // Anyone may try teams out, so Add team waits beside Log in.
+    expect(
+      screen.getByRole('button', { name: 'Add team' }),
+    ).toBeInTheDocument();
   });
 
   it('stops offering new teams at four', () => {

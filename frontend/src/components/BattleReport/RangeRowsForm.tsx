@@ -9,7 +9,7 @@ import { displayToIso, isoToDisplay } from '@/utils/battleReport';
 import { formatISK } from '@/utils/formatISK';
 import { toISODate } from '@/utils/date';
 import { PlusIcon, XMarkIcon } from '@heroicons/react/24/outline';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 
 const MAX_ROWS = 10;
 // How long a row takes to slide open or shut: the team rows' move buttons'
@@ -109,6 +109,8 @@ interface RangeRowsFormProps {
   otherChanges?: boolean;
   /** A second button that takes the same checked rows, e.g. Create new BR. */
   secondaryAction?: { label: string; onRun: (rows: RangeRowValue[]) => void };
+  /** More buttons at the end of the action row, e.g. the page's Add team. */
+  extraActions?: ReactNode;
   /** Asks the page for a preview of the checked rows (Analyze). */
   onAnalyze?: (rows: RangeRowValue[]) => void;
   analyzing?: boolean;
@@ -289,6 +291,7 @@ export default function RangeRowsForm({
   onAnalyze,
   analyzing = false,
   preview,
+  extraActions,
 }: RangeRowsFormProps) {
   const [rows, setRows] = useState<Row[]>(() =>
     (initial.length > 0
@@ -597,6 +600,7 @@ export default function RangeRowsForm({
             {secondaryAction.label}
           </button>
         )}
+        {extraActions}
       </div>
 
       {shownError && (
