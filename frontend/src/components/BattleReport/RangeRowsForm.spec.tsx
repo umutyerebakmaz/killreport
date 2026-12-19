@@ -59,7 +59,7 @@ describe('RangeRowsForm', () => {
       // Hidden at once, still in the page while it folds.
       expect(rows()).toHaveLength(1);
       expect(screen.getAllByRole('group', { hidden: true })).toHaveLength(2);
-      act(() => vi.advanceTimersByTime(300));
+      act(() => vi.advanceTimersByTime(200));
       expect(screen.getAllByRole('group', { hidden: true })).toHaveLength(1);
     } finally {
       vi.useRealTimers();

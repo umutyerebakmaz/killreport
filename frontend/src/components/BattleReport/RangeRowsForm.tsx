@@ -12,8 +12,9 @@ import { PlusIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import { useMemo, useState } from 'react';
 
 const MAX_ROWS = 10;
-// How long a removed row takes to fold shut: Collapse's duration-300.
-const ROW_FOLD_MS = 300;
+// How long a row takes to slide open or shut: the team rows' move buttons'
+// duration-200 ease-out, the motion this form is matched to.
+const ROW_FOLD_MS = 200;
 
 // Row ids only need to be unique and stable; a module counter keeps refs out of render.
 let rowKeyCounter = 0;
@@ -442,14 +443,14 @@ export default function RangeRowsForm({
                 key={row.key}
                 aria-hidden={isLeaving}
                 inert={isLeaving}
-                className={`grid transition-[grid-template-rows,opacity] duration-300 ease-in-out motion-reduce:transition-none ${
+                className={`grid transition-[grid-template-rows,opacity,translate] duration-200 ease-out motion-reduce:transition-none ${
                   isLeaving
-                    ? 'grid-rows-[0fr] opacity-0'
+                    ? 'grid-rows-[0fr] opacity-0 -translate-y-2'
                     : 'grid-rows-[1fr] opacity-100'
                 } ${
                   // A new row starts shut and slides open as it first paints.
                   isEntering
-                    ? 'starting:grid-rows-[0fr] starting:opacity-0'
+                    ? 'starting:grid-rows-[0fr] starting:opacity-0 starting:-translate-y-2'
                     : ''
                 }`}
               >
