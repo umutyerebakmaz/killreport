@@ -148,7 +148,7 @@ function RowPreview({
       </div>
       <p
         role="status"
-        className={`mt-1 text-sm ${row.killCount === 0 ? 'text-ink-faint' : 'text-ink-muted'}`}
+        className={`mt-1 text-sm ${row.killCount === 0 ? 'text-red-400' : 'text-ink-muted'}`}
       >
         {text}
       </p>
