@@ -22,6 +22,7 @@ import {
   battleReportLossFields,
   battleReportPilotFields,
   battleReportPilotShipFields,
+  battleReportPreviewRangeFields,
   battleReportRangeFields,
   battleReportShipFields,
   battleReportTeamUnitFields,
@@ -250,11 +251,58 @@ describe('loss and pilot fields', () => {
   });
 });
 
+describe('battleReportPreviewRangeFields', () => {
+  const row = {
+    systemId: 30001,
+    start: new Date('2026-12-19T00:00:00Z'),
+    end: new Date('2026-12-19T01:00:00Z'),
+    killCount: 4,
+    stats: {
+      killCount: 4,
+      pilotCount: 3,
+      iskLost: 36_000_000,
+      firstKillAt: '2026-12-19T00:04:00.000Z',
+      lastKillAt: '2026-12-19T00:05:00.000Z',
+    },
+  };
+
+  it("reads a row's totals", async () => {
+    expect(
+      await call(battleReportPreviewRangeFields.start, row, context()),
+    ).toBe('2026-12-19T00:00:00.000Z');
+    expect(
+      await call(battleReportPreviewRangeFields.pilotCount, row, context()),
+    ).toBe(3);
+    expect(
+      await call(battleReportPreviewRangeFields.iskLost, row, context()),
+    ).toBe(36_000_000);
+    expect(
+      await call(battleReportPreviewRangeFields.firstKillAt, row, context()),
+    ).toBe('2026-12-19T00:04:00.000Z');
+  });
+
+  it('is null past the limit, where only the count is known', async () => {
+    const counted = { ...row, stats: null };
+    expect(
+      await call(battleReportPreviewRangeFields.killCount, counted, context()),
+    ).toBe(4);
+    expect(
+      await call(battleReportPreviewRangeFields.pilotCount, counted, context()),
+    ).toBeNull();
+    expect(
+      await call(battleReportPreviewRangeFields.iskLost, counted, context()),
+    ).toBeNull();
+    expect(
+      await call(battleReportPreviewRangeFields.lastKillAt, counted, context()),
+    ).toBeNull();
+  });
+});
+
 describe('summary keeps the list totals current', () => {
   it('hands the report id and its raw data to syncBattleReportStats', async () => {
     sync.mockClear();
     await call(battleReportFields.summary, report, context());
-    expect(sync).toHaveBeenCalledWith('abc', raw);
+    expect(sync).toHaveBeenCalledWith('abc', 'h', raw);
   });
 });
 

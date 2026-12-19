@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const { prisma, data, list } = vi.hoisted(() => ({
   prisma: {
     solarSystem: { findMany: vi.fn() },
-    battleReport: { findUnique: vi.fn(), upsert: vi.fn(), update: vi.fn() },
+    battleReport: { findUnique: vi.fn(), create: vi.fn(), update: vi.fn() },
     $executeRaw: vi.fn(),
   },
   data: { getBattleRaw: vi.fn(), countBattleKills: vi.fn() },
@@ -22,7 +22,7 @@ import {
   resolveTeams,
   syncBattleReportStats,
   unitShips,
-  updateBattleReportTeams,
+  updateBattleReport,
 } from './battle-report.service';
 import { rangesHash, parseRanges } from './ranges';
 import type { BattleRaw, BattleUnit } from './types';
@@ -70,10 +70,11 @@ beforeEach(() => {
   vi.clearAllMocks();
   prisma.solarSystem.findMany.mockResolvedValue([{ id: 30002187 }]);
   prisma.battleReport.findUnique.mockResolvedValue(null);
-  prisma.battleReport.upsert.mockImplementation(
-    async ({ create }: { create: Record<string, unknown> }) => ({
-      ...create,
+  prisma.battleReport.create.mockImplementation(
+    async ({ data: row }: { data: Record<string, unknown> }) => ({
+      ...row,
       created_at: NOW,
+      views: 0,
     }),
   );
   data.countBattleKills.mockResolvedValue(3);
@@ -81,29 +82,15 @@ beforeEach(() => {
 });
 
 describe('createBattleReport', () => {
-  it('returns the existing report for the same ranges', async () => {
-    prisma.battleReport.findUnique.mockResolvedValue({
-      id: 'abcDEF1234',
-      ranges: INPUT,
-      ranges_hash: HASH,
-      teams: [['alliance:1'], ['alliance:2']],
-      creator_character_id: 555,
-      created_at: NOW,
-    });
+  it('opens a new report each time, even for the same ranges', async () => {
+    const first = await createBattleReport(INPUT, NOW, 777);
+    const second = await createBattleReport(INPUT, NOW, 778);
 
-    const report = await createBattleReport(INPUT, NOW, 777);
-
-    expect(report.creatorCharacterId).toBe(555);
-
-    expect(report.id).toBe('abcDEF1234');
-    expect(report.createdAt).toEqual(NOW);
-    expect(report.teams).toEqual([['alliance:1'], ['alliance:2']]);
-    expect(report.ranges[0].start).toEqual(new Date(INPUT[0].start));
-    expect(prisma.battleReport.findUnique).toHaveBeenCalledWith({
-      where: { ranges_hash: HASH },
-    });
-    expect(prisma.battleReport.upsert).not.toHaveBeenCalled();
-    expect(data.countBattleKills).not.toHaveBeenCalled();
+    expect(prisma.battleReport.create).toHaveBeenCalledTimes(2);
+    expect(first.id).not.toBe(second.id);
+    expect(first.creatorCharacterId).toBe(777);
+    expect(second.creatorCharacterId).toBe(778);
+    expect(prisma.battleReport.findUnique).not.toHaveBeenCalled();
   });
 
   it('rejects an unknown system and names it', async () => {
@@ -114,7 +101,7 @@ describe('createBattleReport', () => {
       message: expect.stringContaining('30002187'),
     });
     expect(prisma.solarSystem.findMany).toHaveBeenCalledTimes(1);
-    expect(prisma.battleReport.upsert).not.toHaveBeenCalled();
+    expect(prisma.battleReport.create).not.toHaveBeenCalled();
   });
 
   it('rejects zero kills', async () => {
@@ -149,15 +136,13 @@ describe('createBattleReport', () => {
     const report = await createBattleReport(INPUT, NOW, 777);
 
     expect(report.teams).toEqual([['alliance:1'], ['alliance:2']]);
-    const call = prisma.battleReport.upsert.mock.calls[0][0];
-    expect(call.where).toEqual({ ranges_hash: HASH });
-    expect(call.update).toEqual({});
-    expect(call.create.ranges_hash).toBe(HASH);
-    expect(call.create.ranges).toEqual(INPUT);
-    expect(call.create.teams).toEqual([['alliance:1'], ['alliance:2']]);
-    expect(call.create.creator_character_id).toBe(777);
+    const call = prisma.battleReport.create.mock.calls[0][0];
+    expect(call.data.ranges_hash).toBe(HASH);
+    expect(call.data.ranges).toEqual(INPUT);
+    expect(call.data.teams).toEqual([['alliance:1'], ['alliance:2']]);
+    expect(call.data.creator_character_id).toBe(777);
     expect(report.creatorCharacterId).toBe(777);
-    expect(call.create.id).toMatch(/^[0-9A-Za-z]{10}$/);
+    expect(call.data.id).toMatch(/^[0-9A-Za-z]{10}$/);
     expect(data.getBattleRaw).toHaveBeenCalledWith(parseRanges(INPUT), NOW);
   });
 });
@@ -225,7 +210,7 @@ describe('resolveTeams', () => {
   });
 });
 
-describe('updateBattleReportTeams', () => {
+describe('updateBattleReport', () => {
   const SAVED = {
     id: 'abcDEF1234',
     ranges: INPUT,
@@ -233,8 +218,17 @@ describe('updateBattleReportTeams', () => {
     teams: [['alliance:1'], ['alliance:2']],
     creator_character_id: 777,
     created_at: NOW,
+    views: 5,
   };
   const THREE = [['alliance:1'], ['alliance:2'], ['corporation:3']];
+  const NEW_INPUT = [
+    {
+      systemId: 30002187,
+      start: '2026-12-08T08:00:00.000Z',
+      end: '2026-12-08T11:30:00.000Z',
+    },
+  ];
+  const NEW_HASH = rangesHash(parseRanges(NEW_INPUT));
 
   beforeEach(() => {
     data.getBattleRaw.mockResolvedValue(
@@ -253,24 +247,79 @@ describe('updateBattleReportTeams', () => {
     );
   });
 
-  it("saves the creator's teams and clears the list page", async () => {
-    const report = await updateBattleReportTeams('abcDEF1234', THREE, 777);
+  it("saves the creator's ranges and teams and clears the list page", async () => {
+    const report = await updateBattleReport(
+      'abcDEF1234',
+      NEW_INPUT,
+      THREE,
+      NOW,
+      777,
+    );
 
     expect(report.teams).toEqual(THREE);
-    expect(prisma.battleReport.update).toHaveBeenCalledWith({
-      where: { id: 'abcDEF1234' },
-      data: { teams: THREE },
+    expect(report.rangesHash).toBe(NEW_HASH);
+    const { where, data: changes } =
+      prisma.battleReport.update.mock.calls[0][0];
+    expect(where).toEqual({ id: 'abcDEF1234' });
+    expect(changes).toMatchObject({
+      ranges: NEW_INPUT,
+      ranges_hash: NEW_HASH,
+      teams: THREE,
+      kills: 3,
+      pilots: 0,
+      isk_destroyed: 0,
+      unit_ships: {},
     });
+    expect(changes).not.toHaveProperty('id');
+    expect(changes).not.toHaveProperty('creator_character_id');
+    expect(changes).not.toHaveProperty('views');
+    expect(changes).not.toHaveProperty('created_at');
     expect(list.invalidateBattleReportListPage).toHaveBeenCalledWith(
       'abcDEF1234',
     );
   });
 
+  it('keeps the saved placement and places new units when no teams are sent', async () => {
+    const report = await updateBattleReport(
+      'abcDEF1234',
+      NEW_INPUT,
+      undefined,
+      NOW,
+      777,
+    );
+
+    expect(report.teams[0]).toContain('alliance:1');
+    expect(report.teams[1]).toContain('alliance:2');
+    expect(report.teams.flat()).toContain('corporation:3');
+    expect(report.teams.flat()).toHaveLength(3);
+  });
+
+  it('splits from scratch when a saved team would be left empty', async () => {
+    data.getBattleRaw.mockResolvedValue(
+      raw(
+        [unit('alliance:5', 4), unit('alliance:6', 3)],
+        [{ a: 'alliance:5', b: 'alliance:6', weight: 10 }],
+      ),
+    );
+
+    const report = await updateBattleReport(
+      'abcDEF1234',
+      NEW_INPUT,
+      undefined,
+      NOW,
+      777,
+    );
+
+    expect(report.teams).toEqual([['alliance:5'], ['alliance:6']]);
+  });
+
   it('is BAD_USER_INPUT for a unit that is not in the report', async () => {
     await expect(
-      updateBattleReportTeams(
+      updateBattleReport(
         'abcDEF1234',
+        INPUT,
         [['alliance:1'], ['alliance:2', 'alliance:99']],
+        NOW,
         777,
       ),
     ).rejects.toMatchObject({
@@ -288,7 +337,7 @@ describe('updateBattleReportTeams', () => {
     const teams = [['alliance:1'], ['alliance:2'], ['alliance:9']];
 
     await expect(
-      updateBattleReportTeams('abcDEF1234', teams, 777),
+      updateBattleReport('abcDEF1234', INPUT, teams, NOW, 777),
     ).resolves.toMatchObject({ teams });
   });
 
@@ -298,13 +347,13 @@ describe('updateBattleReportTeams', () => {
     );
 
     await expect(
-      updateBattleReportTeams('abcDEF1234', THREE, 777),
+      updateBattleReport('abcDEF1234', INPUT, THREE, NOW, 777),
     ).resolves.toMatchObject({ teams: THREE });
   });
 
   it('is FORBIDDEN for another character', async () => {
     await expect(
-      updateBattleReportTeams('abcDEF1234', THREE, 778),
+      updateBattleReport('abcDEF1234', INPUT, THREE, NOW, 778),
     ).rejects.toMatchObject({ extensions: { code: 'FORBIDDEN' } });
     expect(prisma.battleReport.update).not.toHaveBeenCalled();
   });
@@ -315,26 +364,34 @@ describe('updateBattleReportTeams', () => {
       creator_character_id: null,
     });
     await expect(
-      updateBattleReportTeams('abcDEF1234', THREE, 777),
+      updateBattleReport('abcDEF1234', INPUT, THREE, NOW, 777),
     ).rejects.toMatchObject({ extensions: { code: 'FORBIDDEN' } });
   });
 
   it('is NOT_FOUND for an unknown or malformed id', async () => {
     prisma.battleReport.findUnique.mockResolvedValue(null);
     await expect(
-      updateBattleReportTeams('abcDEF1234', THREE, 777),
+      updateBattleReport('abcDEF1234', INPUT, THREE, NOW, 777),
     ).rejects.toMatchObject({ extensions: { code: 'NOT_FOUND' } });
     await expect(
-      updateBattleReportTeams('short', THREE, 777),
+      updateBattleReport('short', INPUT, THREE, NOW, 777),
     ).rejects.toMatchObject({ extensions: { code: 'NOT_FOUND' } });
   });
 
   it('is BAD_USER_INPUT for teams that break the rules', async () => {
     await expect(
-      updateBattleReportTeams('abcDEF1234', [['alliance:1']], 777),
+      updateBattleReport('abcDEF1234', INPUT, [['alliance:1']], NOW, 777),
     ).rejects.toMatchObject({ extensions: { code: 'BAD_USER_INPUT' } });
     expect(prisma.battleReport.update).not.toHaveBeenCalled();
     expect(list.invalidateBattleReportListPage).not.toHaveBeenCalled();
+  });
+
+  it('is BAD_USER_INPUT for ranges outside the kill limits, before any write', async () => {
+    data.countBattleKills.mockResolvedValue(0);
+    await expect(
+      updateBattleReport('abcDEF1234', NEW_INPUT, THREE, NOW, 777),
+    ).rejects.toMatchObject({ extensions: { code: 'BAD_USER_INPUT' } });
+    expect(prisma.battleReport.update).not.toHaveBeenCalled();
   });
 });
 
@@ -375,8 +432,8 @@ describe('createBattleReport totals', () => {
       raw([{ ...unit('alliance:1', 2), iskLost: 500 }]),
     );
     await createBattleReport(INPUT, NOW, 777);
-    const { create } = prisma.battleReport.upsert.mock.calls[0][0];
-    expect(create).toMatchObject({
+    const { data: row } = prisma.battleReport.create.mock.calls[0][0];
+    expect(row).toMatchObject({
       kills: 3,
       pilots: 0,
       isk_destroyed: 500,
@@ -387,9 +444,11 @@ describe('createBattleReport totals', () => {
 
 describe('syncBattleReportStats', () => {
   it('writes the totals in one update that skips unchanged rows', async () => {
-    await syncBattleReportStats('abcDEF1234', raw([]));
+    await syncBattleReportStats('abcDEF1234', HASH, raw([]));
     expect(prisma.$executeRaw).toHaveBeenCalledTimes(1);
     const sql = (prisma.$executeRaw.mock.calls[0][0] as string[]).join('?');
+    // A read that began before an edit must not write the old ranges' totals.
+    expect(sql).toMatch(/ranges_hash = \?/);
     expect(sql).toMatch(/IS DISTINCT FROM/);
     expect(sql).toMatch(/unit_ships IS DISTINCT FROM/);
   });
@@ -397,7 +456,7 @@ describe('syncBattleReportStats', () => {
   it('does not fail the read when the write fails', async () => {
     prisma.$executeRaw.mockRejectedValueOnce(new Error('lock timeout'));
     await expect(
-      syncBattleReportStats('abcDEF1234', raw([])),
+      syncBattleReportStats('abcDEF1234', HASH, raw([])),
     ).resolves.toBeUndefined();
   });
 });
