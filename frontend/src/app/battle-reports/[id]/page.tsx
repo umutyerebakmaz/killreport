@@ -78,7 +78,7 @@ function RangesEditor({
   teams: Teams;
   teamsChanged: boolean;
   onSaved: (teams: Teams) => void;
-  /** Buttons beside the form's own, or beside Log in: Add team. */
+  /** Beside the form's buttons, or beside Log in: Add team, Undo and its note. */
   extraActions?: ReactNode;
 }) {
   const { user, isLoading } = useAuth();
@@ -128,7 +128,7 @@ function RangesEditor({
     }
   };
 
-  // The creator's way out, apart from the rest at the toolbar's far end and
+  // The creator's way out, apart from the rest at the button row's far end and
   // in the danger red: deleting cannot be undone.
   const deleteControls = report.canEdit && (
     <span className="flex flex-wrap items-center gap-1 ml-auto">
@@ -188,17 +188,13 @@ function RangesEditor({
   if (isLoading) return null;
   if (!user) {
     return (
-      <div>
-        <div className="flex flex-wrap items-center gap-1 mb-3 empty:hidden">
-          {extraActions}
-        </div>
-        <div className="flex flex-wrap items-center gap-4 p-4 border border-white/10 bg-surface">
-          <p className="text-sm text-white">
-            Log in with EVE Online to change these ranges or save them as a
-            report of your own.
-          </p>
-          <AuthButton />
-        </div>
+      <div className="flex flex-wrap items-center gap-4 p-4 border border-white/10 bg-surface">
+        <p className="text-sm text-white">
+          Log in with EVE Online to change these ranges or save them as a report
+          of your own.
+        </p>
+        <AuthButton />
+        {extraActions}
       </div>
     );
   }
@@ -224,7 +220,7 @@ function RangesEditor({
   };
 
   return (
-    <div>
+    <div className="p-4 border border-white/10 bg-surface">
       {report.canEdit ? (
         <RangeRowsForm
           {...common}
@@ -241,7 +237,6 @@ function RangesEditor({
               {deleteControls}
             </>
           }
-          actionsAbove
         />
       ) : (
         <RangeRowsForm
@@ -250,7 +245,6 @@ function RangesEditor({
           submitting={creating}
           submitLabel="Create new BR"
           extraActions={extraActions}
-          actionsAbove
         />
       )}
     </div>
