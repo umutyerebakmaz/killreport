@@ -6,21 +6,25 @@ import { teamLetter, type FleetClass } from '@/utils/battleReport';
 import { formatPercent } from '@/utils/formatPercent';
 import { TEAM_SWATCH } from './teamColors';
 
+type Hull = ShipImageType & { group?: { name: string } | null };
+
 /**
  * What each team brought, by ship class: one row per class, one column per
- * team, a bar in the team's own colour as long as its pilots in that class.
- * Colour only ever names the team, as it does on the cards, so the classes
- * need no palette of their own; each class is pictured by its most flown
- * hull. Every bar shares one scale, so a column reads as a fleet and a row
- * as a match-up. A table under the bars, so a screen reader gets the numbers. Bars slide when a unit changes team
- * (200ms ease-out, as the team rows move). Nothing until a ship is placed.
+ * team. In each cell a bar in the team's own colour as long as its pilots in
+ * that class, and under it the hulls they flew, pictured with their count as
+ * the battle report list draws them. Colour only ever names the team, as it
+ * does on the cards, so the classes need no palette of their own. Every bar
+ * shares one scale, so a column reads as a fleet and a row as a match-up. A
+ * table, so a screen reader gets the numbers. Bars slide when a unit changes
+ * team (200ms ease-out, as the team rows move). Nothing until a ship is
+ * placed.
  */
 export default function FleetComposition({
   classes,
   max,
   teamPilots,
 }: {
-  classes: FleetClass<ShipImageType & { group?: { name: string } | null }>[];
+  classes: FleetClass<Hull>[];
   max: number;
   teamPilots: number[];
 }) {
@@ -32,7 +36,7 @@ export default function FleetComposition({
       <table className="w-full text-xs table-fixed tabular-nums">
         <thead>
           <tr className="text-left text-ink-faint">
-            <th scope="col" className="w-56 pb-2 font-normal">
+            <th scope="col" className="w-44 pb-2 font-normal">
               Ship class
             </th>
             {teamPilots.map((_, index) => (
@@ -48,26 +52,17 @@ export default function FleetComposition({
             ))}
           </tr>
         </thead>
-        <tbody>
+        <tbody className="divide-y divide-white/5">
           {classes.map((row) => (
             <tr key={row.name}>
               <th
                 scope="row"
-                className="py-1 pr-2 font-normal text-left text-ink-muted"
+                className="py-2 pr-2 font-normal text-left align-top truncate text-ink-muted"
               >
-                <span className="flex items-center min-w-0 gap-2">
-                  {/* The class shown by its most flown hull; Other mixes
-                      classes, so it keeps the space but no picture. */}
-                  {row.hull ? (
-                    <ShipImage shipType={row.hull} size={24} />
-                  ) : (
-                    <span aria-hidden className="size-6 shrink-0" />
-                  )}
-                  <span className="truncate">{row.name}</span>
-                </span>
+                {row.name}
               </th>
               {row.counts.map((count, index) => (
-                <td key={index} className="py-1 pl-4">
+                <td key={index} className="py-2 pl-4 align-top">
                   <Tooltip
                     className="flex! items-center gap-2 w-full!"
                     content={
@@ -90,6 +85,27 @@ export default function FleetComposition({
                       {count > 0 ? count : '-'}
                     </span>
                   </Tooltip>
+                  {row.hulls[index].length > 0 && (
+                    <ul
+                      aria-label={`Team ${teamLetter(index)} ${row.name} hulls`}
+                      className="flex flex-wrap gap-1 mt-2"
+                    >
+                      {row.hulls[index].map(({ hull, pilots }) => (
+                        <li key={hull.id}>
+                          <Tooltip
+                            content={`${pilots} x ${hull.name}`}
+                            position="top"
+                          >
+                            <ShipImage shipType={hull} size={32}>
+                              <span className="absolute bottom-0 right-0 z-20 px-0.5 text-[10px] leading-3 text-gray-200 bg-black">
+                                {pilots}
+                              </span>
+                            </ShipImage>
+                          </Tooltip>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </td>
               ))}
             </tr>

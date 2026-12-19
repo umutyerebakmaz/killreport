@@ -378,76 +378,98 @@ export function shipsByTeam<S extends HullLike>(
 
 type FleetHull = { id: number; group?: { name: string } | null };
 
+export interface FleetHullCount<S> {
+  hull: S;
+  pilots: number;
+}
+
 export interface FleetClass<S extends FleetHull = FleetHull> {
   name: string;
   /** Pilots of this class on each team, team A first. */
   counts: number[];
   total: number;
-  /** The class's most flown hull across every team, for its picture; none for Other. */
-  hull: S | null;
+  /** Each team's hulls of this class, the most flown first. */
+  hulls: FleetHullCount<S>[][];
 }
 
 /**
  * What each team brought, by ship class (the hull's group): pilots per class
- * per team, the class most flown across the fight first, each shown by its
- * most flown hull. Capsules are left out, as every pilot ends in one and they
- * say nothing of the fleet. Past the `top` classes the rest, and any hull
- * without a group, fold into Other, so the table never grows past top + 1
- * rows. `max` is the largest single cell, the length every bar is scaled
- * against.
+ * per team, the class most flown across the fight first, and under each class
+ * every team's hulls of it. Capsules are left out, as every pilot ends in one
+ * and they say nothing of the fleet. Past the `top` classes the rest, and any
+ * hull without a group, fold into Other, so the table never grows past
+ * top + 1 rows. `max` is the largest single cell, the length every bar is
+ * scaled against.
  */
 export function fleetComposition<S extends FleetHull>(
   teams: { shipTypeId: number; pilots: number; shipType?: S | null }[][],
   top = 8,
 ): { classes: FleetClass<S>[]; max: number; teamPilots: number[] } {
-  const byName = new Map<
-    string,
-    { counts: number[]; hulls: Map<number, { hull: S; pilots: number }> }
-  >();
+  /** One class as it is gathered: per team, hull id -> its pilots. */
+  type Gathering = {
+    counts: number[];
+    hulls: Map<number, FleetHullCount<S>>[];
+  };
+  const gathering = (): Gathering => ({
+    counts: teams.map(() => 0),
+    hulls: teams.map(() => new Map()),
+  });
+  const add = (
+    into: Gathering,
+    index: number,
+    hull: S | null,
+    pilots: number,
+  ) => {
+    into.counts[index] += pilots;
+    if (!hull) return;
+    const seen = into.hulls[index].get(hull.id);
+    if (seen) seen.pilots += pilots;
+    else into.hulls[index].set(hull.id, { hull, pilots });
+  };
+
+  const byName = new Map<string, Gathering>();
+  const other = gathering();
   const teamPilots = teams.map(() => 0);
-  const other = teams.map(() => 0);
   teams.forEach((ships, index) => {
     for (const ship of ships) {
       if (isCapsule(ship.shipTypeId)) continue;
       teamPilots[index] += ship.pilots;
-      const hull = ship.shipType;
+      const hull = ship.shipType ?? null;
       const name = hull?.group?.name;
-      if (!hull || !name) {
-        other[index] += ship.pilots;
+      if (!name) {
+        add(other, index, hull, ship.pilots);
         continue;
       }
-      const entry = byName.get(name) ?? {
-        counts: teams.map(() => 0),
-        hulls: new Map(),
-      };
-      entry.counts[index] += ship.pilots;
-      const flown = entry.hulls.get(hull.id);
-      if (flown) flown.pilots += ship.pilots;
-      else entry.hulls.set(hull.id, { hull, pilots: ship.pilots });
+      const entry = byName.get(name) ?? gathering();
+      add(entry, index, hull, ship.pilots);
       byName.set(name, entry);
     }
   });
+
   const sum = (counts: number[]) => counts.reduce((a, b) => a + b, 0);
-  const sorted = [...byName.entries()]
-    .map(([name, { counts, hulls }]) => ({
-      name,
-      counts,
-      total: sum(counts),
-      hull: [...hulls.values()].reduce((best, next) =>
-        next.pilots > best.pilots ? next : best,
-      ).hull as S | null,
-    }))
-    .sort((x, y) => y.total - x.total || x.name.localeCompare(y.name));
-  const classes = sorted.slice(0, top);
-  for (const rest of sorted.slice(top))
-    rest.counts.forEach((count, index) => (other[index] += count));
-  if (sum(other) > 0)
-    classes.push({
-      name: 'Other',
-      counts: other,
-      total: sum(other),
-      hull: null,
+  const sorted = [...byName.entries()].sort(
+    ([x, a], [y, b]) => sum(b.counts) - sum(a.counts) || x.localeCompare(y),
+  );
+  for (const [, rest] of sorted.slice(top))
+    rest.hulls.forEach((hulls, index) => {
+      for (const { hull, pilots } of hulls.values())
+        add(other, index, hull, pilots);
     });
+  const finish = (
+    name: string,
+    { counts, hulls }: Gathering,
+  ): FleetClass<S> => ({
+    name,
+    counts,
+    total: sum(counts),
+    hulls: hulls.map((team) =>
+      [...team.values()].sort((x, y) => y.pilots - x.pilots),
+    ),
+  });
+  const classes = sorted
+    .slice(0, top)
+    .map(([name, entry]) => finish(name, entry));
+  if (sum(other.counts) > 0) classes.push(finish('Other', other));
   const max = Math.max(0, ...classes.flatMap((row) => row.counts));
   return { classes, max, teamPilots };
 }

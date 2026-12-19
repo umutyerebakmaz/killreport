@@ -676,6 +676,11 @@ describe('fleetComposition', () => {
       group: group === null ? null : { name: group },
     },
   });
+  /** Each team's hulls of a class as [id, pilots]. */
+  const flown = (row: {
+    hulls: { hull: { id: number }; pilots: number }[][];
+  }) =>
+    row.hulls.map((team) => team.map(({ hull, pilots }) => [hull.id, pilots]));
 
   it('counts pilots per ship class per team, the biggest class first', () => {
     const result = fleetComposition([
@@ -683,22 +688,34 @@ describe('fleetComposition', () => {
       [hull(3, 'Heavy Assault Cruiser', 4), hull(4, 'Interdictor', 1)],
     ]);
     expect(
-      result.classes.map(({ name, counts, total, hull }) => [
-        name,
-        counts,
-        total,
-        hull?.id,
-      ]),
+      result.classes.map(({ name, counts, total }) => [name, counts, total]),
     ).toEqual([
-      ['Heavy Assault Cruiser', [10, 4], 14, 2],
-      ['Logistics', [3, 0], 3, 1],
-      ['Interdictor', [0, 1], 1, 4],
+      ['Heavy Assault Cruiser', [10, 4], 14],
+      ['Logistics', [3, 0], 3],
+      ['Interdictor', [0, 1], 1],
     ]);
     expect(result.max).toBe(10);
     expect(result.teamPilots).toEqual([13, 5]);
   });
 
-  it('leaves capsules out and folds the long tail into Other', () => {
+  it("lists each team's hulls under their class, the most flown first", () => {
+    const [hac] = fleetComposition([
+      [
+        hull(2, 'Heavy Assault Cruiser', 4),
+        hull(5, 'Heavy Assault Cruiser', 6),
+      ],
+      [hull(2, 'Heavy Assault Cruiser', 1)],
+    ]).classes;
+    expect(flown(hac)).toEqual([
+      [
+        [5, 6],
+        [2, 4],
+      ],
+      [[2, 1]],
+    ]);
+  });
+
+  it('leaves capsules out and folds the long tail into Other, hulls and all', () => {
     const result = fleetComposition(
       [
         [
@@ -716,28 +733,11 @@ describe('fleetComposition', () => {
       ['B', 4],
       ['Other', 3],
     ]);
-  });
-});
-
-describe('fleetComposition hulls', () => {
-  const ship = (id: number, pilots: number) => ({
-    shipTypeId: id,
-    pilots,
-    shipType: { id, name: `Hull ${id}`, group: { name: 'Logistics' } },
-  });
-
-  it('shows a class by its most flown hull across every team', () => {
-    const [logi] = fleetComposition([
-      [ship(11, 3)],
-      [ship(12, 4), ship(11, 2)],
-    ]).classes;
-    expect(logi.hull?.id).toBe(11);
-  });
-
-  it('gives Other no hull of its own', () => {
-    const { classes } = fleetComposition([[ship(11, 1)]], 0);
-    expect(classes).toEqual([
-      { name: 'Other', counts: [1], total: 1, hull: null },
+    expect(flown(result.classes[2])).toEqual([
+      [
+        [3, 2],
+        [4, 1],
+      ],
     ]);
   });
 });
