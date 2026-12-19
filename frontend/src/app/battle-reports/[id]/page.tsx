@@ -295,12 +295,16 @@ function ReportView({ report }: { report: Report }) {
           role="tabpanel"
           id="report-panel"
           aria-labelledby={`report-tab-${tab}`}
-          className="bg-surface"
+          // Pilots stands in team columns apart, as the team cards above
+          // do: each column its own ground, so the panel has none.
+          className={tab === 'pilots' ? '' : 'bg-surface'}
         >
           {tab === 'pilots' && (
-            <div className={`grid ${grid} md:divide-x md:divide-white/10`}>
+            <div className={`grid gap-4 ${grid}`}>
               {pilots.map((rows, index) => (
-                <PilotsTab key={index} pilots={rows} />
+                <div key={index} className="border border-white/10 bg-surface">
+                  <PilotsTab pilots={rows} />
+                </div>
               ))}
             </div>
           )}
