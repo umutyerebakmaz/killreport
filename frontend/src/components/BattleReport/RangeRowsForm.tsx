@@ -417,10 +417,10 @@ export default function RangeRowsForm({
               type="button"
               onClick={() => removeRow(row.key)}
               disabled={rows.length === 1}
-              className="button button-ghost button-icon"
+              className="mb-2 button button-ghost p-1 justify-self-start"
               aria-label="Remove row"
             >
-              <XMarkIcon className="w-5 h-5" />
+              <XMarkIcon className="w-4 h-4" />
             </button>
             {shownPreview?.ranges[index] && (
               <RowPreview row={shownPreview.ranges[index]} />
