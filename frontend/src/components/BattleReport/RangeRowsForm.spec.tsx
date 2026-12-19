@@ -34,12 +34,12 @@ describe('RangeRowsForm', () => {
     renderForm();
     expect(screen.getByText('Jita')).toBeTruthy();
     expect(screen.getByText('The Forge')).toBeTruthy();
-    expect(
-      screen.getByRole('button', { name: /start \(utc\)/i }).textContent,
-    ).toBe('Dec 8, 2026 12:00');
-    expect(
-      screen.getByRole('button', { name: /end \(utc\)/i }).textContent,
-    ).toBe('Dec 8, 2026 13:30');
+    expect(screen.getByRole('button', { name: /^start\b/i }).textContent).toBe(
+      'Dec 8, 2026 12:00',
+    );
+    expect(screen.getByRole('button', { name: /^end\b/i }).textContent).toBe(
+      'Dec 8, 2026 13:30',
+    );
   });
 
   it('adds rows with + and disables it at 10 rows', () => {
@@ -84,9 +84,7 @@ describe('RangeRowsForm', () => {
     renderForm({ onSubmit, initial: [{ ...initialRow, end: '' }] });
     fireEvent.click(screen.getByRole('button', { name: /create/i }));
     expect(onSubmit).not.toHaveBeenCalled();
-    expect(screen.getByRole('alert').textContent).toMatch(
-      /date and time \(UTC\)/,
-    );
+    expect(screen.getByRole('alert').textContent).toMatch(/date and time\./);
   });
 
   it('does not submit a row without a system', () => {
@@ -121,11 +119,10 @@ describe('RangeRowsForm, new rows and actions', () => {
     fireEvent.click(addButton());
     const second = rows()[1];
     expect(
-      within(second).getByRole('button', { name: /start \(utc\)/i })
-        .textContent,
+      within(second).getByRole('button', { name: /^start\b/i }).textContent,
     ).toMatch(/Dec 8, 2026 12:00/);
     expect(
-      within(second).getByRole('button', { name: /end \(utc\)/i }).textContent,
+      within(second).getByRole('button', { name: /^end\b/i }).textContent,
     ).toMatch(/Dec 8, 2026 13:30/);
     expect(
       within(second).getByRole('textbox', { name: /solar system/i }),

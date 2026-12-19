@@ -26,12 +26,14 @@ function splitIso(iso: string): { date: string; time: string } {
 function DateTimeField({
   id,
   label,
+  labelClassName,
   date,
   time,
   onChange,
 }: {
   id: string;
   label: string;
+  labelClassName: string;
   date: string;
   time: string;
   onChange: (next: { date: string; time: string }) => void;
@@ -41,7 +43,7 @@ function DateTimeField({
       <label
         htmlFor={id}
         id={`${id}-label`}
-        className="block mb-1 text-xs font-medium text-ink-muted"
+        className={`block mb-1 text-xs font-medium text-ink-muted ${labelClassName}`}
       >
         {label}
       </label>
@@ -167,24 +169,24 @@ function SystemPicker({
 
   if (systemId !== null) {
     return (
-      <span className="chip">
-        <span className="font-medium truncate">
+      // Same ground and height as the date fields beside it, so the row
+      // stays level once a system is picked.
+      <div className="flex items-center w-full gap-2 py-2 pl-3 pr-2 text-sm bg-white/5 sm:leading-6">
+        <span className="text-white truncate">
           {systemName || `System ${systemId}`}
         </span>
         {systemRegion && (
-          <span className="text-sm text-ink-muted truncate">
-            {systemRegion}
-          </span>
+          <span className="text-ink-muted truncate">{systemRegion}</span>
         )}
         <button
           type="button"
           onClick={() => onSelect(null, '', '')}
-          className="button button-ghost p-1"
+          className="ml-auto button button-ghost p-1"
           aria-label="Change solar system"
         >
           <XMarkIcon className="w-4 h-4" />
         </button>
-      </span>
+      </div>
     );
   }
 
@@ -302,9 +304,7 @@ export default function RangeRowsForm({
       const start = displayToIso(`${row.start.date} ${row.start.time}`);
       const end = displayToIso(`${row.end.date} ${row.end.time}`);
       if (!start || !end) {
-        setValidationError(
-          `${label}: enter a start and end date and time (UTC).`,
-        );
+        setValidationError(`${label}: enter a start and end date and time.`);
         return null;
       }
       values.push({ systemId: row.systemId, start, end });
@@ -335,58 +335,64 @@ export default function RangeRowsForm({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
-      {rows.map((row, index) => (
-        <div
-          key={row.key}
-          role="group"
-          aria-label={`Range ${index + 1}`}
-          className="grid items-end gap-3 md:grid-cols-[1.5fr_1fr_1fr_auto]"
-        >
-          <div>
-            <label
-              htmlFor={`range-system-${row.key}`}
-              className="block mb-1 text-xs font-medium text-ink-muted"
-            >
-              Solar system
-            </label>
-            <SystemPicker
-              id={`range-system-${row.key}`}
-              systemId={row.systemId}
-              systemName={row.systemName}
-              systemRegion={row.systemRegion}
-              onSelect={(systemId, systemName, systemRegion) =>
-                update(row.key, { systemId, systemName, systemRegion })
-              }
-            />
-          </div>
-          <DateTimeField
-            id={`range-start-${row.key}`}
-            label="Start (UTC)"
-            date={row.start.date}
-            time={row.start.time}
-            onChange={(patch) => update(row.key, { start: patch })}
-          />
-          <DateTimeField
-            id={`range-end-${row.key}`}
-            label="End (UTC)"
-            date={row.end.date}
-            time={row.end.time}
-            onChange={(patch) => update(row.key, { end: patch })}
-          />
-          <button
-            type="button"
-            onClick={() => removeRow(row.key)}
-            disabled={rows.length === 1}
-            className="button button-ghost button-icon"
-            aria-label="Remove row"
+      {rows.map((row, index) => {
+        // Wide rows line up under the first row's labels; stacked rows keep their own.
+        const labelClassName = index > 0 ? 'md:sr-only' : '';
+        return (
+          <div
+            key={row.key}
+            role="group"
+            aria-label={`Range ${index + 1}`}
+            className="grid items-end gap-3 md:grid-cols-[1.5fr_1fr_1fr_auto]"
           >
-            <XMarkIcon className="w-5 h-5" />
-          </button>
-          {shownPreview?.ranges[index] && (
-            <RowPreview row={shownPreview.ranges[index]} />
-          )}
-        </div>
-      ))}
+            <div>
+              <label
+                htmlFor={`range-system-${row.key}`}
+                className={`block mb-1 text-xs font-medium text-ink-muted ${labelClassName}`}
+              >
+                Solar system
+              </label>
+              <SystemPicker
+                id={`range-system-${row.key}`}
+                systemId={row.systemId}
+                systemName={row.systemName}
+                systemRegion={row.systemRegion}
+                onSelect={(systemId, systemName, systemRegion) =>
+                  update(row.key, { systemId, systemName, systemRegion })
+                }
+              />
+            </div>
+            <DateTimeField
+              id={`range-start-${row.key}`}
+              label="Start"
+              labelClassName={labelClassName}
+              date={row.start.date}
+              time={row.start.time}
+              onChange={(patch) => update(row.key, { start: patch })}
+            />
+            <DateTimeField
+              id={`range-end-${row.key}`}
+              label="End"
+              labelClassName={labelClassName}
+              date={row.end.date}
+              time={row.end.time}
+              onChange={(patch) => update(row.key, { end: patch })}
+            />
+            <button
+              type="button"
+              onClick={() => removeRow(row.key)}
+              disabled={rows.length === 1}
+              className="button button-ghost button-icon"
+              aria-label="Remove row"
+            >
+              <XMarkIcon className="w-5 h-5" />
+            </button>
+            {shownPreview?.ranges[index] && (
+              <RowPreview row={shownPreview.ranges[index]} />
+            )}
+          </div>
+        );
+      })}
 
       {shownPreview && shownPreview.killCount > 5000 && (
         <p className="text-sm text-red-400">
