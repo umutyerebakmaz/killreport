@@ -156,9 +156,12 @@ updateBattleReport(
   sahip aralıkları, takımları ya da ikisini birden değiştirip tek seferde
   kaydeder; kaydedilmemiş takım değişikliği kaybolmaz. `ranges` her zaman
   gönderilir (değişmediyse mevcut aralıklar). `teams` gönderilirse
-  `teamsProblem` kuralıyla ve yeni aralıkların birimlerine karşı doğrulanır
-  (bugünkü `updateBattleReportTeams` kontrolü) ve olduğu gibi kaydedilir;
-  gönderilmezse aşağıdaki yeniden yazma kuralı uygulanır.
+  `teamsProblem` kuralıyla doğrulanır, sonra kaydedilmiş yerleşim gibi
+  `resolveTeams` ile yeni aralıklara taşınır: yeni birimler yerleşir, savaşta
+  olmayanlar (ve ekrandaki eski birimler) düşer, boşalan takım gider, ikiden az
+  takım kalırsa sıfırdan bölünür _(review bulgusu, 2026-12-19: olduğu gibi
+  kaydetmek listede yeni birimleri kaçırıyordu)_. Gönderilmezse aşağıdaki
+  kural uygulanır.
 - `updateBattleReportTeams` ve sayfadaki ayrı "Save teams" düğmesi kalkar
   _(benim kararım: tek çağıran bizim frontend)_.
 
