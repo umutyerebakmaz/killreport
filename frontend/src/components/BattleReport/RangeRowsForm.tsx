@@ -143,7 +143,7 @@ function RowPreview({
           />
         )}
         {system.systemRegion && (
-          <span className="text-ink-muted truncate">{system.systemRegion}</span>
+          <span className="text-blue-400 truncate">{system.systemRegion}</span>
         )}
       </div>
       <p
@@ -210,7 +210,7 @@ function SystemPicker({
           <SecurityStatus securityStatus={systemSecurity} size="inherit" />
         )}
         {systemRegion && (
-          <span className="text-ink-muted truncate">{systemRegion}</span>
+          <span className="text-blue-400 truncate">{systemRegion}</span>
         )}
         <button
           type="button"
@@ -261,7 +261,7 @@ function SystemPicker({
                 </span>
               )}
               {system.constellation?.region?.name && (
-                <span className="ml-2 text-sm text-ink-muted">
+                <span className="ml-2 text-sm text-blue-400">
                   {system.constellation.region.name}
                 </span>
               )}
