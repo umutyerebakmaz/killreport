@@ -2,13 +2,7 @@
 
 import type { EChartsType } from 'echarts';
 import dynamic from 'next/dynamic';
-import {
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import {
   formatDamage,
@@ -29,6 +23,7 @@ import EveImage from '@/components/ui/EveImage';
 import ShipImage, {
   type ShipImageType,
 } from '@/components/ShipImage/ShipImage';
+import { createTipStore, TipLayer } from './chartTip';
 import { TEAM_HEX } from './teamColors';
 
 // ECharts cannot render on the server; the growth charts load it the same way.
@@ -342,7 +337,10 @@ export default function TimelineChart({
   resetSignal,
 }: TimelineChartProps) {
   const chart = useRef<EChartsType | null>(null);
-  const [tip] = useState(createTipStore);
+  const [tip] = useState(() =>
+    // The box is w-60 and about its tallest height, for placing it.
+    createTipStore<TimelineChartLoss>({ width: 240, height: 190 }),
+  );
   const first = losses[0]?.at ?? 0;
   const last = losses[losses.length - 1]?.at ?? 0;
   // Memoised with the option below: a new option object every render would,
@@ -564,7 +562,7 @@ export default function TimelineChart({
         }}
         style={{ height: 220 + laneHeight * teamCount + 64, width: '100%' }}
       />
-      <TipLayer tip={tip} />
+      <TipLayer tip={tip}>{(loss) => <LossTooltip loss={loss} />}</TipLayer>
     </div>
   );
 }
@@ -574,108 +572,4 @@ interface ChartPointerEvent {
   seriesName?: string;
   dataIndex: number;
   event: { offsetX: number; offsetY: number };
-}
-
-/** The tooltip's box, w-60 and about its tallest height, for placing it. */
-const TIP_WIDTH = 240;
-const TIP_HEIGHT = 190;
-const TIP_GAP = 12;
-
-type TipStore = ReturnType<typeof createTipStore>;
-
-/**
- * The hovered loss and where the tooltip sits, kept out of React state. A
- * state update on every pointer move re-rendered the whole chart, and
- * echarts-for-react deep-compares its option on each render: the tooltip lagged
- * and frames dropped. Here only a change of loss renders anything, and only
- * the tooltip; the position is written to the node's transform, once a frame.
- */
-function createTipStore() {
-  let loss: TimelineChartLoss | null = null;
-  let node: HTMLDivElement | null = null;
-  let x = 0;
-  let y = 0;
-  let frame = 0;
-  // True from a show until the first placement: that one jumps, the rest glide.
-  let opening = false;
-  const listeners = new Set<() => void>();
-  const notify = () => listeners.forEach((listener) => listener());
-
-  // Beside the pointer, flipped to its left or above it near the chart's
-  // right or bottom edge so it never leaves the chart.
-  const place = () => {
-    frame = 0;
-    const box = node?.parentElement;
-    if (!node || !box) return;
-    const left =
-      x + TIP_GAP + TIP_WIDTH > box.clientWidth
-        ? x - TIP_GAP - TIP_WIDTH
-        : x + TIP_GAP;
-    const top =
-      y + TIP_GAP + TIP_HEIGHT > box.clientHeight
-        ? y - TIP_GAP - TIP_HEIGHT
-        : y + TIP_GAP;
-    // A tooltip that has just opened goes straight to the pointer; one that
-    // is already up glides there, eased as ECharts eases its own (the
-    // transition is on TipLayer's class), so pointer jitter is smoothed out.
-    if (opening) node.style.transition = 'none';
-    // Whole pixels, and a 2D translate with no will-change: a fractional
-    // offset on a layer of its own blurred the text and the pictures.
-    node.style.transform = `translate(${Math.round(Math.max(0, left))}px, ${Math.round(Math.max(0, top))}px)`;
-    if (opening) {
-      void node.offsetWidth; // commit the jump before the transition returns
-      node.style.transition = '';
-      opening = false;
-    }
-  };
-
-  return {
-    subscribe: (listener: () => void) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    snapshot: () => loss,
-    attach: (element: HTMLDivElement | null) => {
-      node = element;
-      if (element) place();
-    },
-    show: (next: TimelineChartLoss) => {
-      if (loss === next) return;
-      if (!loss) opening = true;
-      loss = next;
-      notify();
-    },
-    move: (nextX: number, nextY: number) => {
-      if (!loss) return;
-      x = nextX;
-      y = nextY;
-      if (!frame) frame = requestAnimationFrame(place);
-    },
-    hide: () => {
-      if (!loss) return;
-      loss = null;
-      notify();
-    },
-  };
-}
-
-/** The tooltip, re-rendered only when the hovered loss changes. */
-function TipLayer({ tip }: { tip: TipStore }) {
-  const loss = useSyncExternalStore(tip.subscribe, tip.snapshot, () => null);
-  const node = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    tip.attach(node.current);
-    return () => tip.attach(null);
-  }, [tip]);
-  return (
-    <div
-      ref={node}
-      role="tooltip"
-      hidden={!loss}
-      // ECharts' own tooltip easing: 0.4s, fast then settling.
-      className="absolute top-0 left-0 z-30 pointer-events-none transition-transform duration-400 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none"
-    >
-      {loss && <LossTooltip loss={loss} />}
-    </div>
-  );
 }
