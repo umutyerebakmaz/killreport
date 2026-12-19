@@ -457,6 +457,40 @@ describe('getBattleRaw', () => {
     ]);
   });
 
+  it('credits a kill to every range it falls in, for the unmerged preview rows', async () => {
+    // Two preview rows as typed: the same system, overlapping. Saved reports
+    // merge these; the Analyze step must count each row on its own.
+    const ranges: BattleRange[] = [
+      {
+        systemId: 30002187,
+        start: new Date('2026-12-08T09:00:00.000Z'),
+        end: new Date('2026-12-08T10:00:00.000Z'),
+      },
+      {
+        systemId: 30002187,
+        start: new Date('2026-12-08T09:30:00.000Z'),
+        end: new Date('2026-12-08T10:30:00.000Z'),
+      },
+    ];
+    answer(
+      [
+        kill(1, { time: '2026-12-08T09:10:00.000Z', value: 100 }),
+        kill(2, { time: '2026-12-08T09:40:00.000Z', value: 200 }),
+      ],
+      [attacker(2, { character_id: 90000001 })],
+    );
+
+    const raw = await getBattleRaw(ranges, NOW);
+
+    expect(raw.killCount).toBe(2);
+    expect(
+      raw.ranges.map((r) => [r.killCount, r.iskLost, r.pilotCount]),
+    ).toEqual([
+      [2, 300, 3],
+      [1, 200, 2],
+    ]);
+  });
+
   it('serves from cache', async () => {
     const cached = { killCount: 7 };
     redis.get.mockResolvedValueOnce(JSON.stringify(cached));

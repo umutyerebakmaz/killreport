@@ -232,14 +232,14 @@ function aggregate(
       time: string;
       victimUnit: string;
       attackerUnits: Set<string>;
-      /** Index of the range the kill falls in; -1 when none does. */
-      range: number;
+      /** Indexes of the ranges the kill falls in; empty when none does. */
+      ranges: number[];
     }
   >();
   const losses: BattleLoss[] = [];
 
-  // Ranges come canonical: one system's ranges never overlap, so a kill falls
-  // in at most one of them.
+  // A saved report's ranges are canonical and never overlap, but the Analyze
+  // step's rows are as typed: a kill counts in every range it falls in.
   const perRange = ranges.map(() => ({
     killCount: 0,
     pilots: new Set<number>(),
@@ -247,14 +247,18 @@ function aggregate(
     firstKillAt: null as string | null,
     lastKillAt: null as string | null,
   }));
-  const rangeOf = (systemId: number, time: string) => {
+  const rangesOf = (systemId: number, time: string) => {
     const at = Date.parse(time);
-    return ranges.findIndex(
-      (r) =>
+    const found: number[] = [];
+    ranges.forEach((r, i) => {
+      if (
         r.systemId === systemId &&
         at >= r.start.getTime() &&
-        at < r.end.getTime(),
-    );
+        at < r.end.getTime()
+      )
+        found.push(i);
+    });
+    return found;
   };
 
   for (const row of killRows) {
@@ -267,15 +271,15 @@ function aggregate(
     const unitKey = unitKeyOf(characterId, corporationId, allianceId);
     if (unitKey === null) continue; // a rat; the query already drops these
 
-    const range = rangeOf(num(row.solar_system_id), row.time);
+    const inRanges = rangesOf(num(row.solar_system_id), row.time);
     kills.set(killmailId, {
       time: row.time,
       victimUnit: unitKey,
       attackerUnits: new Set(),
-      range,
+      ranges: inRanges,
     });
-    const totals = perRange[range];
-    if (totals) {
+    for (const index of inRanges) {
+      const totals = perRange[index];
       totals.killCount += 1;
       totals.iskLost += value;
       if (totals.firstKillAt === null || row.time < totals.firstKillAt)
@@ -341,7 +345,7 @@ function aggregate(
     kill.attackerUnits.add(unitKey);
 
     if (characterId === null) continue; // a structure: damage only
-    perRange[kill.range]?.pilots.add(characterId);
+    for (const index of kill.ranges) perRange[index].pilots.add(characterId);
     const shipTypeId = numOrNull(row.ship_type_id) ?? 0;
     ship(unitKey, shipTypeId).pilotIds.add(characterId);
     const pilot = touchPilot(

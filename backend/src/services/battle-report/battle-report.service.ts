@@ -237,9 +237,8 @@ export function resolveTeams(saved: Teams, raw: BattleRaw): Teams {
  * Saves a report's ranges and teams, for its creator only: one Update for
  * whatever the owner changed. A report saved before ownership existed has no
  * creator and cannot be edited. The ranges are checked as on create. Teams
- * sent are checked against the fight's units and saved as they are; with no
- * teams, the saved placement is carried over to the new data (resolveTeams),
- * and split from scratch when that would leave a team empty. The totals the
+ * sent are checked for shape, then carried over to the new data with
+ * resolveTeams, as the saved placement is when none are sent. The totals the
  * list shows are rewritten with the ranges, and the list page is cleared.
  */
 export async function updateBattleReport(
@@ -267,21 +266,17 @@ export async function updateBattleReport(
   const raw = await getBattleRaw(ranges, now);
   const stored = toStored(row);
 
+  // The list reads the teams column as stored, so it has to follow the new
+  // ranges here rather than only on the report page. Teams sent were moved
+  // on screen against the old ranges: units the new ranges bring are placed,
+  // units no longer in the fight (and any stray key) drop out, and a team
+  // left empty goes. Without teams the saved placement is carried over the
+  // same way, and the teams are split anew when one would be left empty.
   let nextTeams: Teams;
   if (teams) {
-    // Only units of this fight: the ones in its killmails now, and saved ones
-    // that have since dropped out. Any other key would show on the public
-    // list but never on the report itself.
-    const known = new Set([
-      ...raw.units.map((u) => u.key),
-      ...stored.teams.flat(),
-    ]);
-    const stranger = teams.flat().find((key) => !known.has(key));
-    if (stranger) throw badInput(`Not in this report: ${stranger}`);
-    nextTeams = teams;
+    const carried = resolveTeams(teams, raw).filter((team) => team.length);
+    nextTeams = carried.length >= 2 ? carried : autoTeams(raw);
   } else {
-    // The list reads the teams column as stored, so it has to follow the new
-    // ranges here rather than only on the report page.
     const carried = resolveTeams(stored.teams, raw);
     nextTeams = teamsProblem(carried) ? autoTeams(raw) : carried;
   }

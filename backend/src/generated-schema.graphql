@@ -1689,9 +1689,10 @@ type Mutation {
   Saves a report's ranges and, when given, its teams, in one call. The
   ranges are checked as createBattleReport checks them. Teams given must be
   two to four, none empty, each unit on one team only, in team order (A
-  first), and hold only units of this fight; they are saved as given. Without
-  teams, the saved placement is carried over to the new ranges, and the teams
-  are split anew when that would leave one empty. Only the report's creator
+  first); they are then carried over to the new ranges: units the ranges
+  bring are placed, units no longer in the fight drop out, and a team left
+  empty goes. Without teams the saved placement is carried over the same way.
+  Fewer than two teams left means the teams are split anew. Only the report's creator
   may: fails with UNAUTHENTICATED without login, FORBIDDEN for anyone else and
   on reports saved before reports had a creator, NOT_FOUND for an unknown
   report and BAD_USER_INPUT for invalid ranges or teams.

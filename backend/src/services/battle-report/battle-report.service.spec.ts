@@ -313,32 +313,75 @@ describe('updateBattleReport', () => {
     expect(report.teams).toEqual([['alliance:5'], ['alliance:6']]);
   });
 
-  it('is BAD_USER_INPUT for a unit that is not in the report', async () => {
-    await expect(
-      updateBattleReport(
-        'abcDEF1234',
-        INPUT,
-        [['alliance:1'], ['alliance:2', 'alliance:99']],
-        NOW,
-        777,
-      ),
-    ).rejects.toMatchObject({
-      extensions: { code: 'BAD_USER_INPUT' },
-      message: expect.stringContaining('alliance:99'),
-    });
-    expect(prisma.battleReport.update).not.toHaveBeenCalled();
+  it('places units the new ranges bring into the teams sent', async () => {
+    // Teams moved on screen were resolved against the old ranges; a system
+    // added in the same Update brings alliance:7, which the list must show.
+    data.getBattleRaw.mockResolvedValue(
+      raw([
+        unit('alliance:1', 3),
+        unit('alliance:2', 2),
+        unit('corporation:3', 1),
+        unit('alliance:7', 2),
+      ]),
+    );
+
+    const report = await updateBattleReport(
+      'abcDEF1234',
+      NEW_INPUT,
+      THREE,
+      NOW,
+      777,
+    );
+
+    expect(report.teams.flat()).toContain('alliance:7');
+    expect(report.teams[2]).toContain('corporation:3');
   });
 
-  it('accepts a saved unit that is no longer in the data', async () => {
-    prisma.battleReport.findUnique.mockResolvedValue({
-      ...SAVED,
-      teams: [['alliance:1', 'alliance:9'], ['alliance:2']],
-    });
-    const teams = [['alliance:1'], ['alliance:2'], ['alliance:9']];
+  it('drops a unit that is not in the fight rather than refusing the save', async () => {
+    // A unit seen on screen before the ranges were narrowed, or any stray key:
+    // it never reaches the stored teams the public list reads.
+    const report = await updateBattleReport(
+      'abcDEF1234',
+      NEW_INPUT,
+      [['alliance:1'], ['alliance:2', 'alliance:99'], ['corporation:3']],
+      NOW,
+      777,
+    );
 
-    await expect(
-      updateBattleReport('abcDEF1234', INPUT, teams, NOW, 777),
-    ).resolves.toMatchObject({ teams });
+    expect(report.teams.flat()).not.toContain('alliance:99');
+    expect(report.teams).toEqual(THREE);
+  });
+
+  it('drops a team the new ranges empty, and splits anew below two', async () => {
+    data.getBattleRaw.mockResolvedValue(
+      raw(
+        [unit('alliance:1', 3), unit('alliance:2', 2)],
+        [{ a: 'alliance:1', b: 'alliance:2', weight: 5 }],
+      ),
+    );
+    const kept = await updateBattleReport(
+      'abcDEF1234',
+      NEW_INPUT,
+      THREE,
+      NOW,
+      777,
+    );
+    expect(kept.teams).toEqual([['alliance:1'], ['alliance:2']]);
+
+    data.getBattleRaw.mockResolvedValue(
+      raw(
+        [unit('alliance:5', 4), unit('alliance:6', 3)],
+        [{ a: 'alliance:5', b: 'alliance:6', weight: 10 }],
+      ),
+    );
+    const split = await updateBattleReport(
+      'abcDEF1234',
+      NEW_INPUT,
+      THREE,
+      NOW,
+      777,
+    );
+    expect(split.teams).toEqual([['alliance:5'], ['alliance:6']]);
   });
 
   it('still reports the save when clearing the list page fails', async () => {
