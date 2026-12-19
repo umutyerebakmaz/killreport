@@ -195,7 +195,7 @@ function SystemPicker({
       <input
         type="text"
         id={id}
-        aria-label="Solar system"
+        aria-label="Solar System"
         placeholder="Type at least 3 letters"
         value={search}
         onChange={(e) => setSearch(e.target.value)}
@@ -350,7 +350,7 @@ export default function RangeRowsForm({
                 htmlFor={`range-system-${row.key}`}
                 className={`block mb-1 text-xs font-medium text-ink-muted ${labelClassName}`}
               >
-                Solar system
+                Solar System
               </label>
               <SystemPicker
                 id={`range-system-${row.key}`}
