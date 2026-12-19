@@ -53,12 +53,15 @@ function Figure({
   tip,
   value,
   isk = false,
+  lost = false,
 }: {
   label: string;
   tip: string;
   value: string;
   /** An ISK figure, drawn in text-isk as every ISK figure in the app is. */
   isk?: boolean;
+  /** A loss, drawn in the destroyed red the killmail row uses for one. */
+  lost?: boolean;
 }) {
   return (
     <div>
@@ -67,7 +70,17 @@ function Figure({
           <span className="cursor-help">{label}</span>
         </Tooltip>
       </dt>
-      <dd className={isk ? 'font-medium text-isk' : 'text-white'}>{value}</dd>
+      <dd
+        className={
+          isk
+            ? 'font-medium text-isk'
+            : lost
+              ? 'font-medium text-destroyed'
+              : 'text-white'
+        }
+      >
+        {value}
+      </dd>
     </div>
   );
 }
@@ -114,6 +127,7 @@ export default function TeamCard({
           />
           <Figure
             label="ISK lost"
+            lost
             tip={FIGURE_TIPS.iskLost}
             value={formatISK(totals.iskLost)}
           />
@@ -185,8 +199,10 @@ export default function TeamCard({
                   )}
                 </div>
                 <div className="text-xs tabular-nums text-ink-faint">
-                  {formatISK(unit.iskLost)} ISK lost · {unit.shipsLost} ships
-                  lost
+                  <span className="text-destroyed">
+                    {formatISK(unit.iskLost)}
+                  </span>{' '}
+                  ISK lost · {unit.shipsLost} ships lost
                 </div>
               </div>
               <ReportTotal label="pilots" value={String(unit.pilots)} />
