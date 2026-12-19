@@ -21,6 +21,10 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock('@/generated/graphql', () => ({
+  useBattleReportPreviewLazyQuery: () => [
+    vi.fn(),
+    { data: undefined, loading: false },
+  ],
   useCreateBattleReportMutation: () => [vi.fn(), { loading: false }],
   useSearchSolarSystemQuery: () => ({ data: undefined }),
 }));

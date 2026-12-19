@@ -1,5 +1,6 @@
 'use client';
 
+import AuthButton from '@/components/AuthButton/AuthButton';
 import {
   PilotsTab,
   ReportHeader,
@@ -8,12 +9,18 @@ import {
   TeamCard,
   TimelineTab,
 } from '@/components/BattleReport';
+import RangeRowsForm, {
+  type RangeRowValue,
+} from '@/components/BattleReport/RangeRowsForm';
 import Loader from '@/components/Loader/Loader';
+import { useAuth } from '@/hooks/useAuth';
 import { useTabList } from '@/hooks/useTabList';
 import {
+  useBattleReportPreviewLazyQuery,
   useBattleReportQuery,
+  useCreateBattleReportMutation,
   useRecordBattleReportViewMutation,
-  useUpdateBattleReportTeamsMutation,
+  useUpdateBattleReportMutation,
   type BattleReportQuery,
 } from '@/generated/graphql';
 import {
@@ -28,7 +35,7 @@ import {
   withoutEmptyTeams,
   type Teams,
 } from '@/utils/battleReport';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
 type Report = NonNullable<BattleReportQuery['battleReport']>;
@@ -48,32 +55,138 @@ const TABS: { id: TabId; label: string }[] = [
 ];
 const TAB_IDS = TABS.map((t) => t.id);
 
-function ReportView({ report }: { report: Report }) {
-  // `saved` is what the server holds; `teams` is what this screen shows.
-  // Only the creator can make one the other.
-  const [saved, setSaved] = useState<Teams>(report.teams);
-  const [teams, setTeams] = useState<Teams>(report.teams);
-  const [saveError, setSaveError] = useState<string | null>(null);
-  const [updateTeams, { loading: saving }] =
-    useUpdateBattleReportTeamsMutation();
-  const changed = !sameTeams(teams, saved);
-  const grid = TEAM_GRID[teams.length] ?? TEAM_GRID[2];
+const toRangeInput = (r: RangeRowValue) => ({
+  solarSystemId: r.systemId,
+  start: r.start,
+  end: r.end,
+});
 
-  const save = async () => {
-    setSaveError(null);
+/**
+ * The report's ranges as an editable form, br.evetools style. The creator
+ * saves ranges and teams with one Update; any logged-in pilot can save the
+ * rows as a report of their own with Create new BR, whose teams are split
+ * anew. Analyze previews each row before either.
+ */
+function RangesEditor({
+  report,
+  teams,
+  teamsChanged,
+  onSaved,
+}: {
+  report: Report;
+  teams: Teams;
+  teamsChanged: boolean;
+  onSaved: (teams: Teams) => void;
+}) {
+  const { user, isLoading } = useAuth();
+  const router = useRouter();
+  const [error, setError] = useState<string | null>(null);
+  const [update, { loading: updating }] = useUpdateBattleReportMutation({
+    refetchQueries: ['BattleReport'],
+    awaitRefetchQueries: true,
+  });
+  const [create, { loading: creating }] = useCreateBattleReportMutation();
+  const [analyze, { data: preview, loading: analyzing }] =
+    useBattleReportPreviewLazyQuery({ fetchPolicy: 'network-only' });
+
+  const fail = (e: unknown) =>
+    setError(e instanceof Error ? e.message : String(e));
+
+  const createNew = async (rows: RangeRowValue[]) => {
+    setError(null);
     try {
-      const result = await updateTeams({
-        variables: { id: report.id, teams: withoutEmptyTeams(teams) },
+      const result = await create({
+        variables: { ranges: rows.map(toRangeInput) },
       });
-      const next = result.data?.updateBattleReportTeams.teams;
-      if (next) {
-        setSaved(next);
-        setTeams(next);
-      }
-    } catch (error) {
-      setSaveError(error instanceof Error ? error.message : String(error));
+      const id = result.data?.createBattleReport.id;
+      if (id) router.push(`/battle-reports/${id}`);
+    } catch (e) {
+      fail(e);
     }
   };
+
+  const save = async (rows: RangeRowValue[]) => {
+    setError(null);
+    try {
+      const result = await update({
+        variables: {
+          id: report.id,
+          ranges: rows.map(toRangeInput),
+          // Only when moved here: without them the server carries the saved
+          // placement over to the new ranges.
+          teams: teamsChanged ? withoutEmptyTeams(teams) : undefined,
+        },
+      });
+      const next = result.data?.updateBattleReport.teams;
+      if (next) onSaved(next);
+    } catch (e) {
+      fail(e);
+    }
+  };
+
+  if (isLoading) return null;
+  if (!user) {
+    return (
+      <div className="flex flex-wrap items-center gap-4 p-4 border border-white/10 bg-surface">
+        <p className="text-sm text-white">
+          Log in with EVE Online to change these ranges or save them as a report
+          of your own.
+        </p>
+        <AuthButton />
+      </div>
+    );
+  }
+
+  const initial = report.ranges.map((range) => ({
+    systemId: range.solarSystem.id,
+    systemName: range.solarSystem.name,
+    systemRegion: range.solarSystem.constellation?.region?.name ?? '',
+    start: range.start,
+    end: range.end,
+  }));
+  const common = {
+    // key: the form reads `initial` once; saved ranges must reset it.
+    key: JSON.stringify(initial),
+    initial,
+    error,
+    onAnalyze: (rows: RangeRowValue[]) =>
+      analyze({ variables: { ranges: rows.map(toRangeInput) } }),
+    analyzing,
+    preview: preview?.battleReportPreview ?? null,
+  };
+
+  return (
+    <div className="p-4 border border-white/10 bg-surface">
+      {report.canEdit ? (
+        <RangeRowsForm
+          {...common}
+          onSubmit={save}
+          submitting={updating || creating}
+          submitLabel="Update"
+          busyLabel="Saving..."
+          submitRequiresChange
+          otherChanges={teamsChanged}
+          secondaryAction={{ label: 'Create new BR', onRun: createNew }}
+        />
+      ) : (
+        <RangeRowsForm
+          {...common}
+          onSubmit={createNew}
+          submitting={creating}
+          submitLabel="Create new BR"
+        />
+      )}
+    </div>
+  );
+}
+
+function ReportView({ report }: { report: Report }) {
+  // `saved` is what the server holds; `teams` is what this screen shows.
+  // Only the creator can make one the other, with the ranges form's Update.
+  const [saved, setSaved] = useState<Teams>(report.teams);
+  const [teams, setTeams] = useState<Teams>(report.teams);
+  const changed = !sameTeams(teams, saved);
+  const grid = TEAM_GRID[teams.length] ?? TEAM_GRID[2];
   const [tab, setTab] = useState<TabId>('pilots');
   const { onKeyDown: onTabKeyDown } = useTabList(TAB_IDS, tab, setTab);
 
@@ -94,6 +207,16 @@ function ReportView({ report }: { report: Report }) {
         views={report.views}
       />
 
+      <RangesEditor
+        report={report}
+        teams={teams}
+        teamsChanged={changed}
+        onSaved={(next) => {
+          setSaved(next);
+          setTeams(next);
+        }}
+      />
+
       <TeamBalanceBar totals={totals} />
 
       <div className="flex flex-wrap items-center gap-3 text-sm">
@@ -108,20 +231,12 @@ function ReportView({ report }: { report: Report }) {
         )}
         {changed && report.canEdit && (
           <>
+            <span className="text-ink-muted">
+              Teams changed: Update saves them.
+            </span>
             <button
               type="button"
-              onClick={save}
-              disabled={saving}
-              className="px-3 py-1 text-white bg-orange-600 hover:bg-orange-500 disabled:opacity-50"
-            >
-              Save teams
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setTeams(saved);
-                setSaveError(null);
-              }}
+              onClick={() => setTeams(saved)}
               className="px-3 py-1 border border-white/10 text-ink-muted hover:bg-surface-inset hover:text-white"
             >
               Undo
@@ -134,7 +249,6 @@ function ReportView({ report }: { report: Report }) {
             teams.
           </span>
         )}
-        {saveError && <span className="text-red-400">{saveError}</span>}
       </div>
 
       <div className={`grid gap-4 ${grid}`}>

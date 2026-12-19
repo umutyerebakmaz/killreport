@@ -4,9 +4,10 @@ import DateTimeInput from '@/components/ui/DateTimeInput';
 import { useSearchSolarSystemsQuery } from '@/generated/graphql';
 import { useDebounce } from '@/hooks/useDebounce';
 import { displayToIso, isoToDisplay } from '@/utils/battleReport';
+import { formatISK } from '@/utils/formatISK';
 import { toISODate } from '@/utils/date';
 import { PlusIcon, XMarkIcon } from '@heroicons/react/24/outline';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 
 const MAX_ROWS = 10;
 
@@ -71,11 +72,63 @@ export interface RangeRowValue {
   end: string;
 }
 
+/** What one row's range holds, from the preview query; null past the limit. */
+export interface RangeRowPreview {
+  killCount: number;
+  pilotCount?: number | null;
+  iskLost?: number | null;
+  firstKillAt?: string | null;
+  lastKillAt?: string | null;
+}
+
+export interface RangeRowsPreview {
+  killCount: number;
+  withinLimits: boolean;
+  ranges: RangeRowPreview[];
+}
+
 interface RangeRowsFormProps {
   initial: RangeRowInitial[];
   onSubmit: (rows: RangeRowValue[]) => void;
   submitting: boolean;
   error: string | null;
+  /** The submit button's label, and its label while submitting. */
+  submitLabel?: string;
+  busyLabel?: string;
+  /** Submit stays off until the rows differ from `initial` or `otherChanges`. */
+  submitRequiresChange?: boolean;
+  /** Something outside the rows changed that submit also saves, e.g. teams. */
+  otherChanges?: boolean;
+  /** A second button that takes the same checked rows, e.g. Create new BR. */
+  secondaryAction?: { label: string; onRun: (rows: RangeRowValue[]) => void };
+  /** Asks the page for a preview of the checked rows (Analyze). */
+  onAnalyze?: (rows: RangeRowValue[]) => void;
+  analyzing?: boolean;
+  /** The preview of the rows last analysed; shown only while they still match. */
+  preview?: RangeRowsPreview | null;
+}
+
+const hhmm = (iso: string) => isoToDisplay(iso).split(' ')[1];
+
+/** One row's preview, under it: what Analyze found in its range. */
+function RowPreview({ row }: { row: RangeRowPreview }) {
+  let text: string;
+  if (row.killCount === 0) text = 'No killmails in this range.';
+  else if (row.pilotCount == null || row.iskLost == null)
+    text = `${row.killCount} killmails`;
+  else {
+    text = `${row.killCount} killmails · ${row.pilotCount} pilots · ${formatISK(row.iskLost)} ISK lost`;
+    if (row.firstKillAt && row.lastKillAt)
+      text += ` · ${hhmm(row.firstKillAt)}–${hhmm(row.lastKillAt)}`;
+  }
+  return (
+    <p
+      role="status"
+      className={`md:col-span-4 text-sm ${row.killCount === 0 ? 'text-ink-faint' : 'text-ink-muted'}`}
+    >
+      {text}
+    </p>
+  );
 }
 
 interface Row {
@@ -86,6 +139,10 @@ interface Row {
   start: { date: string; time: string };
   end: { date: string; time: string };
 }
+
+/** What identifies the rows' contents, without their React keys. */
+const rowsKey = (rows: Row[]) =>
+  rows.map(({ systemId, start, end }) => [systemId, start, end]);
 
 function SystemPicker({
   id,
@@ -176,6 +233,14 @@ export default function RangeRowsForm({
   onSubmit,
   submitting,
   error,
+  submitLabel = 'Create battle report',
+  busyLabel = 'Creating...',
+  submitRequiresChange = false,
+  otherChanges = false,
+  secondaryAction,
+  onAnalyze,
+  analyzing = false,
+  preview,
 }: RangeRowsFormProps) {
   const [rows, setRows] = useState<Row[]>(() =>
     (initial.length > 0
@@ -191,36 +256,48 @@ export default function RangeRowsForm({
     })),
   );
   const [validationError, setValidationError] = useState<string | null>(null);
+  // The rows as they were when first shown, and when last analysed: submit
+  // can wait for a change, and a preview of other rows must not show.
+  const [initialRows] = useState(() => JSON.stringify(rowsKey(rows)));
+  const [analysedRows, setAnalysedRows] = useState<string | null>(null);
+  const currentRows = useMemo(() => JSON.stringify(rowsKey(rows)), [rows]);
+  const rangesChanged = currentRows !== initialRows;
+  const shownPreview = preview && analysedRows === currentRows ? preview : null;
 
   const update = (key: number, patch: Partial<Row>) =>
     setRows((current) =>
       current.map((row) => (row.key === key ? { ...row, ...patch } : row)),
     );
 
+  // A new row starts at the last row's times: most fights spread over
+  // neighbouring systems in the same hours, so only the system is new.
   const addRow = () =>
-    setRows((current) => [
-      ...current,
-      {
-        key: newKey(),
-        systemId: null,
-        systemName: '',
-        systemRegion: '',
-        start: splitIso(''),
-        end: splitIso(''),
-      },
-    ]);
+    setRows((current) => {
+      const last = current[current.length - 1];
+      return [
+        ...current,
+        {
+          key: newKey(),
+          systemId: null,
+          systemName: '',
+          systemRegion: '',
+          start: last ? { ...last.start } : splitIso(''),
+          end: last ? { ...last.end } : splitIso(''),
+        },
+      ];
+    });
 
   const removeRow = (key: number) =>
     setRows((current) => current.filter((row) => row.key !== key));
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  /** The rows as values, or null after showing what is missing. */
+  const checkedRows = (): RangeRowValue[] | null => {
     const values: RangeRowValue[] = [];
     for (const [index, row] of rows.entries()) {
       const label = `Row ${index + 1}`;
       if (row.systemId === null) {
         setValidationError(`${label}: choose a solar system.`);
-        return;
+        return null;
       }
       const start = displayToIso(`${row.start.date} ${row.start.time}`);
       const end = displayToIso(`${row.end.date} ${row.end.time}`);
@@ -228,12 +305,30 @@ export default function RangeRowsForm({
         setValidationError(
           `${label}: enter a start and end date and time (UTC).`,
         );
-        return;
+        return null;
       }
       values.push({ systemId: row.systemId, start, end });
     }
     setValidationError(null);
-    onSubmit(values);
+    return values;
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const values = checkedRows();
+    if (values) onSubmit(values);
+  };
+
+  const run = (action: (rows: RangeRowValue[]) => void) => () => {
+    const values = checkedRows();
+    if (values) action(values);
+  };
+
+  const analyze = () => {
+    const values = checkedRows();
+    if (!values || !onAnalyze) return;
+    setAnalysedRows(currentRows);
+    onAnalyze(values);
   };
 
   const shownError = validationError ?? error;
@@ -287,8 +382,18 @@ export default function RangeRowsForm({
           >
             <XMarkIcon className="w-5 h-5" />
           </button>
+          {shownPreview?.ranges[index] && (
+            <RowPreview row={shownPreview.ranges[index]} />
+          )}
         </div>
       ))}
+
+      {shownPreview && shownPreview.killCount > 5000 && (
+        <p className="text-sm text-red-400">
+          These ranges hold {shownPreview.killCount} killmails; a report holds
+          at most 5000.
+        </p>
+      )}
 
       <div className="flex items-center gap-3">
         <button
@@ -301,13 +406,36 @@ export default function RangeRowsForm({
           <PlusIcon className="w-4 h-4" />
           Add row
         </button>
+        {onAnalyze && (
+          <button
+            type="button"
+            onClick={analyze}
+            disabled={analyzing}
+            className="button button-ghost"
+          >
+            {analyzing ? 'Analyzing...' : 'Analyze'}
+          </button>
+        )}
         <button
           type="submit"
-          disabled={submitting}
+          disabled={
+            submitting ||
+            (submitRequiresChange && !rangesChanged && !otherChanges)
+          }
           className="button button-secondary"
         >
-          {submitting ? 'Creating...' : 'Create battle report'}
+          {submitting ? busyLabel : submitLabel}
         </button>
+        {secondaryAction && (
+          <button
+            type="button"
+            onClick={run(secondaryAction.onRun)}
+            disabled={submitting}
+            className="button button-ghost"
+          >
+            {secondaryAction.label}
+          </button>
+        )}
       </div>
 
       {shownError && (

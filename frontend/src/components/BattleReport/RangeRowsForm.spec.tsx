@@ -114,3 +114,157 @@ describe('RangeRowsForm', () => {
     ).toBe(true);
   });
 });
+
+describe('RangeRowsForm, new rows and actions', () => {
+  it("opens a new row with the last row's start and end and no system", () => {
+    renderForm();
+    fireEvent.click(addButton());
+    const second = rows()[1];
+    expect(
+      within(second).getByRole('button', { name: /start \(utc\)/i })
+        .textContent,
+    ).toMatch(/Dec 8, 2026 12:00/);
+    expect(
+      within(second).getByRole('button', { name: /end \(utc\)/i }).textContent,
+    ).toMatch(/Dec 8, 2026 13:30/);
+    expect(
+      within(second).getByRole('textbox', { name: /solar system/i }),
+    ).toBeTruthy();
+  });
+
+  it('runs the second action with the same checked rows', () => {
+    const onSubmit = vi.fn();
+    const onRun = vi.fn();
+    renderForm({
+      onSubmit,
+      submitLabel: 'Update',
+      secondaryAction: { label: 'Create new BR', onRun },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Create new BR' }));
+    expect(onRun).toHaveBeenCalledWith([
+      {
+        systemId: 30000142,
+        start: '2026-12-08T12:00:00Z',
+        end: '2026-12-08T13:30:00Z',
+      },
+    ]);
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it('keeps submit off until something changed, when asked to', () => {
+    renderForm({ submitLabel: 'Update', submitRequiresChange: true });
+    const update = () =>
+      screen.getByRole('button', { name: 'Update' }) as HTMLButtonElement;
+    expect(update().disabled).toBe(true);
+    fireEvent.click(addButton());
+    expect(update().disabled).toBe(false);
+  });
+
+  it('allows submit with unchanged ranges when something else changed', () => {
+    renderForm({
+      submitLabel: 'Update',
+      submitRequiresChange: true,
+      otherChanges: true,
+    });
+    expect(
+      (screen.getByRole('button', { name: 'Update' }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(false);
+  });
+});
+
+describe('RangeRowsForm Analyze', () => {
+  const preview = {
+    killCount: 4,
+    withinLimits: true,
+    ranges: [
+      {
+        killCount: 4,
+        pilotCount: 4,
+        iskLost: 36_000_000,
+        firstKillAt: '2026-12-08T12:04:00.000Z',
+        lastKillAt: '2026-12-08T12:05:00.000Z',
+      },
+    ],
+  };
+
+  it('asks for a preview of the checked rows', () => {
+    const onAnalyze = vi.fn();
+    renderForm({ onAnalyze, preview: null });
+    fireEvent.click(screen.getByRole('button', { name: /analyze/i }));
+    expect(onAnalyze).toHaveBeenCalledWith([
+      {
+        systemId: 30000142,
+        start: '2026-12-08T12:00:00Z',
+        end: '2026-12-08T13:30:00Z',
+      },
+    ]);
+  });
+
+  it("shows each row's totals under it once analysed", () => {
+    const { rerender } = renderForm({ onAnalyze: vi.fn(), preview: null });
+    fireEvent.click(screen.getByRole('button', { name: /analyze/i }));
+    rerender(
+      <RangeRowsForm
+        initial={[initialRow]}
+        onSubmit={vi.fn()}
+        submitting={false}
+        error={null}
+        onAnalyze={vi.fn()}
+        preview={preview}
+      />,
+    );
+    const status = within(rows()[0]).getByRole('status');
+    expect(status.textContent).toMatch(/4 killmails/);
+    expect(status.textContent).toMatch(/4 pilots/);
+    expect(status.textContent).toMatch(/36\.0?0?M/);
+    expect(status.textContent).toMatch(/12:04.*12:05/);
+  });
+
+  it('says so for a row without kills', () => {
+    const { rerender } = renderForm({ onAnalyze: vi.fn(), preview: null });
+    fireEvent.click(screen.getByRole('button', { name: /analyze/i }));
+    rerender(
+      <RangeRowsForm
+        initial={[initialRow]}
+        onSubmit={vi.fn()}
+        submitting={false}
+        error={null}
+        onAnalyze={vi.fn()}
+        preview={{
+          killCount: 0,
+          withinLimits: false,
+          ranges: [
+            {
+              killCount: 0,
+              pilotCount: 0,
+              iskLost: 0,
+              firstKillAt: null,
+              lastKillAt: null,
+            },
+          ],
+        }}
+      />,
+    );
+    expect(within(rows()[0]).getByRole('status').textContent).toMatch(
+      /no killmails/i,
+    );
+  });
+
+  it('hides a preview that no longer matches the rows', () => {
+    const { rerender } = renderForm({ onAnalyze: vi.fn(), preview: null });
+    fireEvent.click(screen.getByRole('button', { name: /analyze/i }));
+    const props = {
+      initial: [initialRow],
+      onSubmit: vi.fn(),
+      submitting: false,
+      error: null,
+      onAnalyze: vi.fn(),
+      preview,
+    };
+    rerender(<RangeRowsForm {...props} />);
+    expect(within(rows()[0]).queryByRole('status')).not.toBeNull();
+    fireEvent.click(addButton());
+    expect(within(rows()[0]).queryByRole('status')).toBeNull();
+  });
+});
