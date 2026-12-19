@@ -5,6 +5,7 @@ const { service } = vi.hoisted(() => ({
     createBattleReport: vi.fn(async () => ({ id: 'abcDEF1234' })),
     updateBattleReport: vi.fn(async () => ({ id: 'abcDEF1234' })),
     recordBattleReportView: vi.fn(),
+    deleteBattleReport: vi.fn(async () => true),
   },
 }));
 vi.mock('@services/battle-report/battle-report.service', () => service);
@@ -88,5 +89,25 @@ describe('updateBattleReport', () => {
       expect.any(Date),
       777,
     );
+  });
+});
+
+describe('deleteBattleReport', () => {
+  it('is UNAUTHENTICATED without login', async () => {
+    await expect(
+      call(battleReportMutations.deleteBattleReport, { id: 'abcDEF1234' }, {}),
+    ).rejects.toMatchObject({ extensions: { code: 'UNAUTHENTICATED' } });
+    expect(service.deleteBattleReport).not.toHaveBeenCalled();
+  });
+
+  it('deletes as the logged-in character', async () => {
+    await expect(
+      call(
+        battleReportMutations.deleteBattleReport,
+        { id: 'abcDEF1234' },
+        loggedIn,
+      ),
+    ).resolves.toBe(true);
+    expect(service.deleteBattleReport).toHaveBeenCalledWith('abcDEF1234', 777);
   });
 });

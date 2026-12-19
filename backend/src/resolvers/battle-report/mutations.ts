@@ -1,6 +1,7 @@
 import type { MutationResolvers } from '@generated-types';
 import {
   createBattleReport,
+  deleteBattleReport,
   recordBattleReportView,
   updateBattleReport,
 } from '@services/battle-report/battle-report.service';
@@ -14,6 +15,8 @@ export const battleReportMutations: MutationResolvers = {
       requireCharacterId(context),
     ),
   recordBattleReportView: (_, { id }) => recordBattleReportView(id),
+  deleteBattleReport: async (_, { id }, context) =>
+    deleteBattleReport(id, requireCharacterId(context)),
   updateBattleReport: async (_, { id, ranges, teams }, context) => {
     const characterId = requireCharacterId(context);
     return updateBattleReport(

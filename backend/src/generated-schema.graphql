@@ -1636,6 +1636,14 @@ type Mutation {
   createUser(input: CreateUserInput!): CreateUserPayload!
 
   """
+  Deletes a report for good; the killmails it was computed from stay. Only the
+  report's creator may: fails with UNAUTHENTICATED without login, FORBIDDEN
+  for anyone else and on reports saved before reports had a creator, and
+  NOT_FOUND for an unknown report. True once deleted.
+  """
+  deleteBattleReport(id: ID!): Boolean!
+
+  """
   Builds the authorization URL for Eve Online SSO login.
   
   `returnTo` is the relative path of the page where login was clicked; the user

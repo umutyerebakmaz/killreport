@@ -303,3 +303,33 @@ export async function updateBattleReport(
   }
   return toStored(updated);
 }
+
+/**
+ * Deletes a report for good, for its creator only, as only they may change
+ * it. The killmail data it was computed from is untouched, and so is the
+ * cache of that data, which other reports with the same ranges share. The
+ * report's list page is cleared first, as finding the page reads the report's
+ * own row; later pages shift by one and catch up within their TTL, as they
+ * do when a report is created.
+ */
+export async function deleteBattleReport(
+  id: string,
+  characterId: number,
+): Promise<boolean> {
+  const row = isReportId(id)
+    ? await prisma.battleReport.findUnique({ where: { id } })
+    : null;
+  if (!row) throw notFound(`No battle report ${id}`);
+  if (
+    row.creator_character_id === null ||
+    row.creator_character_id !== characterId
+  )
+    throw forbidden("Only the report's creator can delete it");
+  try {
+    await invalidateBattleReportListPage(id);
+  } catch (error) {
+    logger.warn(`Battle report ${id}: list page not cleared`, { error });
+  }
+  await prisma.battleReport.delete({ where: { id } });
+  return true;
+}

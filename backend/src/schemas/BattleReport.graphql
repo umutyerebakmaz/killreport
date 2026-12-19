@@ -59,6 +59,14 @@ extend type Mutation {
     ranges: [BattleReportRangeInput!]!
     teams: [[String!]!]
   ): BattleReport!
+
+  """
+  Deletes a report for good; the killmails it was computed from stay. Only the
+  report's creator may: fails with UNAUTHENTICATED without login, FORBIDDEN
+  for anyone else and on reports saved before reports had a creator, and
+  NOT_FOUND for an unknown report. True once deleted.
+  """
+  deleteBattleReport(id: ID!): Boolean!
 }
 
 "One time range of a Battle Report, in a single solar system."

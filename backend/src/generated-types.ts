@@ -1534,6 +1534,13 @@ export type Mutation = {
   createBattleReport: BattleReport;
   createUser: CreateUserPayload;
   /**
+   * Deletes a report for good; the killmails it was computed from stay. Only the
+   * report's creator may: fails with UNAUTHENTICATED without login, FORBIDDEN
+   * for anyone else and on reports saved before reports had a creator, and
+   * NOT_FOUND for an unknown report. True once deleted.
+   */
+  deleteBattleReport: Scalars['Boolean']['output'];
+  /**
    * Builds the authorization URL for Eve Online SSO login.
    *
    * `returnTo` is the relative path of the page where login was clicked; the user
@@ -1620,6 +1627,11 @@ export type MutationCreateBattleReportArgs = {
 
 export type MutationCreateUserArgs = {
   input: CreateUserInput;
+};
+
+
+export type MutationDeleteBattleReportArgs = {
+  id: Scalars['ID']['input'];
 };
 
 
@@ -4557,6 +4569,7 @@ export type MutationResolvers<ContextType = any, ParentType extends ResolversPar
   clearKillmailCache?: Resolver<ResolversTypes['CacheOperation'], ParentType, ContextType, RequireFields<MutationClearKillmailCacheArgs, 'killmailId'>>;
   createBattleReport?: Resolver<ResolversTypes['BattleReport'], ParentType, ContextType, RequireFields<MutationCreateBattleReportArgs, 'ranges'>>;
   createUser?: Resolver<ResolversTypes['CreateUserPayload'], ParentType, ContextType, RequireFields<MutationCreateUserArgs, 'input'>>;
+  deleteBattleReport?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType, RequireFields<MutationDeleteBattleReportArgs, 'id'>>;
   login?: Resolver<ResolversTypes['AuthUrl'], ParentType, ContextType, Partial<MutationLoginArgs>>;
   logout?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   recordBattleReportView?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType, RequireFields<MutationRecordBattleReportViewArgs, 'id'>>;

@@ -3,7 +3,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const { prisma, data, list } = vi.hoisted(() => ({
   prisma: {
     solarSystem: { findMany: vi.fn() },
-    battleReport: { findUnique: vi.fn(), create: vi.fn(), update: vi.fn() },
+    battleReport: {
+      findUnique: vi.fn(),
+      create: vi.fn(),
+      update: vi.fn(),
+      delete: vi.fn(),
+    },
     $executeRaw: vi.fn(),
   },
   data: { getBattleRaw: vi.fn(), countBattleKills: vi.fn() },
@@ -17,6 +22,7 @@ vi.mock('./battle-report-list.service', () => list);
 import {
   battleStats,
   createBattleReport,
+  deleteBattleReport,
   loadBattleReport,
   recordBattleReportView,
   resolveTeams,
@@ -555,5 +561,61 @@ describe('recordBattleReportView', () => {
   it('writes nothing for an id that cannot be a report id', async () => {
     await expect(recordBattleReportView('../etc')).resolves.toBe(false);
     expect(prisma.$executeRaw).not.toHaveBeenCalled();
+  });
+});
+
+describe('deleteBattleReport', () => {
+  const OWNED = { id: 'abcDEF1234', creator_character_id: 777 };
+
+  beforeEach(() => {
+    prisma.battleReport.findUnique.mockResolvedValue(OWNED);
+    prisma.battleReport.delete.mockResolvedValue(OWNED);
+    list.invalidateBattleReportListPage.mockResolvedValue(undefined);
+  });
+
+  it("deletes the creator's report and clears its list page first", async () => {
+    await expect(deleteBattleReport('abcDEF1234', 777)).resolves.toBe(true);
+    expect(prisma.battleReport.delete).toHaveBeenCalledWith({
+      where: { id: 'abcDEF1234' },
+    });
+    // The page is found from the report's own row, so it is cleared while
+    // the row is still there.
+    expect(
+      list.invalidateBattleReportListPage.mock.invocationCallOrder[0],
+    ).toBeLessThan(prisma.battleReport.delete.mock.invocationCallOrder[0]);
+  });
+
+  it('is FORBIDDEN for another character, and deletes nothing', async () => {
+    await expect(deleteBattleReport('abcDEF1234', 778)).rejects.toMatchObject({
+      extensions: { code: 'FORBIDDEN' },
+    });
+    expect(prisma.battleReport.delete).not.toHaveBeenCalled();
+  });
+
+  it('is FORBIDDEN on a report saved before reports had a creator', async () => {
+    prisma.battleReport.findUnique.mockResolvedValue({
+      ...OWNED,
+      creator_character_id: null,
+    });
+    await expect(deleteBattleReport('abcDEF1234', 777)).rejects.toMatchObject({
+      extensions: { code: 'FORBIDDEN' },
+    });
+  });
+
+  it('is NOT_FOUND for an unknown report or an id that cannot be one', async () => {
+    prisma.battleReport.findUnique.mockResolvedValue(null);
+    await expect(deleteBattleReport('abcDEF1234', 777)).rejects.toMatchObject({
+      extensions: { code: 'NOT_FOUND' },
+    });
+    await expect(deleteBattleReport('../etc', 777)).rejects.toMatchObject({
+      extensions: { code: 'NOT_FOUND' },
+    });
+    expect(prisma.battleReport.delete).not.toHaveBeenCalled();
+  });
+
+  it('still deletes when the list page cannot be cleared', async () => {
+    list.invalidateBattleReportListPage.mockRejectedValue(new Error('redis'));
+    await expect(deleteBattleReport('abcDEF1234', 777)).resolves.toBe(true);
+    expect(prisma.battleReport.delete).toHaveBeenCalled();
   });
 });
