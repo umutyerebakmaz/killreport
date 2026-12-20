@@ -5,6 +5,7 @@ export {
   battleReportLossFields,
   battleReportPilotFields,
   battleReportPilotShipFields,
+  battleReportPreviewRangeFields,
   battleReportRangeFields,
   battleReportShipFields,
   battleReportTeamUnitFields,

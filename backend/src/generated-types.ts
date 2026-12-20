@@ -4,6 +4,7 @@ import type { StoredIntelReport as StoredIntelReportModel } from '@services/inte
 import type { IntelResult as IntelResultModel, IntelDscanResult as IntelDscanResultModel, IntelShip as IntelShipModel, IntelShipGroup as IntelShipGroupModel, IntelTypeCount as IntelTypeCountModel, IntelLocalResult as IntelLocalResultModel, IntelLocalGroup as IntelLocalGroupModel, IntelPilotResult as IntelPilotResultModel, IntelShipUse as IntelShipUseModel, IntelFlagCount as IntelFlagCountModel } from '@services/intel/types';
 import type { StoredBattleReport as StoredBattleReportModel } from '@services/battle-report/battle-report.service';
 import type { BattleRangeWithStats as BattleRangeModel, BattleUnit as BattleUnitModel, BattlePilot as BattlePilotModel, BattlePilotShip as BattlePilotShipModel, BattleShip as BattleShipModel, BattleLoss as BattleLossModel } from '@services/battle-report/types';
+import type { BattlePreview as BattlePreviewModel, BattlePreviewRow as BattlePreviewRowModel } from '@services/battle-report/battle-report-preview.service';
 import type { BattleReportListPage as BattleReportListPageModel, BattleReportListItem as BattleReportListItemModel, TeamUnitRef as TeamUnitRefModel, TeamUnitShip as TeamUnitShipModel } from '@services/battle-report/battle-report-list.service';
 export type Maybe<T> = T | null;
 export type InputMaybe<T> = Maybe<T>;
@@ -211,7 +212,7 @@ export type AuthUrl = {
 /** A saved Battle Report: killmails of a fight, split into two to four teams. */
 export type BattleReport = {
   __typename?: 'BattleReport';
-  /** True when the logged-in character created the report and may save its teams. */
+  /** True when the logged-in character created the report and may change it. */
   canEdit: Scalars['Boolean']['output'];
   /** When the report was saved, ISO 8601 UTC. */
   createdAt: Scalars['String']['output'];
@@ -347,6 +348,38 @@ export type BattleReportPilotShip = {
   lossValue?: Maybe<Scalars['Float']['output']>;
   /** The hull; null when the killmail does not name the attacker's ship. */
   shipType?: Maybe<Type>;
+};
+
+/** The rows of a Battle Report form, counted before saving. */
+export type BattleReportPreview = {
+  __typename?: 'BattleReportPreview';
+  /** Distinct killmails over every row, as a saved report would count them. */
+  killCount: Scalars['Int']['output'];
+  /** One entry per row, in the order given. */
+  ranges: Array<BattleReportPreviewRange>;
+  /** True when a report with these rows could be saved: 1 to 5000 killmails. */
+  withinLimits: Scalars['Boolean']['output'];
+};
+
+/** One row of a Battle Report form and what its range holds. */
+export type BattleReportPreviewRange = {
+  __typename?: 'BattleReportPreviewRange';
+  /** End of the range, ISO 8601 UTC. */
+  end: Scalars['String']['output'];
+  /** Time of the row's first killmail, ISO 8601 UTC; null without killmails or past the limit. */
+  firstKillAt?: Maybe<Scalars['String']['output']>;
+  /** Value of everything lost in this row, in ISK; null past the limit. */
+  iskLost?: Maybe<Scalars['Float']['output']>;
+  /** Distinct killmails in this row's range. */
+  killCount: Scalars['Int']['output'];
+  /** Time of the row's last killmail, ISO 8601 UTC; null without killmails or past the limit. */
+  lastKillAt?: Maybe<Scalars['String']['output']>;
+  /** Distinct pilots in this row; null past the 5000-killmail limit. */
+  pilotCount?: Maybe<Scalars['Int']['output']>;
+  /** The solar system of the row. */
+  solarSystem: SolarSystem;
+  /** Start of the range, ISO 8601 UTC. */
+  start: Scalars['String']['output'];
 };
 
 /** A saved time range of a Battle Report. */
@@ -1492,14 +1525,21 @@ export type Mutation = {
   /**
    * Saves a Battle Report for one to ten time ranges (UTC, all within one
    * 24-hour window from the earliest start to the latest end, 1 to 5000
-   * killmails). Ranges that overlap in the same system are
-   * merged, and the same ranges always return the same report, whoever asks.
+   * killmails). Ranges that overlap in the same system are merged. Every call
+   * saves a new report, even for ranges another report already has.
    * Requires login: a new report belongs to the character who created it.
    * Fails with UNAUTHENTICATED without login, and with BAD_USER_INPUT on invalid
    * ranges, an unknown solar system or a kill count outside the limits.
    */
   createBattleReport: BattleReport;
   createUser: CreateUserPayload;
+  /**
+   * Deletes a report for good; the killmails it was computed from stay. Only the
+   * report's creator may: fails with UNAUTHENTICATED without login, FORBIDDEN
+   * for anyone else and on reports saved before reports had a creator, and
+   * NOT_FOUND for an unknown report. True once deleted.
+   */
+  deleteBattleReport: Scalars['Boolean']['output'];
   /**
    * Builds the authorization URL for Eve Online SSO login.
    *
@@ -1544,13 +1584,18 @@ export type Mutation = {
   track: Scalars['Boolean']['output'];
   untrack: Scalars['Boolean']['output'];
   /**
-   * Saves a report's teams: two to four, none empty, each unit on one team
-   * only, in team order (A first). Only the report's creator may: fails with
-   * UNAUTHENTICATED without login, FORBIDDEN for anyone else and on reports
-   * saved before reports had a creator, NOT_FOUND for an unknown report and
-   * BAD_USER_INPUT for teams that break the rules.
+   * Saves a report's ranges and, when given, its teams, in one call. The
+   * ranges are checked as createBattleReport checks them. Teams given must be
+   * two to four, none empty, each unit on one team only, in team order (A
+   * first); they are then carried over to the new ranges: units the ranges
+   * bring are placed, units no longer in the fight drop out, and a team left
+   * empty goes. Without teams the saved placement is carried over the same way.
+   * Fewer than two teams left means the teams are split anew. Only the report's creator
+   * may: fails with UNAUTHENTICATED without login, FORBIDDEN for anyone else and
+   * on reports saved before reports had a creator, NOT_FOUND for an unknown
+   * report and BAD_USER_INPUT for invalid ranges or teams.
    */
-  updateBattleReportTeams: BattleReport;
+  updateBattleReport: BattleReport;
   updateUser: UpdateUserPayload;
 };
 
@@ -1582,6 +1627,11 @@ export type MutationCreateBattleReportArgs = {
 
 export type MutationCreateUserArgs = {
   input: CreateUserInput;
+};
+
+
+export type MutationDeleteBattleReportArgs = {
+  id: Scalars['ID']['input'];
 };
 
 
@@ -1686,9 +1736,10 @@ export type MutationUntrackArgs = {
 };
 
 
-export type MutationUpdateBattleReportTeamsArgs = {
+export type MutationUpdateBattleReportArgs = {
   id: Scalars['ID']['input'];
-  teams: Array<Array<Scalars['String']['input']>>;
+  ranges: Array<BattleReportRangeInput>;
+  teams?: InputMaybe<Array<Array<Scalars['String']['input']>>>;
 };
 
 
@@ -1750,6 +1801,15 @@ export type Query = {
    * killmails each time it is asked for.
    */
   battleReport?: Maybe<BattleReport>;
+  /**
+   * What each row of a Battle Report form would bring in, before anything is
+   * saved. The rows are checked as createBattleReport checks ranges, and a
+   * malformed one fails the whole request with BAD_USER_INPUT; the rows are then
+   * counted one by one, in the order given and without merging. Past 5000
+   * killmails only the counts are returned. Requires login: fails with
+   * UNAUTHENTICATED without it.
+   */
+  battleReportPreview: BattleReportPreview;
   /**
    * Saved Battle Reports, newest first, 25 to a page. The totals are the ones
    * stored with each report and refreshed whenever the report is read.
@@ -1976,6 +2036,11 @@ export type QueryAlliancesArgs = {
 
 export type QueryBattleReportArgs = {
   id: Scalars['ID']['input'];
+};
+
+
+export type QueryBattleReportPreviewArgs = {
+  ranges: Array<BattleReportRangeInput>;
 };
 
 
@@ -3299,6 +3364,8 @@ export type ResolversTypes = {
   BattleReportLoss: ResolverTypeWrapper<BattleLossModel>;
   BattleReportPilot: ResolverTypeWrapper<BattlePilotModel>;
   BattleReportPilotShip: ResolverTypeWrapper<BattlePilotShipModel>;
+  BattleReportPreview: ResolverTypeWrapper<BattlePreviewModel>;
+  BattleReportPreviewRange: ResolverTypeWrapper<BattlePreviewRowModel>;
   BattleReportRange: ResolverTypeWrapper<BattleRangeModel>;
   BattleReportRangeInput: BattleReportRangeInput;
   BattleReportShip: ResolverTypeWrapper<BattleShipModel>;
@@ -3509,6 +3576,8 @@ export type ResolversParentTypes = {
   BattleReportLoss: BattleLossModel;
   BattleReportPilot: BattlePilotModel;
   BattleReportPilotShip: BattlePilotShipModel;
+  BattleReportPreview: BattlePreviewModel;
+  BattleReportPreviewRange: BattlePreviewRowModel;
   BattleReportRange: BattleRangeModel;
   BattleReportRangeInput: BattleReportRangeInput;
   BattleReportShip: BattleShipModel;
@@ -3867,6 +3936,23 @@ export type BattleReportPilotShipResolvers<ContextType = any, ParentType extends
   lossKillmailId?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   lossValue?: Resolver<Maybe<ResolversTypes['Float']>, ParentType, ContextType>;
   shipType?: Resolver<Maybe<ResolversTypes['Type']>, ParentType, ContextType>;
+};
+
+export type BattleReportPreviewResolvers<ContextType = any, ParentType extends ResolversParentTypes['BattleReportPreview'] = ResolversParentTypes['BattleReportPreview']> = {
+  killCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  ranges?: Resolver<Array<ResolversTypes['BattleReportPreviewRange']>, ParentType, ContextType>;
+  withinLimits?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+};
+
+export type BattleReportPreviewRangeResolvers<ContextType = any, ParentType extends ResolversParentTypes['BattleReportPreviewRange'] = ResolversParentTypes['BattleReportPreviewRange']> = {
+  end?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  firstKillAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  iskLost?: Resolver<Maybe<ResolversTypes['Float']>, ParentType, ContextType>;
+  killCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  lastKillAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  pilotCount?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  solarSystem?: Resolver<ResolversTypes['SolarSystem'], ParentType, ContextType>;
+  start?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
 };
 
 export type BattleReportRangeResolvers<ContextType = any, ParentType extends ResolversParentTypes['BattleReportRange'] = ResolversParentTypes['BattleReportRange']> = {
@@ -4483,6 +4569,7 @@ export type MutationResolvers<ContextType = any, ParentType extends ResolversPar
   clearKillmailCache?: Resolver<ResolversTypes['CacheOperation'], ParentType, ContextType, RequireFields<MutationClearKillmailCacheArgs, 'killmailId'>>;
   createBattleReport?: Resolver<ResolversTypes['BattleReport'], ParentType, ContextType, RequireFields<MutationCreateBattleReportArgs, 'ranges'>>;
   createUser?: Resolver<ResolversTypes['CreateUserPayload'], ParentType, ContextType, RequireFields<MutationCreateUserArgs, 'input'>>;
+  deleteBattleReport?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType, RequireFields<MutationDeleteBattleReportArgs, 'id'>>;
   login?: Resolver<ResolversTypes['AuthUrl'], ParentType, ContextType, Partial<MutationLoginArgs>>;
   logout?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   recordBattleReportView?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType, RequireFields<MutationRecordBattleReportViewArgs, 'id'>>;
@@ -4504,7 +4591,7 @@ export type MutationResolvers<ContextType = any, ParentType extends ResolversPar
   syncMyKillmails?: Resolver<ResolversTypes['SyncMyKillmailsPayload'], ParentType, ContextType, RequireFields<MutationSyncMyKillmailsArgs, 'input'>>;
   track?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType, RequireFields<MutationTrackArgs, 'id' | 'type'>>;
   untrack?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType, RequireFields<MutationUntrackArgs, 'id' | 'type'>>;
-  updateBattleReportTeams?: Resolver<ResolversTypes['BattleReport'], ParentType, ContextType, RequireFields<MutationUpdateBattleReportTeamsArgs, 'id' | 'teams'>>;
+  updateBattleReport?: Resolver<ResolversTypes['BattleReport'], ParentType, ContextType, RequireFields<MutationUpdateBattleReportArgs, 'id' | 'ranges'>>;
   updateUser?: Resolver<ResolversTypes['UpdateUserPayload'], ParentType, ContextType, RequireFields<MutationUpdateUserArgs, 'input'>>;
 };
 
@@ -4548,6 +4635,7 @@ export type QueryResolvers<ContextType = any, ParentType extends ResolversParent
   allianceTopShips?: Resolver<Array<ResolversTypes['ShipTopKill']>, ParentType, ContextType, RequireFields<QueryAllianceTopShipsArgs, 'allianceId'>>;
   alliances?: Resolver<ResolversTypes['AlliancesResponse'], ParentType, ContextType, Partial<QueryAlliancesArgs>>;
   battleReport?: Resolver<Maybe<ResolversTypes['BattleReport']>, ParentType, ContextType, RequireFields<QueryBattleReportArgs, 'id'>>;
+  battleReportPreview?: Resolver<ResolversTypes['BattleReportPreview'], ParentType, ContextType, RequireFields<QueryBattleReportPreviewArgs, 'ranges'>>;
   battleReports?: Resolver<ResolversTypes['BattleReportList'], ParentType, ContextType, Partial<QueryBattleReportsArgs>>;
   bloodline?: Resolver<Maybe<ResolversTypes['Bloodline']>, ParentType, ContextType, RequireFields<QueryBloodlineArgs, 'id'>>;
   bloodlines?: Resolver<Array<ResolversTypes['Bloodline']>, ParentType, ContextType>;
@@ -5152,6 +5240,8 @@ export type Resolvers<ContextType = any> = {
   BattleReportLoss?: BattleReportLossResolvers<ContextType>;
   BattleReportPilot?: BattleReportPilotResolvers<ContextType>;
   BattleReportPilotShip?: BattleReportPilotShipResolvers<ContextType>;
+  BattleReportPreview?: BattleReportPreviewResolvers<ContextType>;
+  BattleReportPreviewRange?: BattleReportPreviewRangeResolvers<ContextType>;
   BattleReportRange?: BattleReportRangeResolvers<ContextType>;
   BattleReportShip?: BattleReportShipResolvers<ContextType>;
   BattleReportSummary?: BattleReportSummaryResolvers<ContextType>;

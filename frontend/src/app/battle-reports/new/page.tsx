@@ -5,6 +5,7 @@ import RangeRowsForm, {
   type RangeRowInitial,
 } from '@/components/BattleReport/RangeRowsForm';
 import {
+  useBattleReportPreviewLazyQuery,
   useCreateBattleReportMutation,
   useSearchSolarSystemQuery,
 } from '@/generated/graphql';
@@ -29,6 +30,16 @@ function NewBattleReport() {
 
   const [createBattleReport, { loading, error }] =
     useCreateBattleReportMutation();
+  const [analyze, { data: preview, loading: analyzing, error: previewError }] =
+    useBattleReportPreviewLazyQuery({ fetchPolicy: 'network-only' });
+  const toInput = (
+    ranges: { systemId: number; start: string; end: string }[],
+  ) =>
+    ranges.map(({ systemId, start, end }) => ({
+      solarSystemId: systemId,
+      start,
+      end,
+    }));
 
   const initial: RangeRowInitial[] = prefill
     ? [
@@ -36,6 +47,7 @@ function NewBattleReport() {
           ...prefill,
           systemName: data?.solarSystem?.name,
           systemRegion: data?.solarSystem?.constellation?.region?.name,
+          systemSecurity: data?.solarSystem?.securityStatus,
         },
       ]
     : [{ systemId: null, start: '', end: '' }];
@@ -46,11 +58,7 @@ function NewBattleReport() {
     try {
       const result = await createBattleReport({
         variables: {
-          ranges: ranges.map(({ systemId, start, end }) => ({
-            solarSystemId: systemId,
-            start,
-            end,
-          })),
+          ranges: toInput(ranges),
         },
       });
       const id = result.data?.createBattleReport.id;
@@ -89,7 +97,12 @@ function NewBattleReport() {
             initial={initial}
             onSubmit={handleSubmit}
             submitting={loading}
-            error={error?.message ?? null}
+            error={error?.message ?? previewError?.message ?? null}
+            onAnalyze={(ranges) =>
+              analyze({ variables: { ranges: toInput(ranges) } })
+            }
+            analyzing={analyzing}
+            preview={preview?.battleReportPreview ?? null}
           />
         </>
       )}

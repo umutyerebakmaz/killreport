@@ -4,6 +4,7 @@ import type {
   BattleReportLossResolvers,
   BattleReportPilotResolvers,
   BattleReportPilotShipResolvers,
+  BattleReportPreviewRangeResolvers,
   BattleReportRangeResolvers,
   BattleReportResolvers,
   BattleReportShipResolvers,
@@ -90,7 +91,7 @@ export const battleReportFields: BattleReportResolvers = {
     const raw = await rawOf(parent, context);
     // Every page that shows a report asks for its summary: the moment to
     // bring the list's stored totals up to date with late killmails.
-    await syncBattleReportStats(parent.id, raw);
+    await syncBattleReportStats(parent.id, parent.rangesHash, raw);
     return {
       killCount: raw.killCount,
       pilotCount: raw.pilots.length,
@@ -125,6 +126,20 @@ export const battleReportRangeFields: BattleReportRangeResolvers = {
   firstKillAt: (parent) => parent.stats.firstKillAt,
   lastKillAt: (parent) => parent.stats.lastKillAt,
 };
+
+/** A row of the form before saving; past the kill limit only the count. */
+export const battleReportPreviewRangeFields: BattleReportPreviewRangeResolvers =
+  {
+    solarSystem: (parent, _, context) =>
+      context.loaders.solarSystem.load(parent.systemId),
+    start: (parent) => parent.start.toISOString(),
+    end: (parent) => parent.end.toISOString(),
+    killCount: (parent) => parent.killCount,
+    pilotCount: (parent) => parent.stats?.pilotCount ?? null,
+    iskLost: (parent) => parent.stats?.iskLost ?? null,
+    firstKillAt: (parent) => parent.stats?.firstKillAt ?? null,
+    lastKillAt: (parent) => parent.stats?.lastKillAt ?? null,
+  };
 
 export const battleReportUnitFields: BattleReportUnitResolvers = {
   alliance: (parent, _, context) =>

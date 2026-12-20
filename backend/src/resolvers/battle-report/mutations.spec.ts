@@ -3,8 +3,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const { service } = vi.hoisted(() => ({
   service: {
     createBattleReport: vi.fn(async () => ({ id: 'abcDEF1234' })),
-    updateBattleReportTeams: vi.fn(async () => ({ id: 'abcDEF1234' })),
+    updateBattleReport: vi.fn(async () => ({ id: 'abcDEF1234' })),
     recordBattleReportView: vi.fn(),
+    deleteBattleReport: vi.fn(async () => true),
   },
 }));
 vi.mock('@services/battle-report/battle-report.service', () => service);
@@ -48,28 +49,65 @@ describe('createBattleReport', () => {
   });
 });
 
-describe('updateBattleReportTeams', () => {
+describe('updateBattleReport', () => {
   it('is UNAUTHENTICATED without login', async () => {
     await expect(
       call(
-        battleReportMutations.updateBattleReportTeams,
-        { id: 'abcDEF1234', teams: TEAMS },
+        battleReportMutations.updateBattleReport,
+        { id: 'abcDEF1234', ranges: RANGES, teams: TEAMS },
         {},
       ),
     ).rejects.toMatchObject({ extensions: { code: 'UNAUTHENTICATED' } });
-    expect(service.updateBattleReportTeams).not.toHaveBeenCalled();
+    expect(service.updateBattleReport).not.toHaveBeenCalled();
   });
 
-  it('saves for the logged-in character', async () => {
+  it('saves the ranges and teams for the logged-in character', async () => {
     await call(
-      battleReportMutations.updateBattleReportTeams,
-      { id: 'abcDEF1234', teams: TEAMS },
+      battleReportMutations.updateBattleReport,
+      { id: 'abcDEF1234', ranges: RANGES, teams: TEAMS },
       loggedIn,
     );
-    expect(service.updateBattleReportTeams).toHaveBeenCalledWith(
+    expect(service.updateBattleReport).toHaveBeenCalledWith(
       'abcDEF1234',
+      [{ systemId: 30002187, start: RANGES[0].start, end: RANGES[0].end }],
       TEAMS,
+      expect.any(Date),
       777,
     );
+  });
+
+  it('passes no teams when none are sent', async () => {
+    await call(
+      battleReportMutations.updateBattleReport,
+      { id: 'abcDEF1234', ranges: RANGES },
+      loggedIn,
+    );
+    expect(service.updateBattleReport).toHaveBeenCalledWith(
+      'abcDEF1234',
+      expect.any(Array),
+      undefined,
+      expect.any(Date),
+      777,
+    );
+  });
+});
+
+describe('deleteBattleReport', () => {
+  it('is UNAUTHENTICATED without login', async () => {
+    await expect(
+      call(battleReportMutations.deleteBattleReport, { id: 'abcDEF1234' }, {}),
+    ).rejects.toMatchObject({ extensions: { code: 'UNAUTHENTICATED' } });
+    expect(service.deleteBattleReport).not.toHaveBeenCalled();
+  });
+
+  it('deletes as the logged-in character', async () => {
+    await expect(
+      call(
+        battleReportMutations.deleteBattleReport,
+        { id: 'abcDEF1234' },
+        loggedIn,
+      ),
+    ).resolves.toBe(true);
+    expect(service.deleteBattleReport).toHaveBeenCalledWith('abcDEF1234', 777);
   });
 });

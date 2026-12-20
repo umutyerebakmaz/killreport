@@ -53,12 +53,15 @@ function Figure({
   tip,
   value,
   isk = false,
+  lost = false,
 }: {
   label: string;
   tip: string;
   value: string;
   /** An ISK figure, drawn in text-isk as every ISK figure in the app is. */
   isk?: boolean;
+  /** A loss, drawn in the destroyed red the killmail row uses for one. */
+  lost?: boolean;
 }) {
   return (
     <div>
@@ -67,7 +70,17 @@ function Figure({
           <span className="cursor-help">{label}</span>
         </Tooltip>
       </dt>
-      <dd className={isk ? 'font-medium text-isk' : 'text-white'}>{value}</dd>
+      <dd
+        className={
+          isk
+            ? 'font-medium text-isk'
+            : lost
+              ? 'font-medium text-destroyed'
+              : 'text-white'
+        }
+      >
+        {value}
+      </dd>
     </div>
   );
 }
@@ -114,6 +127,7 @@ export default function TeamCard({
           />
           <Figure
             label="ISK lost"
+            lost
             tip={FIGURE_TIPS.iskLost}
             value={formatISK(totals.iskLost)}
           />
@@ -209,7 +223,7 @@ export default function TeamCard({
                         onClick={() => onMove(unit.key, target)}
                         aria-label={`Move ${name} to team ${letter}`}
                         // The target team's colour as a 2px foot, like the
-                        // balance bar's, and a faint fill under the pointer.
+                        // team swatches', and a faint fill under the pointer.
                         // Shown only with the moves themselves, so it is no
                         // noise; the letter stays neutral, a team colour is
                         // not always 4.5:1 as text.

@@ -1,19 +1,26 @@
 'use client';
 
+import AuthButton from '@/components/AuthButton/AuthButton';
 import {
   PilotsTab,
   ReportHeader,
   ShipsTab,
-  TeamBalanceBar,
   TeamCard,
   TimelineTab,
 } from '@/components/BattleReport';
+import RangeRowsForm, {
+  type RangeRowValue,
+} from '@/components/BattleReport/RangeRowsForm';
 import Loader from '@/components/Loader/Loader';
+import { useAuth } from '@/hooks/useAuth';
 import { useTabList } from '@/hooks/useTabList';
 import {
+  useBattleReportPreviewLazyQuery,
+  useDeleteBattleReportMutation,
   useBattleReportQuery,
+  useCreateBattleReportMutation,
   useRecordBattleReportViewMutation,
-  useUpdateBattleReportTeamsMutation,
+  useUpdateBattleReportMutation,
   type BattleReportQuery,
 } from '@/generated/graphql';
 import {
@@ -28,8 +35,8 @@ import {
   withoutEmptyTeams,
   type Teams,
 } from '@/utils/battleReport';
-import { useParams } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useParams, useRouter } from 'next/navigation';
+import { useEffect, useState, type ReactNode } from 'react';
 
 type Report = NonNullable<BattleReportQuery['battleReport']>;
 type TabId = 'pilots' | 'ships' | 'timeline';
@@ -48,32 +55,209 @@ const TABS: { id: TabId; label: string }[] = [
 ];
 const TAB_IDS = TABS.map((t) => t.id);
 
-function ReportView({ report }: { report: Report }) {
-  // `saved` is what the server holds; `teams` is what this screen shows.
-  // Only the creator can make one the other.
-  const [saved, setSaved] = useState<Teams>(report.teams);
-  const [teams, setTeams] = useState<Teams>(report.teams);
-  const [saveError, setSaveError] = useState<string | null>(null);
-  const [updateTeams, { loading: saving }] =
-    useUpdateBattleReportTeamsMutation();
-  const changed = !sameTeams(teams, saved);
-  const grid = TEAM_GRID[teams.length] ?? TEAM_GRID[2];
+const toRangeInput = (r: RangeRowValue) => ({
+  solarSystemId: r.systemId,
+  start: r.start,
+  end: r.end,
+});
 
-  const save = async () => {
-    setSaveError(null);
+/**
+ * The report's ranges as an editable form, br.evetools style. The creator
+ * saves ranges and teams with one Update; any logged-in pilot can save the
+ * rows as a report of their own with Create new BR, whose teams are split
+ * anew. Analyze previews each row before either.
+ */
+function RangesEditor({
+  report,
+  teams,
+  teamsChanged,
+  onSaved,
+  extraActions,
+}: {
+  report: Report;
+  teams: Teams;
+  teamsChanged: boolean;
+  onSaved: (teams: Teams) => void;
+  /** Beside the form's buttons, or beside Log in: Add team, Undo and its note. */
+  extraActions?: ReactNode;
+}) {
+  const { user, isLoading } = useAuth();
+  const router = useRouter();
+  const [error, setError] = useState<string | null>(null);
+  const [update, { loading: updating }] = useUpdateBattleReportMutation({
+    refetchQueries: ['BattleReport'],
+    awaitRefetchQueries: true,
+  });
+  const [create, { loading: creating }] = useCreateBattleReportMutation();
+  const [remove, { loading: deleting }] = useDeleteBattleReportMutation({
+    // The list the page goes back to must not show the report from cache.
+    update: (cache) => {
+      cache.evict({ fieldName: 'battleReports' });
+      cache.gc();
+    },
+  });
+  // Delete asks once more in place, as the page opens no dialogs.
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [analyze, { data: preview, loading: analyzing, error: previewError }] =
+    useBattleReportPreviewLazyQuery({ fetchPolicy: 'network-only' });
+
+  const fail = (e: unknown) =>
+    setError(e instanceof Error ? e.message : String(e));
+
+  const createNew = async (rows: RangeRowValue[]) => {
+    setError(null);
     try {
-      const result = await updateTeams({
-        variables: { id: report.id, teams: withoutEmptyTeams(teams) },
+      const result = await create({
+        variables: { ranges: rows.map(toRangeInput) },
       });
-      const next = result.data?.updateBattleReportTeams.teams;
-      if (next) {
-        setSaved(next);
-        setTeams(next);
-      }
-    } catch (error) {
-      setSaveError(error instanceof Error ? error.message : String(error));
+      const id = result.data?.createBattleReport.id;
+      if (id) router.push(`/battle-reports/${id}`);
+    } catch (e) {
+      fail(e);
     }
   };
+
+  const deleteReport = async () => {
+    setError(null);
+    try {
+      await remove({ variables: { id: report.id } });
+      router.push('/battle-reports');
+    } catch (e) {
+      fail(e);
+      setConfirmingDelete(false);
+    }
+  };
+
+  // The creator's way out, apart from the rest at the button row's far end:
+  // the danger red ground, with the white lettering every other button has.
+  const deleteControls = report.canEdit && (
+    <span className="flex flex-wrap items-center gap-1 ml-auto">
+      {confirmingDelete ? (
+        <>
+          <span className="mr-2 text-sm text-ink-muted">
+            Delete this report for good?
+          </span>
+          <button
+            type="button"
+            onClick={deleteReport}
+            disabled={deleting}
+            className="button button-danger button-sm text-white"
+          >
+            {deleting ? 'Deleting...' : 'Delete'}
+          </button>
+          <button
+            type="button"
+            onClick={() => setConfirmingDelete(false)}
+            disabled={deleting}
+            className="button button-secondary button-sm"
+          >
+            Cancel
+          </button>
+        </>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setConfirmingDelete(true)}
+          className="button button-danger button-sm text-white"
+        >
+          Delete report
+        </button>
+      )}
+    </span>
+  );
+
+  const save = async (rows: RangeRowValue[]) => {
+    setError(null);
+    try {
+      const result = await update({
+        variables: {
+          id: report.id,
+          ranges: rows.map(toRangeInput),
+          // Only when moved here: without them the server carries the saved
+          // placement over to the new ranges.
+          teams: teamsChanged ? withoutEmptyTeams(teams) : undefined,
+        },
+      });
+      const next = result.data?.updateBattleReport.teams;
+      if (next) onSaved(next);
+    } catch (e) {
+      fail(e);
+    }
+  };
+
+  if (isLoading) return null;
+  if (!user) {
+    return (
+      <div className="flex flex-wrap items-center gap-4 p-4 border border-white/10 bg-surface">
+        <p className="text-sm text-white">
+          Log in with EVE Online to change these ranges or save them as a report
+          of your own.
+        </p>
+        <AuthButton />
+        {extraActions}
+      </div>
+    );
+  }
+
+  const initial = report.ranges.map((range) => ({
+    systemId: range.solarSystem.id,
+    systemName: range.solarSystem.name,
+    systemRegion: range.solarSystem.constellation?.region?.name ?? '',
+    systemSecurity: range.solarSystem.securityStatus,
+    start: range.start,
+    end: range.end,
+  }));
+  const common = {
+    // key: the form reads `initial` once; saved ranges must reset it.
+    key: JSON.stringify(initial),
+    initial,
+    // A failed Analyze, e.g. a range that ends before it starts, says why.
+    error: error ?? previewError?.message ?? null,
+    onAnalyze: (rows: RangeRowValue[]) =>
+      analyze({ variables: { ranges: rows.map(toRangeInput) } }),
+    analyzing,
+    preview: preview?.battleReportPreview ?? null,
+  };
+
+  return (
+    <div className="p-4 border border-white/10 bg-surface">
+      {report.canEdit ? (
+        <RangeRowsForm
+          {...common}
+          onSubmit={save}
+          submitting={updating || creating}
+          submitLabel="Update"
+          busyLabel="Saving..."
+          submitRequiresChange
+          otherChanges={teamsChanged}
+          secondaryAction={{ label: 'Create new BR', onRun: createNew }}
+          extraActions={
+            <>
+              {extraActions}
+              {deleteControls}
+            </>
+          }
+        />
+      ) : (
+        <RangeRowsForm
+          {...common}
+          onSubmit={createNew}
+          submitting={creating}
+          submitLabel="Create new BR"
+          extraActions={extraActions}
+        />
+      )}
+    </div>
+  );
+}
+
+function ReportView({ report }: { report: Report }) {
+  // `saved` is what the server holds; `teams` is what this screen shows.
+  // Only the creator can make one the other, with the ranges form's Update.
+  const [saved, setSaved] = useState<Teams>(report.teams);
+  const [teams, setTeams] = useState<Teams>(report.teams);
+  const changed = !sameTeams(teams, saved);
+  const grid = TEAM_GRID[teams.length] ?? TEAM_GRID[2];
   const [tab, setTab] = useState<TabId>('pilots');
   const { onKeyDown: onTabKeyDown } = useTabList(TAB_IDS, tab, setTab);
 
@@ -94,48 +278,44 @@ function ReportView({ report }: { report: Report }) {
         views={report.views}
       />
 
-      <TeamBalanceBar totals={totals} />
-
-      <div className="flex flex-wrap items-center gap-3 text-sm">
-        {teams.length < MAX_TEAMS && (
-          <button
-            type="button"
-            onClick={() => setTeams((current) => addTeam(current))}
-            className="px-3 py-1 border border-white/10 text-ink-muted hover:bg-surface-inset hover:text-white"
-          >
-            Add team
-          </button>
-        )}
-        {changed && report.canEdit && (
+      <RangesEditor
+        report={report}
+        teams={teams}
+        teamsChanged={changed}
+        onSaved={(next) => {
+          setSaved(next);
+          setTeams(next);
+        }}
+        extraActions={
           <>
-            <button
-              type="button"
-              onClick={save}
-              disabled={saving}
-              className="px-3 py-1 text-white bg-orange-600 hover:bg-orange-500 disabled:opacity-50"
-            >
-              Save teams
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setTeams(saved);
-                setSaveError(null);
-              }}
-              className="px-3 py-1 border border-white/10 text-ink-muted hover:bg-surface-inset hover:text-white"
-            >
-              Undo
-            </button>
+            {teams.length < MAX_TEAMS && (
+              <button
+                type="button"
+                onClick={() => setTeams((current) => addTeam(current))}
+                className="button button-secondary button-sm"
+              >
+                Add team
+              </button>
+            )}
+            {changed && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setTeams(saved)}
+                  className="button button-secondary button-sm"
+                >
+                  Undo
+                </button>
+                <span className="ml-2 text-sm text-ink-muted">
+                  {report.canEdit
+                    ? 'Teams changed: Update saves them.'
+                    : "Changes are not saved: only the report's creator can save teams."}
+                </span>
+              </>
+            )}
           </>
-        )}
-        {changed && !report.canEdit && (
-          <span className="text-ink-muted">
-            Changes are not saved: only the report&apos;s creator can save
-            teams.
-          </span>
-        )}
-        {saveError && <span className="text-red-400">{saveError}</span>}
-      </div>
+        }
+      />
 
       <div className={`grid gap-4 ${grid}`}>
         {teams.map((_, index) => (
@@ -182,12 +362,18 @@ function ReportView({ report }: { report: Report }) {
           role="tabpanel"
           id="report-panel"
           aria-labelledby={`report-tab-${tab}`}
-          className="bg-surface"
+          // Pilots stands in team columns apart, as the team cards above
+          // do: each column its own ground, so the panel has none.
+          className={tab === 'pilots' ? '' : 'bg-surface'}
         >
           {tab === 'pilots' && (
-            <div className={`grid ${grid} md:divide-x md:divide-white/10`}>
+            // items-start: a team column ends with its pilots, not with the
+            // longest team beside it.
+            <div className={`grid items-start gap-4 ${grid}`}>
               {pilots.map((rows, index) => (
-                <PilotsTab key={index} pilots={rows} />
+                <div key={index} className="border border-white/10 bg-surface">
+                  <PilotsTab pilots={rows} />
+                </div>
               ))}
             </div>
           )}

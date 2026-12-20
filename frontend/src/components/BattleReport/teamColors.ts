@@ -1,5 +1,5 @@
 /**
- * One colour per team, team A first, so the balance bar, the team cards, the
+ * One colour per team, team A first, so the team cards, the team swatches, the
  * timeline chart and the share card agree. The swatches are literal class
  * strings so Tailwind sees every one; TEAM_HEX is the same four for what
  * draws outside Tailwind (ECharts, the share card's image).
