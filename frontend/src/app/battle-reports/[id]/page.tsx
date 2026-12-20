@@ -33,6 +33,7 @@ import {
   shipsByTeam,
   teamTotals,
   withoutEmptyTeams,
+  type PilotSort,
   type Teams,
 } from '@/utils/battleReport';
 import { useParams, useRouter } from 'next/navigation';
@@ -54,6 +55,11 @@ const TABS: { id: TabId; label: string }[] = [
   { id: 'timeline', label: 'Timeline' },
 ];
 const TAB_IDS = TABS.map((t) => t.id);
+
+const PILOT_SORTS: { id: PilotSort; label: string }[] = [
+  { id: 'losses', label: 'Losses' },
+  { id: 'damage', label: 'Damage' },
+];
 
 const toRangeInput = (r: RangeRowValue) => ({
   solarSystemId: r.systemId,
@@ -260,6 +266,8 @@ function ReportView({ report }: { report: Report }) {
   const grid = TEAM_GRID[teams.length] ?? TEAM_GRID[2];
   const [tab, setTab] = useState<TabId>('pilots');
   const { onKeyDown: onTabKeyDown } = useTabList(TAB_IDS, tab, setTab);
+  // One order for every team column, so the columns still read side by side.
+  const [pilotSort, setPilotSort] = useState<PilotSort>('losses');
 
   const totals = teamTotals(report.units, report.losses, teams);
   const units = byTeam(
@@ -336,27 +344,44 @@ function ReportView({ report }: { report: Report }) {
         {/* The Most Valuable carousel's tabs: secondary buttons, the selected
             one marked by the accent border buttons.css gives aria-selected,
             arrow keys moving between them. */}
-        <div
-          role="tablist"
-          aria-label="Report view"
-          className="flex gap-1 mb-3"
-        >
-          {TABS.map(({ id, label }) => (
-            <button
-              key={id}
-              id={`report-tab-${id}`}
-              type="button"
-              role="tab"
-              aria-selected={tab === id}
-              aria-controls="report-panel"
-              tabIndex={tab === id ? 0 : -1}
-              onClick={() => setTab(id)}
-              onKeyDown={onTabKeyDown}
-              className="button button-secondary button-sm"
+        <div className="flex items-center gap-1 mb-3">
+          <div role="tablist" aria-label="Report view" className="flex gap-1">
+            {TABS.map(({ id, label }) => (
+              <button
+                key={id}
+                id={`report-tab-${id}`}
+                type="button"
+                role="tab"
+                aria-selected={tab === id}
+                aria-controls="report-panel"
+                tabIndex={tab === id ? 0 : -1}
+                onClick={() => setTab(id)}
+                onKeyDown={onTabKeyDown}
+                className="button button-secondary button-sm"
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {tab === 'pilots' && (
+            <div
+              role="group"
+              aria-label="Sort pilots"
+              className="flex gap-1 ml-auto"
             >
-              {label}
-            </button>
-          ))}
+              {PILOT_SORTS.map(({ id, label }) => (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={pilotSort === id}
+                  onClick={() => setPilotSort(id)}
+                  className="button button-secondary button-sm"
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
         <div
           role="tabpanel"
@@ -372,7 +397,7 @@ function ReportView({ report }: { report: Report }) {
             <div className={`grid items-start gap-4 ${grid}`}>
               {pilots.map((rows, index) => (
                 <div key={index} className="border border-white/10 bg-surface">
-                  <PilotsTab pilots={rows} />
+                  <PilotsTab pilots={rows} sortBy={pilotSort} />
                 </div>
               ))}
             </div>
