@@ -27,13 +27,17 @@ import {
   addTeam,
   byTeam,
   claimReportView,
+  groupShipRows,
   MAX_TEAMS,
   moveUnit,
   sameTeams,
   shipsByTeam,
+  sortShipRows,
   teamTotals,
   withoutEmptyTeams,
   type PilotSort,
+  type ShipFigures,
+  type ShipGrouping,
   type Teams,
 } from '@/utils/battleReport';
 import { useParams, useRouter } from 'next/navigation';
@@ -60,6 +64,45 @@ const PILOT_SORTS: { id: PilotSort; label: string }[] = [
   { id: 'losses', label: 'Losses' },
   { id: 'damage', label: 'Damage' },
 ];
+
+const SHIP_GROUPINGS: { id: ShipGrouping; label: string }[] = [
+  { id: 'types', label: 'Types' },
+  { id: 'groups', label: 'Groups' },
+];
+
+const SHIP_FIGURES: { id: ShipFigures; label: string }[] = [
+  { id: 'lost', label: 'Lost' },
+  { id: 'damage', label: 'Dmg' },
+];
+
+/** A pair of pressed-or-not buttons choosing one of a few views. */
+function Toggle<T extends string>({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  options: { id: T; label: string }[];
+  value: T;
+  onChange: (id: T) => void;
+}) {
+  return (
+    <div role="group" aria-label={label} className="flex gap-1">
+      {options.map(({ id, label: text }) => (
+        <button
+          key={id}
+          type="button"
+          aria-pressed={value === id}
+          onClick={() => onChange(id)}
+          className="button button-secondary button-sm"
+        >
+          {text}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 const toRangeInput = (r: RangeRowValue) => ({
   solarSystemId: r.systemId,
@@ -268,6 +311,8 @@ function ReportView({ report }: { report: Report }) {
   const { onKeyDown: onTabKeyDown } = useTabList(TAB_IDS, tab, setTab);
   // One order for every team column, so the columns still read side by side.
   const [pilotSort, setPilotSort] = useState<PilotSort>('losses');
+  const [shipGrouping, setShipGrouping] = useState<ShipGrouping>('types');
+  const [shipFigures, setShipFigures] = useState<ShipFigures>('lost');
 
   const totals = teamTotals(report.units, report.losses, teams);
   const units = byTeam(
@@ -275,7 +320,7 @@ function ReportView({ report }: { report: Report }) {
     teams,
   );
   const pilots = byTeam(report.pilots, teams);
-  const ships = shipsByTeam(report.ships, teams);
+  const ships = shipsByTeam(report.ships, teams, report.pilots);
 
   return (
     <div className="space-y-4">
@@ -364,22 +409,29 @@ function ReportView({ report }: { report: Report }) {
             ))}
           </div>
           {tab === 'pilots' && (
-            <div
-              role="group"
-              aria-label="Sort pilots"
-              className="flex gap-1 ml-auto"
-            >
-              {PILOT_SORTS.map(({ id, label }) => (
-                <button
-                  key={id}
-                  type="button"
-                  aria-pressed={pilotSort === id}
-                  onClick={() => setPilotSort(id)}
-                  className="button button-secondary button-sm"
-                >
-                  {label}
-                </button>
-              ))}
+            <div className="ml-auto">
+              <Toggle
+                label="Sort pilots"
+                options={PILOT_SORTS}
+                value={pilotSort}
+                onChange={setPilotSort}
+              />
+            </div>
+          )}
+          {tab === 'ships' && (
+            <div className="flex gap-3 ml-auto">
+              <Toggle
+                label="Group ships"
+                options={SHIP_GROUPINGS}
+                value={shipGrouping}
+                onChange={setShipGrouping}
+              />
+              <Toggle
+                label="Ship figures"
+                options={SHIP_FIGURES}
+                value={shipFigures}
+                onChange={setShipFigures}
+              />
             </div>
           )}
         </div>
@@ -405,7 +457,14 @@ function ReportView({ report }: { report: Report }) {
           {tab === 'ships' && (
             <div className={`grid ${grid} md:divide-x md:divide-white/10`}>
               {ships.map((rows, index) => (
-                <ShipsTab key={index} ships={rows} />
+                <ShipsTab
+                  key={index}
+                  ships={sortShipRows(
+                    shipGrouping === 'groups' ? groupShipRows(rows) : rows,
+                    shipFigures,
+                  )}
+                  figures={shipFigures}
+                />
               ))}
             </div>
           )}

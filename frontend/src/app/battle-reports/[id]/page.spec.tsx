@@ -497,3 +497,88 @@ describe('BattleReportPage pilot sort', () => {
     );
   });
 });
+
+describe('BattleReportPage ship toggles', () => {
+  const hull = (id: number, name: string, group: string, groupId: number) => ({
+    id,
+    name,
+    group: { id: groupId, name: group },
+    metaGroupId: null,
+    dogmaAttributes: [],
+  });
+  const typhoon = hull(644, 'Typhoon', 'Battleship', 27);
+  const raven = hull(638, 'Raven', 'Battleship', 27);
+  const scythe = hull(631, 'Scythe', 'Cruiser', 26);
+  const shipRow = (shipType: typeof typhoon, pilots: number) => ({
+    unitKey: 'alliance:1',
+    shipType,
+    pilots,
+    lost: 0,
+    iskLost: 0,
+  });
+  const pilot = (
+    characterId: number,
+    shipType: typeof typhoon,
+    damageDealt: number,
+  ) => ({
+    characterId,
+    character: { id: characterId, name: `Pilot ${characterId}` },
+    unitKey: 'alliance:1',
+    corporationId: 98000001,
+    corporation: null,
+    alliance: null,
+    ships: [
+      {
+        shipType,
+        damageDealt,
+        kills: 0,
+        lossValue: null,
+        lossKillmailId: null,
+        damageTaken: null,
+      },
+    ],
+  });
+  const hullNames = (panel: HTMLElement) =>
+    [...panel.querySelectorAll('li .text-orange-400')].map(
+      (el) => el.textContent,
+    );
+
+  it('groups ships and switches their figures, and only on the ships tab', () => {
+    state.report = report({
+      ships: [shipRow(typhoon, 5), shipRow(raven, 3), shipRow(scythe, 8)],
+      pilots: [
+        pilot(1, typhoon, 100),
+        pilot(2, raven, 900),
+        pilot(3, scythe, 0),
+      ],
+    });
+    render(<BattleReportPage />);
+    expect(screen.queryByRole('group', { name: 'Group ships' })).toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: 'Ships' }));
+    const panel = screen.getByRole('tabpanel');
+    // Types and lost by default: the most flown first.
+    expect(hullNames(panel)).toEqual(['Scythe', 'Typhoon', 'Raven']);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Dmg' }));
+    expect(screen.getByRole('button', { name: 'Dmg' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(hullNames(panel)).toEqual(['Raven', 'Typhoon', 'Scythe']);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Groups' }));
+    expect(hullNames(panel)).toEqual(['Battleship', 'Cruiser']);
+    expect(
+      within(panel).getByText('Battleship').closest('li'),
+    ).toHaveTextContent('2 types');
+
+    // The choice survives a trip to another tab.
+    fireEvent.click(screen.getByRole('tab', { name: 'Pilots' }));
+    expect(screen.queryByRole('group', { name: 'Ship figures' })).toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: 'Ships' }));
+    expect(screen.getByRole('button', { name: 'Groups' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  });
+});
