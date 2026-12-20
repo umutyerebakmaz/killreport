@@ -210,6 +210,7 @@ export default function TopEntitySidebar({
                     id: ship.shipType?.id || 0,
                     name: ship.shipType?.name || 'Unknown',
                     killCount: ship.killCount,
+                    metaGroupId: ship.shipType?.metaGroupId ?? null,
                     dogmaAttributes: ship.shipType?.dogmaAttributes,
                   })) || []
                 }
@@ -229,6 +230,7 @@ export default function TopEntitySidebar({
                     id: ship.shipType?.id || 0,
                     name: ship.shipType?.name || 'Unknown',
                     killCount: ship.killCount,
+                    metaGroupId: ship.shipType?.metaGroupId ?? null,
                     dogmaAttributes: ship.shipType?.dogmaAttributes,
                   })) || []
                 }

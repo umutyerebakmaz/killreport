@@ -69,4 +69,15 @@ describe('ShipImage', () => {
     );
     expect(container.firstElementChild).toHaveClass('hover:opacity-80');
   });
+
+  it('styles only the render with imageClassName, not the corner or badge', () => {
+    const { container } = render(
+      <ShipImage shipType={sabre} size={64} imageClassName="opacity-80" />,
+    );
+    expect(container.querySelector('img[alt="Sabre"]')).toHaveClass(
+      'opacity-80',
+    );
+    expect(container.firstElementChild).not.toHaveClass('opacity-80');
+    expect(badge(container)).not.toHaveClass('opacity-80');
+  });
 });

@@ -243,6 +243,7 @@ export default function FactionDetailPage({ params }: FactionDetailPageProps) {
       id: ship.shipType.id,
       name: ship.shipType.name,
       killCount: ship.killCount,
+      metaGroupId: ship.shipType.metaGroupId ?? null,
       dogmaAttributes: ship.shipType.dogmaAttributes,
     })) || [];
 
@@ -258,6 +259,7 @@ export default function FactionDetailPage({ params }: FactionDetailPageProps) {
       id: ship.shipType.id,
       name: ship.shipType.name,
       killCount: ship.killCount,
+      metaGroupId: ship.shipType.metaGroupId ?? null,
       dogmaAttributes: ship.shipType.dogmaAttributes,
     })) || [];
 

@@ -63,13 +63,13 @@ export default function KillmailRow({
             <Tooltip content="View Killmail Details" position="top">
               <Link
                 href={`/killmails/${km.id}`}
-                className="block shrink-0"
+                className="block group shrink-0"
                 prefetch={false}
               >
                 <ShipImage
                   shipType={km.victim.shipType}
                   size={64}
-                  className="transition-opacity hover:opacity-80"
+                  imageClassName="transition-opacity group-hover:opacity-80"
                 />
               </Link>
             </Tooltip>
