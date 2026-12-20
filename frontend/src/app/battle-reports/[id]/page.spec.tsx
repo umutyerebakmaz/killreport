@@ -439,3 +439,61 @@ describe('BattleReportPage delete', () => {
     expect(screen.queryByRole('button', { name: 'Delete report' })).toBeNull();
   });
 });
+
+describe('BattleReportPage pilot sort', () => {
+  const pilot = (
+    characterId: number,
+    name: string,
+    unitKey: string,
+    damageDealt: number,
+    lossValue: number | null,
+  ) => ({
+    characterId,
+    character: { id: characterId, name },
+    unitKey,
+    corporationId: 98000001,
+    corporation: null,
+    alliance: null,
+    ships: [
+      {
+        shipType: null,
+        damageDealt,
+        kills: 0,
+        lossValue,
+        lossKillmailId: lossValue ? characterId : null,
+        damageTaken: null,
+      },
+    ],
+  });
+  const names = (panel: HTMLElement) =>
+    within(panel)
+      .getAllByRole('link', { name: /^(Lost|Hit)/ })
+      .map((link) => link.textContent);
+
+  it('sorts every team column by losses, or by damage, and keeps the choice', () => {
+    state.report = report({
+      pilots: [
+        pilot(1, 'Lost A', 'alliance:1', 10, 500),
+        pilot(2, 'Hit A', 'alliance:1', 900, null),
+        pilot(3, 'Lost B', 'alliance:2', 10, 500),
+        pilot(4, 'Hit B', 'alliance:2', 900, null),
+      ],
+    });
+    render(<BattleReportPage />);
+    const panel = screen.getByRole('tabpanel');
+    const losses = screen.getByRole('button', { name: 'Losses' });
+    expect(losses).toHaveAttribute('aria-pressed', 'true');
+    expect(names(panel)).toEqual(['Lost A', 'Hit A', 'Lost B', 'Hit B']);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Damage' }));
+    expect(names(panel)).toEqual(['Hit A', 'Lost A', 'Hit B', 'Lost B']);
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Ships' }));
+    expect(screen.queryByRole('button', { name: 'Damage' })).toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: 'Pilots' }));
+    expect(screen.getByRole('button', { name: 'Damage' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  });
+});

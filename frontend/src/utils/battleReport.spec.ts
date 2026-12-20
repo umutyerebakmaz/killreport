@@ -313,6 +313,42 @@ describe('sortPilots', () => {
     ]);
     expect(sorted.map((p) => p.id)).toEqual(['lost', 'high-dmg', 'low-dmg']);
   });
+
+  it('sorts by damage, then kills, then loss value when asked', () => {
+    const s = (
+      damageDealt: number,
+      kills: number,
+      lossValue: number | null,
+    ) => ({ damageDealt, kills, lossValue });
+    const sorted = sortPilots(
+      [
+        { id: 'lost', ships: [s(0, 0, 900)] },
+        { id: 'idle', ships: [s(0, 0, null)] },
+        { id: 'more-kills', ships: [s(100, 3, null)] },
+        { id: 'top', ships: [s(500, 1, null)] },
+        { id: 'fewer-kills', ships: [s(100, 1, 50)] },
+      ],
+      'damage',
+    );
+    expect(sorted.map((p) => p.id)).toEqual([
+      'top',
+      'more-kills',
+      'fewer-kills',
+      'lost',
+      'idle',
+    ]);
+  });
+
+  it('treats a ship without kills as zero kills', () => {
+    const sorted = sortPilots(
+      [
+        { id: 'none', ships: [{ damageDealt: 10 }] },
+        { id: 'one', ships: [{ damageDealt: 10, kills: 1 }] },
+      ],
+      'damage',
+    );
+    expect(sorted.map((p) => p.id)).toEqual(['one', 'none']);
+  });
 });
 
 describe('shipsByTeam', () => {

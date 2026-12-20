@@ -76,6 +76,27 @@ describe('PilotsTab', () => {
     );
   });
 
+  it('leads with the costliest loss, or with the top hitter when sorted by damage', () => {
+    const pilots = [
+      pilot(1, 'Felix', [ship(17738, 'Typhoon Fleet', 30_000)]),
+      pilot(2, 'Mikhail', [
+        ship(11987, 'Guardian', 1_000, {
+          killmailId: 7,
+          value: 250_000_000,
+          taken: 20_000,
+        }),
+      ]),
+    ];
+    const names = () =>
+      screen
+        .getAllByRole('link', { name: /Felix|Mikhail/ })
+        .map((link) => link.textContent);
+    const { rerender } = render(<PilotsTab pilots={pilots} />);
+    expect(names()).toEqual(['Mikhail', 'Felix']);
+    rerender(<PilotsTab pilots={pilots} sortBy="damage" />);
+    expect(names()).toEqual(['Felix', 'Mikhail']);
+  });
+
   it('shows a loss with what the ship tanked, linked, and a lost pod', () => {
     render(
       <PilotsTab
