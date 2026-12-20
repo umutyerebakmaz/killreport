@@ -15,6 +15,7 @@ import {
   shownShips,
   sortPilots,
   UNKNOWN_SHIP,
+  type PilotSort,
 } from '@/utils/battleReport';
 import { formatISK } from '@/utils/formatISK';
 import { formatPercent } from '@/utils/formatPercent';
@@ -306,7 +307,13 @@ function Pilot({
   );
 }
 
-export default function PilotsTab({ pilots }: { pilots: PilotRow[] }) {
+export default function PilotsTab({
+  pilots,
+  sortBy = 'losses',
+}: {
+  pilots: PilotRow[];
+  sortBy?: PilotSort;
+}) {
   if (pilots.length === 0) {
     return (
       <p className="p-4 text-sm text-ink-muted">No pilots on this team.</p>
@@ -320,7 +327,7 @@ export default function PilotsTab({ pilots }: { pilots: PilotRow[] }) {
   );
   return (
     <ul className="divide-y divide-white/5">
-      {sortPilots(pilots).map((pilot) => (
+      {sortPilots(pilots, sortBy).map((pilot) => (
         <Pilot
           key={pilot.characterId}
           pilot={pilot}

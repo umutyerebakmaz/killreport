@@ -225,6 +225,7 @@ export const UNKNOWN_SHIP = 'Unknown ship';
 
 interface PilotShipLike {
   damageDealt: number;
+  kills?: number;
   lossValue?: number | null;
 }
 
@@ -234,6 +235,10 @@ export function pilotLossValue(pilot: { ships: PilotShipLike[] }): number {
 
 export function pilotDamage(pilot: { ships: PilotShipLike[] }): number {
   return pilot.ships.reduce((sum, ship) => sum + ship.damageDealt, 0);
+}
+
+export function pilotKills(pilot: { ships: PilotShipLike[] }): number {
+  return pilot.ships.reduce((sum, ship) => sum + (ship.kills ?? 0), 0);
 }
 
 /** The two capsule hulls: the standard one and Genolution's 'Auroral' 197-variant. */
@@ -307,13 +312,23 @@ export function shownShips<S extends { shipType?: unknown }>(ships: S[]): S[] {
   return named.length > 0 ? named : ships;
 }
 
-/** Loss value descending, then damage dealt descending. */
+export type PilotSort = 'losses' | 'damage';
+
+/**
+ * By losses: loss value descending, then damage dealt descending. By damage:
+ * damage dealt, then kills, then loss value, each descending.
+ */
 export function sortPilots<T extends { ships: PilotShipLike[] }>(
   pilots: T[],
+  by: PilotSort = 'losses',
 ): T[] {
-  return [...pilots].sort(
-    (x, y) =>
-      pilotLossValue(y) - pilotLossValue(x) || pilotDamage(y) - pilotDamage(x),
+  return [...pilots].sort((x, y) =>
+    by === 'damage'
+      ? pilotDamage(y) - pilotDamage(x) ||
+        pilotKills(y) - pilotKills(x) ||
+        pilotLossValue(y) - pilotLossValue(x)
+      : pilotLossValue(y) - pilotLossValue(x) ||
+        pilotDamage(y) - pilotDamage(x),
   );
 }
 
