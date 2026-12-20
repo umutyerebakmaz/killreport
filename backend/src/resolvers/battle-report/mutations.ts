@@ -5,7 +5,8 @@ import {
   recordBattleReportView,
   updateBattleReport,
 } from '@services/battle-report/battle-report.service';
-import { requireCharacterId, toRangeInput } from './auth';
+import { requireCharacterId } from './auth';
+import { toRangeInput } from './ranges';
 
 export const battleReportMutations: MutationResolvers = {
   createBattleReport: async (_, { ranges }, context) =>
