@@ -419,7 +419,7 @@ function ReportView({ report }: { report: Report }) {
             </div>
           )}
           {tab === 'ships' && (
-            <div className="flex gap-3 ml-auto">
+            <div className="flex gap-1 ml-auto">
               <Toggle
                 label="Group ships"
                 options={SHIP_GROUPINGS}
