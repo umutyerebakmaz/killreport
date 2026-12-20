@@ -49,13 +49,15 @@ a structure loss is kept.
 
 ## Team split
 
-The split runs once, when the report is created, and makes two teams. Its
-result is saved as `teams`: a list of teams, each a list of unit keys,
-index 0 being team A. The report's creator can later rearrange the saved
-teams, two to four of them, and save them again. Opening a report runs the
-split with the saved teams as `fixed`, with as many teams as were saved, to
-place units that did not exist when they were saved. Reading never changes
-the saved record.
+The split makes two teams. Its result is saved as `teams`: a list of teams,
+each a list of unit keys, index 0 being team A. It runs when a report is
+created, Create new BR included, and the report's creator can then rearrange
+the saved teams, two to four of them. Update saves the creator's teams with
+the new ranges: units the new ranges bring are placed, units no longer in the
+fight drop out, and the split runs anew only when fewer than two teams would
+be left. Opening a report runs the split with the saved teams as `fixed`, with
+as many teams as were saved, to place units that did not exist when they were
+saved. Reading never changes the saved record.
 
 **Hostility edges.** For every kill, one edge joins the victim's unit to each
 attacker's unit. The weight is the number of kills. Edges inside one unit

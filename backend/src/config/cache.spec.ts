@@ -19,4 +19,9 @@ describe('TTL_PER_SCHEMA_COORDINATE', () => {
   it('never caches character flags in the response cache', () => {
     expect(TTL_PER_SCHEMA_COORDINATE['Query.characterFlags']).toBe(0);
   });
+
+  // Login required; the raw battle data cache already holds what it reads.
+  it('never caches a battle report preview in the response cache', () => {
+    expect(TTL_PER_SCHEMA_COORDINATE['Query.battleReportPreview']).toBe(0);
+  });
 });
