@@ -5,6 +5,7 @@ query TopAttackerShips($filter: TopFilter) {
     shipType {
       id
       name
+      metaGroupId
       dogmaAttributes {
         attribute_id
         value

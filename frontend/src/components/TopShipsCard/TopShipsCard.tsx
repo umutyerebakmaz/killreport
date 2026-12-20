@@ -10,6 +10,8 @@ export interface TopShip {
   id: number;
   name: string;
   killCount: number;
+  /** The SDE meta group, the tier source dogma lacks on many faction hulls. */
+  metaGroupId: number | null;
   dogmaAttributes?: Array<{ attribute_id: number; value: number }> | null;
 }
 

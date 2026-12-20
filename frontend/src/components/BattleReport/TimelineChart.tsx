@@ -245,7 +245,7 @@ const fade = (color: string, horizontal: boolean) => ({
  * the tier icon at 3/8 of the tile as on the killmail row, and a ring that
  * shows only while the loss is highlighted, in that same tier colour.
  */
-function drawLoss(
+export function drawLoss(
   loss: TimelineChartLoss,
   api: {
     value: (dimension: number) => number;
@@ -268,28 +268,42 @@ function drawLoss(
     },
   ];
   if (loss.hull)
+    children.push(
+      {
+        type: 'image',
+        style: {
+          image: hullUrl(loss.hull.id, size, pixelRatio()),
+          x,
+          y,
+          width: size,
+          height: size,
+        },
+      },
+      {
+        type: 'rect',
+        shape: { x, y, width: size, height: 1 },
+        style: { fill: fade(color, true) },
+      },
+      {
+        type: 'rect',
+        shape: { x, y, width: 1, height: size },
+        style: { fill: fade(color, false) },
+      },
+    );
+  // A missing hull is ShipImage's question-mark tile, with no tier corner.
+  else
     children.push({
-      type: 'image',
+      type: 'text',
       style: {
-        image: hullUrl(loss.hull.id, size, pixelRatio()),
-        x,
-        y,
-        width: size,
-        height: size,
+        text: '?',
+        x: cx,
+        y: cy,
+        align: 'center',
+        verticalAlign: 'middle',
+        fill: MUTED,
+        font: `${Math.round(size / 2)}px ${FONT}`,
       },
     });
-  children.push(
-    {
-      type: 'rect',
-      shape: { x, y, width: size, height: 1 },
-      style: { fill: fade(color, true) },
-    },
-    {
-      type: 'rect',
-      shape: { x, y, width: 1, height: size },
-      style: { fill: fade(color, false) },
-    },
-  );
   if (tierIcon)
     children.push({
       type: 'image',

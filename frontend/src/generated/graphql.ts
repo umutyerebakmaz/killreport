@@ -4038,7 +4038,7 @@ export type TopAttackerShipsQueryVariables = Exact<{
 }>;
 
 
-export type TopAttackerShipsQuery = { __typename?: 'Query', topAttackerShips: Array<{ __typename?: 'TopShip', rank: number, killCount: number, shipType?: { __typename?: 'Type', id: number, name: string, dogmaAttributes: Array<{ __typename?: 'TypeDogmaAttribute', attribute_id: number, value: number }> } | null }> };
+export type TopAttackerShipsQuery = { __typename?: 'Query', topAttackerShips: Array<{ __typename?: 'TopShip', rank: number, killCount: number, shipType?: { __typename?: 'Type', id: number, name: string, metaGroupId?: number | null, dogmaAttributes: Array<{ __typename?: 'TypeDogmaAttribute', attribute_id: number, value: number }> } | null }> };
 
 export type TopCorporationsQueryVariables = Exact<{
   filter?: InputMaybe<TopFilter>;
@@ -4052,7 +4052,7 @@ export type TopDestroyedShipsQueryVariables = Exact<{
 }>;
 
 
-export type TopDestroyedShipsQuery = { __typename?: 'Query', topDestroyedShips: Array<{ __typename?: 'TopShip', rank: number, killCount: number, shipType?: { __typename?: 'Type', id: number, name: string, dogmaAttributes: Array<{ __typename?: 'TypeDogmaAttribute', attribute_id: number, value: number }> } | null }> };
+export type TopDestroyedShipsQuery = { __typename?: 'Query', topDestroyedShips: Array<{ __typename?: 'TopShip', rank: number, killCount: number, shipType?: { __typename?: 'Type', id: number, name: string, metaGroupId?: number | null, dogmaAttributes: Array<{ __typename?: 'TypeDogmaAttribute', attribute_id: number, value: number }> } | null }> };
 
 export type TopFactionsQueryVariables = Exact<{
   filter?: InputMaybe<TopFilter>;
@@ -11268,6 +11268,7 @@ export const TopAttackerShipsDocument = gql`
     shipType {
       id
       name
+      metaGroupId
       dogmaAttributes {
         attribute_id
         value
@@ -11368,6 +11369,7 @@ export const TopDestroyedShipsDocument = gql`
     shipType {
       id
       name
+      metaGroupId
       dogmaAttributes {
         attribute_id
         value

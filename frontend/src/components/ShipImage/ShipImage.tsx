@@ -26,12 +26,15 @@ export default function ShipImage({
   shipType,
   size,
   className = '',
+  imageClassName,
   priority,
   children,
 }: {
   shipType: ShipImageType | null | undefined;
   size: number;
   className?: string;
+  /** On the render alone: a hover fade leaves the tier corner and badge. */
+  imageClassName?: string;
   priority?: boolean;
   children?: ReactNode;
 }) {
@@ -61,6 +64,7 @@ export default function ShipImage({
             name={shipType.name}
             size={size}
             priority={priority}
+            className={imageClassName}
           />
         </>
       ) : (
