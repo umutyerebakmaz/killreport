@@ -69,6 +69,12 @@ export default function FittingItem({
     : isDropped
       ? 'hover:bg-dropped-fill/50 bg-dropped-fill/40'
       : '';
+  // The grid tile's resting ground; its hover is a tint on top of it.
+  const groundColor = isDestroyed
+    ? 'bg-destroyed-fill/40'
+    : isDropped
+      ? 'bg-dropped-fill/40'
+      : '';
 
   // formatISK never prints more than eight characters — `999.99B` is the
   // widest it goes — so 160px is twice what the column needs. The table view
@@ -123,10 +129,14 @@ export default function FittingItem({
           </div>
         }
       >
+        {/* The hover is an orange-400 outline drawn inside the tile, so the
+            edge-to-edge grid never moves, over a warm Amarr-gold tint laid on
+            the destroyed or dropped ground rather than in its place (#375). */}
         <div
           key={`${keyPrefix}-${item.itemType.id}-${index}`}
-          className={`relative transition-colors size-16 ${bgColor}`}
+          className={`group relative size-16 hover:outline hover:outline-1 hover:-outline-offset-1 hover:outline-orange-400 ${groundColor}`}
         >
+          <div className="absolute inset-0 transition-colors group-hover:bg-amber-500/15" />
           <EveImage
             kind="type"
             id={item.itemType.id}
@@ -134,6 +144,7 @@ export default function FittingItem({
             size={64}
             singleton={item.singleton}
             blueprint={isBlueprint(item.itemType)}
+            className="relative"
           />
           {/* Solid black, not a tint: the count sits on top of item art that
               is a different colour on every tile, and anything translucent
