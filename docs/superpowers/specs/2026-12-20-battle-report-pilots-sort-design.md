@@ -14,7 +14,7 @@ Losses / Damage ayrımı.
   okunduğu için takım başına ayrı sıra karşılaştırmayı bozar.
 - Düğme tablist satırının sağında durur ve yalnızca Pilots sekmesi açıkken
   görünür. Sekmelerle aynı stil: `button button-secondary button-sm`,
-  seçili olan `aria-selected` ile accent kenarlıklı.
+  seçili olan `aria-pressed` ile accent kenarlıklı (sekme olmayan bir aç-kapa düğmesi).
 - **Losses** (varsayılan): bugünkü `sortPilots` sırası, yani kaybedilen
   ISK, eşitlikte verilen hasar.
 - **Damage**: verilen hasar, eşitlikte kill sayısı, sonra kaybedilen ISK.
