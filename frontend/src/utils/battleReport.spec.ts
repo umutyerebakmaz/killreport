@@ -339,6 +339,17 @@ describe('sortPilots', () => {
     ]);
   });
 
+  it('keeps pilots that tie on every key in the order they came', () => {
+    const idle = { damageDealt: 0, kills: 0, lossValue: null };
+    const pilots = ['a', 'b', 'c'].map((id) => ({ id, ships: [idle] }));
+    expect(sortPilots(pilots, 'damage').map((p) => p.id)).toEqual([
+      'a',
+      'b',
+      'c',
+    ]);
+    expect(sortPilots(pilots).map((p) => p.id)).toEqual(['a', 'b', 'c']);
+  });
+
   it('treats a ship without kills as zero kills', () => {
     const sorted = sortPilots(
       [

@@ -10,6 +10,7 @@ import EveImage from '@/components/ui/EveImage';
 import {
   formatDamage,
   pilotDamage,
+  pilotKills,
   pilotLabel,
   pilotSummary,
   shownShips,
@@ -309,7 +310,7 @@ function Pilot({
 
 export default function PilotsTab({
   pilots,
-  sortBy = 'losses',
+  sortBy,
 }: {
   pilots: PilotRow[];
   sortBy?: PilotSort;
@@ -322,9 +323,7 @@ export default function PilotsTab({
   const damages = pilots.map(pilotDamage);
   const teamDamage = damages.reduce((sum, d) => sum + d, 0);
   const topDamage = Math.max(...damages);
-  const topKills = Math.max(
-    ...pilots.map((pilot) => pilotSummary(pilot.ships).kills),
-  );
+  const topKills = Math.max(...pilots.map((pilot) => pilotKills(pilot)));
   return (
     <ul className="divide-y divide-white/5">
       {sortPilots(pilots, sortBy).map((pilot) => (
