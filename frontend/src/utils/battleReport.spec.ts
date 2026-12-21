@@ -22,6 +22,8 @@ import {
   uniqueSystems,
   splitForDisplay,
   shipsByTeam,
+  groupShipRows,
+  sortShipRows,
   sameTeams,
   teamLetter,
   withoutEmptyTeams,
@@ -397,6 +399,7 @@ describe('shipsByTeam', () => {
         pilots: 5,
         lost: 3,
         iskLost: 30,
+        damage: 0,
       },
     ]);
     // A killmail that left an attacker's hull out says nothing of the fleet;
@@ -417,6 +420,107 @@ describe('shipsByTeam', () => {
       teams,
     );
     expect(team.map((s) => s.shipTypeId)).toEqual([2, 3, 1]);
+  });
+
+  it('adds each team the damage its pilots dealt in each hull', () => {
+    const ship = (unitKey: string) => ({
+      unitKey,
+      shipType: { id: 1, name: 'Rifter' },
+      pilots: 1,
+      lost: 0,
+      iskLost: 0,
+    });
+    const pilot = (
+      unitKey: string,
+      id: number | null,
+      damageDealt: number,
+    ) => ({
+      unitKey,
+      ships: [{ shipType: id == null ? null : { id }, damageDealt }],
+    });
+    const result = shipsByTeam(
+      [ship('alliance:1'), ship('alliance:3')],
+      teams,
+      [
+        pilot('alliance:1', 1, 100),
+        pilot('corporation:2', 1, 50),
+        pilot('alliance:1', 7, 999), // no ships row for hull 7: dropped
+        pilot('alliance:1', null, 5), // unknown hull: dropped
+        pilot('alliance:99', 1, 777), // unplaced unit: nobody's
+        pilot('alliance:3', 1, 30),
+      ],
+    );
+    expect(result[0][0].damage).toBe(150);
+    expect(result[1][0].damage).toBe(30);
+  });
+});
+
+const hull = (
+  id: number,
+  name: string,
+  group: { id: number; name: string } | null,
+  pilots: number,
+  lost: number,
+  iskLost: number,
+  damage: number,
+) => ({
+  shipTypeId: id,
+  name,
+  shipType: { id, name, group },
+  pilots,
+  lost,
+  iskLost,
+  damage,
+});
+const BS = { id: 27, name: 'Battleship' };
+const typhoon = hull(644, 'Typhoon', BS, 72, 15, 100, 500);
+const raven = hull(638, 'Raven', BS, 10, 2, 50, 300);
+const scythe = hull(631, 'Scythe', { id: 26, name: 'Cruiser' }, 5, 0, 0, 0);
+const orphan = hull(9, 'Orphan', null, 1, 1, 7, 4);
+
+describe('groupShipRows', () => {
+  it('folds hulls into their group, pictured by the most flown hull', () => {
+    const groups = groupShipRows([typhoon, raven, scythe, orphan]);
+    expect(
+      groups.map((g) => [
+        g.name,
+        g.shipTypeId,
+        g.types,
+        g.pilots,
+        g.lost,
+        g.iskLost,
+        g.damage,
+      ]),
+    ).toEqual([
+      ['Battleship', 644, 2, 82, 17, 150, 800],
+      ['Cruiser', 631, 1, 5, 0, 0, 0],
+      ['Orphan', 9, 1, 1, 1, 7, 4], // no group: its own row, its hull's name
+    ]);
+  });
+});
+
+describe('sortShipRows', () => {
+  const ids = (rows: { shipTypeId: number }[]) => rows.map((r) => r.shipTypeId);
+  // Ties raven on pilots and on damage.
+  const tie = hull(1, 'Tie', BS, 10, 0, 999, 300);
+
+  it('by lost: most flown first, the costlier loss on a tie', () => {
+    expect(ids(sortShipRows([scythe, raven, tie, typhoon], 'lost'))).toEqual([
+      644, 1, 638, 631,
+    ]);
+  });
+
+  it('by damage: most damage first, more pilots on a tie', () => {
+    const fewer = hull(2, 'Fewer', BS, 3, 0, 0, 300);
+    expect(
+      ids(sortShipRows([fewer, scythe, raven, typhoon], 'damage')),
+    ).toEqual([644, 638, 2, 631]);
+  });
+
+  it('returns a new array', () => {
+    const rows = [scythe, typhoon];
+    expect(sortShipRows(rows, 'lost')).not.toBe(rows);
+    expect(ids(rows)).toEqual([631, 644]);
   });
 });
 

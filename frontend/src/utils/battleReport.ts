@@ -342,7 +342,15 @@ export interface ShipRow<S extends HullLike = HullLike> {
   pilots: number;
   lost: number;
   iskLost: number;
+  /** Damage the team's pilots dealt in this hull. */
+  damage: number;
 }
+
+/** Ship rows one per hull, or one per ship group. */
+export type ShipGrouping = 'types' | 'groups';
+
+/** Which figures the ship rows show and sort by. */
+export type ShipFigures = 'lost' | 'damage';
 
 /**
  * One row per (team, hull): the per-unit rows of every unit on a team folded
@@ -351,6 +359,10 @@ export interface ShipRow<S extends HullLike = HullLike> {
  * is the unnamed hull: a killmail that leaves an attacker's ship out says
  * nothing of the fleet, the pilot is counted under the hull they are known to
  * have flown, and a loss always names its hull, so nothing lost goes missing.
+ *
+ * Each row's damage is what the team's pilots dealt in that hull. A unit
+ * with no character (a structure, say) deals damage no pilot carries, so a
+ * team's ship damage can fall short of its card's.
  */
 export function shipsByTeam<S extends HullLike>(
   ships: {
@@ -361,6 +373,10 @@ export function shipsByTeam<S extends HullLike>(
     iskLost: number;
   }[],
   teams: Teams,
+  pilots: {
+    unitKey: string;
+    ships: { shipType?: { id: number } | null; damageDealt: number }[];
+  }[] = [],
 ): ShipRow<S>[][] {
   const fold = (rows: typeof ships): ShipRow<S>[] => {
     const merged = new Map<string, ShipRow<S>>();
@@ -381,6 +397,7 @@ export function shipsByTeam<S extends HullLike>(
           pilots: row.pilots,
           lost: row.lost,
           iskLost: row.iskLost,
+          damage: 0,
         });
       }
     }
@@ -388,7 +405,65 @@ export function shipsByTeam<S extends HullLike>(
       (x, y) => y.pilots - x.pilots || y.iskLost - x.iskLost,
     );
   };
-  return byTeam(ships, teams).map(fold);
+  const pilotsByTeam = byTeam(pilots, teams);
+  return byTeam(ships, teams).map((rows, index) => {
+    const folded = fold(rows);
+    const byHull = new Map(folded.map((row) => [row.shipTypeId, row]));
+    for (const pilot of pilotsByTeam[index] ?? []) {
+      for (const ship of pilot.ships) {
+        const row = ship.shipType && byHull.get(ship.shipType.id);
+        if (row) row.damage += ship.damageDealt;
+      }
+    }
+    return folded;
+  });
+}
+
+export type ShipGroupRow<S extends HullLike = HullLike> = ShipRow<S> & {
+  /** How many hulls the group row folds. */
+  types: number;
+};
+
+/**
+ * Hull rows folded per ship group, in the order the rows came: a group stands
+ * where its first hull stood and is pictured by it, so given the most flown
+ * first, the group shows its most flown hull. A hull with no group keeps a
+ * row of its own under its own name.
+ */
+export function groupShipRows<
+  S extends HullLike & { group?: { id: number; name: string } | null },
+>(rows: ShipRow<S>[]): ShipGroupRow<S>[] {
+  const groups = new Map<string, ShipGroupRow<S>>();
+  for (const row of rows) {
+    const group = row.shipType.group;
+    const key = group ? `group:${group.id}` : `type:${row.shipTypeId}`;
+    const existing = groups.get(key);
+    if (existing) {
+      existing.types += 1;
+      existing.pilots += row.pilots;
+      existing.lost += row.lost;
+      existing.iskLost += row.iskLost;
+      existing.damage += row.damage;
+    } else {
+      groups.set(key, { ...row, name: group?.name ?? row.name, types: 1 });
+    }
+  }
+  return [...groups.values()];
+}
+
+/**
+ * Ship rows in a new array. By lost: the most flown first, the costlier loss
+ * on a tie. By damage: the most damage first, more pilots on a tie.
+ */
+export function sortShipRows<R extends ShipRow<HullLike>>(
+  rows: R[],
+  by: ShipFigures,
+): R[] {
+  return [...rows].sort((x, y) =>
+    by === 'damage'
+      ? y.damage - x.damage || y.pilots - x.pilots
+      : y.pilots - x.pilots || y.iskLost - x.iskLost,
+  );
 }
 
 /** Losses of each team, oldest first. */
