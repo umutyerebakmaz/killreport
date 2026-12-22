@@ -60,9 +60,27 @@ describe('KillmailsTable day header', () => {
   });
 
   it.each([
+    ['only kills', 5_000_000, 0],
+    ['only losses', 0, 5_000_000],
+  ])('leaves the balance out on a day with %s', (_name, won, lost) => {
+    render(
+      <KillmailsTable
+        showBalance
+        killmails={killmails}
+        dayTotals={
+          new Map([
+            ['2026-12-22', { count: 3, iskDestroyed: won, iskLost: lost }],
+          ])
+        }
+      />,
+    );
+    expect(screen.getByText('5.00M')).toBeInTheDocument();
+    expect(screen.queryByText('ISK balance')).toBeNull();
+  });
+
+  it.each([
     [5_000_000, 2_000_000, '+3.00M ISK balance', 'text-green-500'],
     [2_000_000, 5_000_000, '−3.00M ISK balance', 'text-destroyed'],
-    [0, 5_000_000, '−5.00M ISK balance', 'text-destroyed'],
   ])('balances %d destroyed against %d lost', (won, lost, text, colour) => {
     render(
       <KillmailsTable

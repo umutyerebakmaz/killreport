@@ -125,9 +125,14 @@ export default function KillmailsTable({
                   className="text-destroyed"
                 />
               )}
-              {showBalance && day && day.iskDestroyed !== day.iskLost && (
-                <DayBalance value={day.iskDestroyed - day.iskLost} />
-              )}
+              {/* With one side only, the balance would repeat its figure. */}
+              {showBalance &&
+                day &&
+                day.iskDestroyed > 0 &&
+                day.iskLost > 0 &&
+                day.iskDestroyed !== day.iskLost && (
+                  <DayBalance value={day.iskDestroyed - day.iskLost} />
+                )}
               {index === 0 && totalCount !== undefined && totalCount > 0 && (
                 <span className="ml-auto font-normal text-ink-muted">
                   Total: {totalCount.toLocaleString('en-US')} killmails
