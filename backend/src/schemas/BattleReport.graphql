@@ -75,7 +75,10 @@ input BattleReportRangeInput {
   solarSystemId: Int!
   "Start of the range, ISO 8601 UTC; must end with Z."
   start: String!
-  "End of the range, ISO 8601 UTC; must end with Z and be after start."
+  """
+  End of the range, ISO 8601 UTC; must end with Z and be after start. The end
+  itself is left out: send HH:mm:59.999Z to include a whole minute.
+  """
   end: String!
 }
 
@@ -85,7 +88,7 @@ type BattleReport {
   id: ID!
   "When the report was saved, ISO 8601 UTC."
   createdAt: String!
-  "The saved time ranges, after overlapping ranges were merged."
+  "The saved time ranges in the order they were added, after overlapping ranges were merged."
   ranges: [BattleReportRange!]!
   "Totals over all the report's killmails."
   summary: BattleReportSummary!

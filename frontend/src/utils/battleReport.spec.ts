@@ -5,7 +5,9 @@ import {
   addTeam,
   byTeam,
   claimReportView,
+  displayToEndIso,
   displayToIso,
+  spanDurationLabel,
   durationLabel,
   formatLossTime,
   sortUnits,
@@ -281,6 +283,30 @@ describe('displayToIso', () => {
     expect(displayToIso('2026-02-30 00:00')).toBeNull();
     expect(displayToIso('2026-12-08 24:00')).toBeNull();
     expect(displayToIso('2026-12-08 12:60')).toBeNull();
+  });
+});
+
+describe('displayToEndIso', () => {
+  it('ends with the last millisecond of the minute', () => {
+    expect(displayToEndIso('2026-12-21 22:53')).toBe(
+      '2026-12-21T22:53:59.999Z',
+    );
+  });
+
+  it('shows the same minute again when edited', () => {
+    expect(isoToDisplay('2026-12-21T22:53:59.999Z')).toBe('2026-12-21 22:53');
+  });
+
+  it('rejects what displayToIso rejects', () => {
+    expect(displayToEndIso('2026-02-30 00:00')).toBeNull();
+  });
+});
+
+describe('spanDurationLabel', () => {
+  it('counts between the minutes shown, whole end minute or not', () => {
+    const start = '2026-12-08T13:00:00.000Z';
+    expect(spanDurationLabel(start, '2026-12-08T14:00:59.999Z')).toBe('1h 00m');
+    expect(spanDurationLabel(start, '2026-12-08T14:00:00.000Z')).toBe('1h 00m');
   });
 });
 

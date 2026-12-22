@@ -5,7 +5,11 @@ import Collapse from '@/components/ui/Collapse';
 import DateTimeInput from '@/components/ui/DateTimeInput';
 import { useSearchSolarSystemsQuery } from '@/generated/graphql';
 import { useDebounce } from '@/hooks/useDebounce';
-import { displayToIso, isoToDisplay } from '@/utils/battleReport';
+import {
+  displayToEndIso,
+  displayToIso,
+  isoToDisplay,
+} from '@/utils/battleReport';
 import { formatISK } from '@/utils/formatISK';
 import { toISODate } from '@/utils/date';
 import { PlusIcon, XMarkIcon } from '@heroicons/react/24/outline';
@@ -387,7 +391,7 @@ export default function RangeRowsForm({
         return null;
       }
       const start = displayToIso(`${row.start.date} ${row.start.time}`);
-      const end = displayToIso(`${row.end.date} ${row.end.time}`);
+      const end = displayToEndIso(`${row.end.date} ${row.end.time}`);
       if (!start || !end) {
         setValidationError(`${label}: enter a start and end date and time.`);
         return null;

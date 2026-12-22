@@ -181,6 +181,15 @@ export function displayToIso(text: string): string | null {
   return exists ? toUtcIso(date.getTime()) : null;
 }
 
+/**
+ * A range's end as typed, `YYYY-MM-DD HH:mm` (UTC), with that minute included
+ * whole: `...:59.999Z`. The report leaves the end itself out, so sending the
+ * minute's start would drop a kill at 22:53:43 from a range ending 22:53.
+ */
+export function displayToEndIso(text: string): string | null {
+  return displayToIso(text)?.replace(/:00Z$/, ':59.999Z') ?? null;
+}
+
 interface Named {
   name: string;
   ticker?: string;
@@ -561,6 +570,15 @@ export function reportSpanLabel(start: string, end: string): string {
       ? `${day(start)}, ${time(start)}–${time(end)}`
       : `${day(start)}, ${time(start)} – ${day(end)}, ${time(end)}`;
   return `${span} UTC`;
+}
+
+/**
+ * A span's duration between the minutes `reportSpanLabel` shows, so an end
+ * minute included whole (`:59.999`) does not add one.
+ */
+export function spanDurationLabel(start: string, end: string): string | null {
+  const minute = (iso: string) => `${iso.slice(0, 16)}Z`;
+  return durationLabel(minute(start), minute(end));
 }
 
 /**
