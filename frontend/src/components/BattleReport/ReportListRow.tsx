@@ -4,8 +4,8 @@ import { Fragment } from 'react';
 import ShipImage from '@/components/ShipImage/ShipImage';
 import Tooltip from '@/components/Tooltip/Tooltip';
 import {
-  durationLabel,
   reportSpanLabel,
+  spanDurationLabel,
   splitForDisplay,
   teamLetter,
   unitHref,
@@ -189,7 +189,7 @@ export default function ReportListRow({ item }: { item: ReportListRowItem }) {
         <ReportMeta
           start={item.start}
           end={item.end}
-          duration={durationLabel(item.start, item.end)}
+          duration={spanDurationLabel(item.start, item.end)}
           views={item.views}
         />
         <div className="relative z-10 flex flex-wrap items-start gap-4 w-fit">

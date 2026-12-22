@@ -14,8 +14,11 @@ export interface RangeInput {
 }
 
 const MAX_RANGES = 10;
-/** The window from the earliest start to the latest end. */
-const MAX_WINDOW_MS = 24 * 60 * 60 * 1000;
+/**
+ * The window from the earliest start to the latest end: 24 hours, plus the
+ * rest of the end minute, which the form includes whole (`HH:mm:59.999`).
+ */
+const MAX_WINDOW_MS = 24 * 60 * 60 * 1000 + 59_999;
 /** ISO 8601 with a mandatory Z: a time is never read as local. */
 const UTC_ISO =
   /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::\d{2}(?:\.\d{1,3})?)?Z$/;
@@ -40,9 +43,13 @@ function parseTime(value: string): Date {
   return time;
 }
 
+/** Time order, as the fight went; ranges that start together go by system. */
+const byTime = (a: BattleRange, b: BattleRange) =>
+  a.start.getTime() - b.start.getTime() || a.systemId - b.systemId;
+
 /**
- * Validates the ranges and returns them canonical: ordered by system then
- * start, with overlapping or touching ranges in one system merged. The ranges
+ * Validates the ranges and returns them canonical: ordered by start then
+ * system, with overlapping or touching ranges in one system merged. The ranges
  * must fit in one 24-hour window, earliest start to latest end: a fight spread
  * over eight systems for the same 13 hours is 13 hours, not 104. What a report
  * costs is bounded by its kill count, which the service caps. Whether a system
@@ -81,7 +88,7 @@ export function parseRanges(input: RangeInput[]): BattleRange[] {
   if (last - first > MAX_WINDOW_MS)
     throw badInput('The ranges must fit in one 24-hour window');
 
-  return merged;
+  return merged.sort(byTime);
 }
 
 export function serializeRanges(ranges: BattleRange[]): RangeInput[] {
@@ -92,12 +99,15 @@ export function serializeRanges(ranges: BattleRange[]): RangeInput[] {
   }));
 }
 
+/** Saved ranges in time order: older reports were saved ordered by system. */
 export function deserializeRanges(ranges: RangeInput[]): BattleRange[] {
-  return ranges.map((r) => ({
-    systemId: r.systemId,
-    start: new Date(r.start),
-    end: new Date(r.end),
-  }));
+  return ranges
+    .map((r) => ({
+      systemId: r.systemId,
+      start: new Date(r.start),
+      end: new Date(r.end),
+    }))
+    .sort(byTime);
 }
 
 /** sha256 hex of the canonical JSON: equal ranges give equal hashes. */

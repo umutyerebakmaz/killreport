@@ -218,7 +218,7 @@ export type BattleReport = {
   losses: Array<BattleReportLoss>;
   /** Every pilot that flew in the fight, with the ships they used. */
   pilots: Array<BattleReportPilot>;
-  /** The saved time ranges, after overlapping ranges were merged. */
+  /** The saved time ranges in time order, after overlapping ranges were merged. */
   ranges: Array<BattleReportRange>;
   /** Ships per unit and hull type: how many pilots flew one and how many were lost. */
   ships: Array<BattleReportShip>;
@@ -399,7 +399,10 @@ export type BattleReportRange = {
 
 /** One time range of a Battle Report, in a single solar system. */
 export type BattleReportRangeInput = {
-  /** End of the range, ISO 8601 UTC; must end with Z and be after start. */
+  /**
+   * End of the range, ISO 8601 UTC; must end with Z and be after start. The end
+   * itself is left out: send HH:mm:59.999Z to include a whole minute.
+   */
   end: Scalars['String']['input'];
   /** The solar system the fight took place in. */
   solarSystemId: Scalars['Int']['input'];

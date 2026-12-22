@@ -14,6 +14,16 @@ The rules live in code in two places, and this page must change with them:
 
 All times are UTC.
 
+## Time ranges
+
+A killmail is in a range when `start <= killmail_time < end`. The form picks
+minutes and includes the end minute whole: an end of 22:53 is sent as
+`22:53:59.999Z`, so a kill at 22:53:43 is in the report. Reports saved before
+2026-12-22 keep their `22:53:00` end until their ranges are saved again.
+
+Ranges are listed by start time, and by system ID when they start together.
+The 24-hour limit leaves room for the whole end minute.
+
 ## Units
 
 A unit is the thing that is assigned to a team.

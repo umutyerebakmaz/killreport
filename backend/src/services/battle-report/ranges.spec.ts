@@ -45,15 +45,20 @@ describe('parseRanges', () => {
     ]);
   });
 
-  it('orders by system then start', () => {
+  it('orders by start, then by system', () => {
     const ranges = parseRanges([
-      range('12:00', '13:00', 30004799),
       range('14:00', '15:00'),
-      range('12:00', '13:00'),
+      range('13:00', '13:30', 30004799),
+      range('12:00', '12:30', 30004799),
+      range('12:00', '12:30'),
     ]);
 
-    expect(ranges.map((r) => r.systemId)).toEqual([SYSTEM, SYSTEM, 30004799]);
-    expect(ranges[0].start.getTime()).toBeLessThan(ranges[1].start.getTime());
+    expect(serializeRanges(ranges)).toEqual([
+      range('12:00', '12:30'),
+      range('12:00', '12:30', 30004799),
+      range('13:00', '13:30', 30004799),
+      range('14:00', '15:00'),
+    ]);
   });
 
   it('hashes the same ranges equally in any input order', () => {
@@ -122,6 +127,18 @@ describe('parseRanges', () => {
           systemId: SYSTEM,
           start: '2026-12-08T00:00:00Z',
           end: '2026-12-09T00:00:00Z',
+        },
+      ]),
+    ).not.toThrow();
+  });
+
+  it('accepts 24 hours whose last minute is included whole', () => {
+    expect(() =>
+      parseRanges([
+        {
+          systemId: SYSTEM,
+          start: '2026-12-08T00:00:00Z',
+          end: '2026-12-09T00:00:59.999Z',
         },
       ]),
     ).not.toThrow();
@@ -218,5 +235,14 @@ describe('serializeRanges / deserializeRanges', () => {
     const ranges = parseRanges([range('12:00', '13:00')]);
 
     expect(deserializeRanges(serializeRanges(ranges))).toEqual(ranges);
+  });
+
+  it('reads ranges saved in system order in time order', () => {
+    const saved = [range('14:00', '15:00'), range('12:00', '13:00', 30004799)];
+
+    expect(serializeRanges(deserializeRanges(saved))).toEqual([
+      range('12:00', '13:00', 30004799),
+      range('14:00', '15:00'),
+    ]);
   });
 });

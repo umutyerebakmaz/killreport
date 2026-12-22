@@ -90,7 +90,7 @@ describe('RangeRowsForm', () => {
     ).toBe(true);
   });
 
-  it('submits times as Z-terminated ISO strings', () => {
+  it('submits UTC times, the end minute included whole', () => {
     const onSubmit = vi.fn();
     renderForm({ onSubmit });
     fireEvent.click(screen.getByRole('button', { name: /create/i }));
@@ -98,7 +98,7 @@ describe('RangeRowsForm', () => {
       {
         systemId: 30000142,
         start: '2026-12-08T12:00:00Z',
-        end: '2026-12-08T13:30:00Z',
+        end: '2026-12-08T13:30:59.999Z',
       },
     ]);
   });
@@ -166,7 +166,7 @@ describe('RangeRowsForm, new rows and actions', () => {
       {
         systemId: 30000142,
         start: '2026-12-08T12:00:00Z',
-        end: '2026-12-08T13:30:00Z',
+        end: '2026-12-08T13:30:59.999Z',
       },
     ]);
     expect(onSubmit).not.toHaveBeenCalled();
@@ -217,7 +217,7 @@ describe('RangeRowsForm Analyze', () => {
       {
         systemId: 30000142,
         start: '2026-12-08T12:00:00Z',
-        end: '2026-12-08T13:30:00Z',
+        end: '2026-12-08T13:30:59.999Z',
       },
     ]);
   });
