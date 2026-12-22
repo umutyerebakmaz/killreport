@@ -29,6 +29,7 @@ import { useTabList } from '@/hooks/useTabList';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { use, useCallback, useEffect, useMemo, useState } from 'react';
+import { dayTotalsOf } from '@/utils/killmailDays';
 
 interface FactionDetailPageProps {
   params: Promise<{ id: string }>;
@@ -120,13 +121,10 @@ export default function FactionDetailPage({ params }: FactionDetailPageProps) {
     [corporationsData],
   );
 
-  const dateCountsMap = useMemo(() => {
-    const map = new Map<string, number>();
-    dateCountsData?.killmailsDateCounts.forEach((dc) => {
-      map.set(dc.date, dc.count);
-    });
-    return map;
-  }, [dateCountsData]);
+  const dayTotals = useMemo(
+    () => dayTotalsOf(dateCountsData?.killmailsDateCounts),
+    [dateCountsData],
+  );
 
   const pageInfo = killmailsData?.killmails.pageInfo;
   const totalPages = pageInfo?.totalPages || 0;
@@ -410,7 +408,8 @@ export default function FactionDetailPage({ params }: FactionDetailPageProps) {
                 <KillmailsTable
                   killmails={killmails}
                   loading={killmailsLoading}
-                  dateCountsMap={dateCountsMap}
+                  dayTotals={dayTotals}
+                  showBalance
                   totalCount={pageInfo?.totalCount}
                 />
 

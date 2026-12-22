@@ -8,6 +8,8 @@ import type {
   NewKillmailSubscription,
 } from '@/generated/graphql';
 
+import type { DayTotalsMap } from '@/utils/killmailDays';
+
 // Extract the Killmail type from the GraphQL query result
 export type Killmail =
   | NonNullable<KillmailsQuery['killmails']['items'][number]>
@@ -32,8 +34,13 @@ export interface KillmailsTableProps {
   corporationId?: number;
   /** Alliance ID for victim/attacker highlighting */
   allianceId?: number;
-  /** Map of date -> total count for that date (to show correct totals) */
-  dateCountsMap?: Map<string, number>;
+  /** Each UTC day's kill count and ISK over every page, not just the rows here */
+  dayTotals?: DayTotalsMap;
+  /**
+   * Shows the day's balance, ISK destroyed minus lost. For a list about one
+   * entity; a list about none has no side to be up or down.
+   */
+  showBalance?: boolean;
   /** Total across every page, shown right-aligned in the first date header */
   totalCount?: number;
 }

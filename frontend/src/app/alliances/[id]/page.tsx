@@ -34,6 +34,7 @@ import { use, useCallback, useEffect, useMemo, useState } from 'react';
 import EveImage from '@/components/ui/EveImage';
 import DiscordWebhookButton from '@/components/DiscordWebhook/DiscordWebhookButton';
 import TrackButton from '@/components/Tracker/TrackButton';
+import { dayTotalsOf } from '@/utils/killmailDays';
 
 interface AllianceDetailPageProps {
   params: Promise<{ id: string }>;
@@ -179,14 +180,10 @@ export default function AllianceDetailPage({
     [corporationsData],
   );
 
-  // Create a map of date -> total count for that date
-  const dateCountsMap = useMemo(() => {
-    const map = new Map<string, number>();
-    dateCountsData?.killmailsDateCounts.forEach((dc) => {
-      map.set(dc.date, dc.count);
-    });
-    return map;
-  }, [dateCountsData]);
+  const dayTotals = useMemo(
+    () => dayTotalsOf(dateCountsData?.killmailsDateCounts),
+    [dateCountsData],
+  );
 
   const pageInfo = killmailsData?.killmails.pageInfo;
   const totalPages = pageInfo?.totalPages || 0;
@@ -517,7 +514,8 @@ export default function AllianceDetailPage({
                   killmails={killmails}
                   loading={killmailsLoading}
                   allianceId={parseInt(id)}
-                  dateCountsMap={dateCountsMap}
+                  dayTotals={dayTotals}
+                  showBalance
                   totalCount={pageInfo?.totalCount}
                 />
 

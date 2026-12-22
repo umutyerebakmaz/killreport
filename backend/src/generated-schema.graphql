@@ -1228,9 +1228,28 @@ type Killmail {
   victim: Victim
 }
 
+"""
+One UTC day's killmails that match the filter, whichever page they are on.
+"""
 type KillmailDateCount {
+  """Killmails on the day."""
   count: Int!
+
+  """The day, YYYY-MM-DD."""
   date: String!
+
+  """
+  Total value of the day's killmails in ISK, dropped items included. When the
+  filter names a character, corporation, alliance or faction, its own losses
+  are left out and counted in iskLost.
+  """
+  iskDestroyed: Float!
+
+  """
+  Value the filter's character, corporation, alliance or faction lost on the
+  day, in ISK; the narrowest one when it names several, 0 when it names none.
+  """
+  iskLost: Float!
 }
 
 input KillmailFilter {
@@ -1851,7 +1870,9 @@ type Query {
   """Lists all killmails with pagination"""
   killmails(filter: KillmailFilter): KillmailsResponse!
 
-  """Returns count of killmails grouped by date (for the current filter)"""
+  """
+  Returns count, ISK destroyed and ISK lost of killmails grouped by date (for the current filter)
+  """
   killmailsDateCounts(filter: KillmailFilter): [KillmailDateCount!]!
 
   """

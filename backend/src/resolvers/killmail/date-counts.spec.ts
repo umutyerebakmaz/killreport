@@ -37,7 +37,9 @@ function dateCounts(filter?: unknown) {
     args: unknown,
     context: unknown,
     info: unknown,
-  ) => Promise<{ date: string; count: number }[]>;
+  ) => Promise<
+    { date: string; count: number; iskDestroyed: number; iskLost: number }[]
+  >;
   return resolver(undefined, { filter }, {}, {});
 }
 
@@ -58,8 +60,12 @@ describe('killmailsDateCounts groups by killmail_time', () => {
     redis.get.mockResolvedValue(null);
     // DATE() comes back as UTC midnight of the kill's day.
     prisma.$queryRaw.mockResolvedValue([
-      { date: new Date('2026-11-28T00:00:00Z'), count: 14407n },
-      { date: new Date('2026-11-25T00:00:00Z'), count: 36n },
+      {
+        date: new Date('2026-11-28T00:00:00Z'),
+        count: 14407n,
+        isk_destroyed: 2.5e12,
+      },
+      { date: new Date('2026-11-25T00:00:00Z'), count: 36n, isk_destroyed: 0 },
     ]);
 
     const result = await dateCounts();
@@ -68,9 +74,10 @@ describe('killmailsDateCounts groups by killmail_time', () => {
     expect(sql).toContain('DATE(killmail_time)');
     expect(sql).toContain('GROUP BY DATE(killmail_time)');
     expect(sql).not.toContain('created_at');
+    expect(sql).toContain('SUM(total_value)');
     expect(result).toEqual([
-      { date: '2026-11-28', count: 14407 },
-      { date: '2026-11-25', count: 36 },
+      { date: '2026-11-28', count: 14407, iskDestroyed: 2.5e12, iskLost: 0 },
+      { date: '2026-11-25', count: 36, iskDestroyed: 0, iskLost: 0 },
     ]);
   });
 
@@ -78,33 +85,89 @@ describe('killmailsDateCounts groups by killmail_time', () => {
     redis.get.mockResolvedValue(null);
     filtersMaterialized.mockResolvedValue([1, 2]);
     prisma.$queryRawUnsafe.mockResolvedValue([
-      { date: new Date('2026-11-25T00:00:00Z'), count: 2n },
+      {
+        date: new Date('2026-11-25T00:00:00Z'),
+        count: 2n,
+        isk_destroyed: 750,
+        isk_lost: 120,
+      },
     ]);
 
     const result = await dateCounts({ characterId: 2124006812 });
 
     const sql = unsafeSql();
-    expect(sql).toContain('GROUP BY DATE(killmail_time)');
+    expect(sql).toContain('GROUP BY DATE(k.killmail_time)');
     expect(sql).not.toContain('created_at');
-    expect(result).toEqual([{ date: '2026-11-25', count: 2 }]);
+    expect(sql).toContain('SUM(k.total_value)');
+    expect(result).toEqual([
+      { date: '2026-11-25', count: 2, iskDestroyed: 750, iskLost: 120 },
+    ]);
+  });
+
+  it.each([
+    ['characterId', 'v.character_id'],
+    ['corporationId', 'v.corporation_id'],
+    ['allianceId', 'v.alliance_id'],
+    ['factionId', 'v.faction_id'],
+  ])('splits off what the %s of the filter lost', async (field, column) => {
+    redis.get.mockResolvedValue(null);
+    filtersMaterialized.mockResolvedValue([1, 2]);
+    prisma.$queryRawUnsafe.mockResolvedValue([]);
+
+    await dateCounts({ [field]: 77 });
+
+    const sql = unsafeSql();
+    expect(sql).toContain(`FILTER (WHERE (${column} = $2) IS TRUE)`);
+    expect(sql).toContain(`FILTER (WHERE (${column} = $2) IS NOT TRUE)`);
+    expect(prisma.$queryRawUnsafe.mock.lastCall?.slice(1)).toEqual([
+      [1, 2],
+      77,
+    ]);
+  });
+
+  it('has no losses for a filter that names no entity', async () => {
+    redis.get.mockResolvedValue(null);
+    filtersMaterialized.mockResolvedValue([1]);
+    prisma.$queryRawUnsafe.mockResolvedValue([
+      {
+        date: new Date('2026-11-25T00:00:00Z'),
+        count: 1n,
+        isk_destroyed: 9,
+        isk_lost: 0,
+      },
+    ]);
+
+    const result = await dateCounts({ systemId: 30000142 });
+
+    expect(unsafeSql()).not.toContain('victims');
+    expect(prisma.$queryRawUnsafe.mock.lastCall?.slice(1)).toEqual([[1]]);
+    expect(result).toEqual([
+      { date: '2026-11-25', count: 1, iskDestroyed: 9, iskLost: 0 },
+    ]);
   });
 
   it('with a value-only filter, counts each kill on its UTC killmail_time day', async () => {
     redis.get.mockResolvedValue(null);
     prisma.killmail.findMany.mockResolvedValue([
       // 23:59 UTC on the 25th is the 25th, whatever the server's time zone.
-      { killmail_time: new Date('2026-11-25T23:59:59Z') },
-      { killmail_time: new Date('2026-11-25T00:00:00Z') },
-      { killmail_time: new Date('2026-11-28T02:00:00Z') },
+      {
+        killmail_time: new Date('2026-11-25T23:59:59Z'),
+        total_value: 1_500_000,
+      },
+      {
+        killmail_time: new Date('2026-11-25T00:00:00Z'),
+        total_value: 2_000_000,
+      },
+      { killmail_time: new Date('2026-11-28T02:00:00Z'), total_value: null },
     ]);
 
     const result = await dateCounts({ minValue: 1_000_000 });
 
     const query = prisma.killmail.findMany.mock.calls[0][0];
-    expect(query.select).toEqual({ killmail_time: true });
+    expect(query.select).toEqual({ killmail_time: true, total_value: true });
     expect(result).toEqual([
-      { date: '2026-11-28', count: 1 },
-      { date: '2026-11-25', count: 2 },
+      { date: '2026-11-28', count: 1, iskDestroyed: 0, iskLost: 0 },
+      { date: '2026-11-25', count: 2, iskDestroyed: 3_500_000, iskLost: 0 },
     ]);
   });
 });
