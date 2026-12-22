@@ -99,6 +99,9 @@ export default function KillmailsTable({
         const rows = dateKillmails as Killmail[];
         const day = dayTotals?.get(date);
         const dayCount = day?.count ?? rows.length;
+        // With kills only or losses only, the balance is that one figure: it
+        // stands alone rather than repeat it.
+        const balanceOnly = showBalance && (!day?.iskDestroyed || !day.iskLost);
 
         return (
           <div key={date} className="space-y-3">
@@ -111,28 +114,23 @@ export default function KillmailsTable({
               </span>
               {/* Only from the day's own total: the sum of this page's rows
                   would read as the whole day's. */}
-              {day && day.iskDestroyed > 0 && (
+              {day && !balanceOnly && day.iskDestroyed > 0 && (
                 <DayIsk
                   value={day.iskDestroyed}
                   label="ISK destroyed"
                   className="text-isk"
                 />
               )}
-              {day && day.iskLost > 0 && (
+              {day && !balanceOnly && day.iskLost > 0 && (
                 <DayIsk
                   value={day.iskLost}
                   label="ISK lost"
                   className="text-destroyed"
                 />
               )}
-              {/* With one side only, the balance would repeat its figure. */}
-              {showBalance &&
-                day &&
-                day.iskDestroyed > 0 &&
-                day.iskLost > 0 &&
-                day.iskDestroyed !== day.iskLost && (
-                  <DayBalance value={day.iskDestroyed - day.iskLost} />
-                )}
+              {showBalance && day && day.iskDestroyed !== day.iskLost && (
+                <DayBalance value={day.iskDestroyed - day.iskLost} />
+              )}
               {index === 0 && totalCount !== undefined && totalCount > 0 && (
                 <span className="ml-auto font-normal text-ink-muted">
                   Total: {totalCount.toLocaleString('en-US')} killmails

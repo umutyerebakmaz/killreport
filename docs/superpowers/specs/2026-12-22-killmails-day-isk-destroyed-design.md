@@ -19,8 +19,8 @@ edilen toplam ISK sarı renkle (`text-isk`) görünsün:
   tooltip'te ve ekran okuyucu metnindedir.
 - **Bakiye:** Liste tek bir varlığa aitse üçüncü bir tutar, destroyed − lost,
   gösterilir: artıda yeşil ve yukarı borsa oku, ekside kırmızı ve aşağı ok.
-  Genel listelerde ve yalnızca kill ya da yalnızca kayıp olan günlerde bakiye
-  yoktur; ikincisinde aynı sayıyı tekrar ederdi.
+  Yalnızca kill ya da yalnızca kayıp olan günde tek rakam bakiyedir, sarı ya
+  da kırmızı tutar ayrıca yazılmaz. Genel listelerde bakiye yoktur.
 - **Kapsam:** Sayfadaki satırlar değil, filtreye uyan o günün tüm
   killmail'leri; yanındaki sayıyla aynı küme.
 - **Kayıplar:** Filtre bir karakter, corporation, alliance veya faction

@@ -37,7 +37,7 @@ export interface KillmailsTableProps {
   /** Each UTC day's kill count and ISK over every page, not just the rows here */
   dayTotals?: DayTotalsMap;
   /**
-   * Shows the day's balance, ISK destroyed minus lost, on days with both. For a list about one
+   * Shows the day's balance, ISK destroyed minus lost. For a list about one
    * entity; a list about none has no side to be up or down.
    */
   showBalance?: boolean;

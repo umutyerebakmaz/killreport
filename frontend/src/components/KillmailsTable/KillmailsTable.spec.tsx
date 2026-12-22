@@ -60,23 +60,30 @@ describe('KillmailsTable day header', () => {
   });
 
   it.each([
-    ['only kills', 5_000_000, 0],
-    ['only losses', 0, 5_000_000],
-  ])('leaves the balance out on a day with %s', (_name, won, lost) => {
-    render(
-      <KillmailsTable
-        showBalance
-        killmails={killmails}
-        dayTotals={
-          new Map([
-            ['2026-12-22', { count: 3, iskDestroyed: won, iskLost: lost }],
-          ])
-        }
-      />,
-    );
-    expect(screen.getByText('5.00M')).toBeInTheDocument();
-    expect(screen.queryByText('ISK balance')).toBeNull();
-  });
+    ['only kills', 5_000_000, 0, '+5.00M ISK balance', 'text-green-500'],
+    ['only losses', 0, 5_000_000, '−5.00M ISK balance', 'text-destroyed'],
+  ])(
+    'shows a day with %s as its balance alone',
+    (_name, won, lost, text, colour) => {
+      render(
+        <KillmailsTable
+          showBalance
+          killmails={killmails}
+          dayTotals={
+            new Map([
+              ['2026-12-22', { count: 3, iskDestroyed: won, iskLost: lost }],
+            ])
+          }
+        />,
+      );
+      const balance = screen.getByText('ISK balance').parentElement;
+      expect(balance?.textContent).toBe(text);
+      expect(balance).toHaveClass(colour);
+      // The figure once, not again in yellow or red beside it.
+      expect(screen.queryByText('ISK destroyed')).toBeNull();
+      expect(screen.queryByText('ISK lost')).toBeNull();
+    },
+  );
 
   it.each([
     [5_000_000, 2_000_000, '+3.00M ISK balance', 'text-green-500'],
