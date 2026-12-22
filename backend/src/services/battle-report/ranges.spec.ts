@@ -40,12 +40,12 @@ describe('parseRanges', () => {
     ]);
 
     expect(serializeRanges(ranges)).toEqual([
-      range('12:00', '13:00'),
       range('14:00', '15:00'),
+      range('12:00', '13:00'),
     ]);
   });
 
-  it('orders by start, then by system', () => {
+  it('keeps the ranges in the order they were added', () => {
     const ranges = parseRanges([
       range('14:00', '15:00'),
       range('13:00', '13:30', 30004799),
@@ -54,23 +54,43 @@ describe('parseRanges', () => {
     ]);
 
     expect(serializeRanges(ranges)).toEqual([
-      range('12:00', '12:30'),
-      range('12:00', '12:30', 30004799),
-      range('13:00', '13:30', 30004799),
       range('14:00', '15:00'),
+      range('13:00', '13:30', 30004799),
+      range('12:00', '12:30', 30004799),
+      range('12:00', '12:30'),
     ]);
   });
 
-  it('hashes the same ranges equally in any input order', () => {
+  it('puts a merged range where the first of its ranges was added', () => {
+    const ranges = parseRanges([
+      range('13:30', '15:00'),
+      range('12:00', '13:00', 30004799),
+      range('13:00', '14:00'),
+    ]);
+
+    expect(serializeRanges(ranges)).toEqual([
+      range('13:00', '15:00'),
+      range('12:00', '13:00', 30004799),
+    ]);
+  });
+
+  // The cached raw data holds its per-range totals by position, so two orders
+  // must never share a cache entry.
+  it('hashes the same ranges in another order differently', () => {
     const a = [range('12:00', '13:00', 30004799), range('14:00', '15:00')];
-    const b = [range('14:00', '15:00'), range('12:00', '13:00', 30004799)];
+
+    expect(rangesHash(parseRanges(a))).not.toBe(
+      rangesHash(parseRanges([...a].reverse())),
+    );
+  });
+
+  it('hashes ranges that merge into the same one equally', () => {
     const overlapping = [range('13:00', '14:00'), range('13:30', '15:00')];
 
-    expect(rangesHash(parseRanges(a))).toBe(rangesHash(parseRanges(b)));
     expect(rangesHash(parseRanges(overlapping))).toBe(
       rangesHash(parseRanges([range('13:00', '15:00')])),
     );
-    expect(rangesHash(parseRanges(a))).toMatch(/^[0-9a-f]{64}$/);
+    expect(rangesHash(parseRanges(overlapping))).toMatch(/^[0-9a-f]{64}$/);
   });
 
   it('hashes seconds with and without milliseconds equally', () => {
@@ -237,12 +257,9 @@ describe('serializeRanges / deserializeRanges', () => {
     expect(deserializeRanges(serializeRanges(ranges))).toEqual(ranges);
   });
 
-  it('reads ranges saved in system order in time order', () => {
+  it('keeps the saved order', () => {
     const saved = [range('14:00', '15:00'), range('12:00', '13:00', 30004799)];
 
-    expect(serializeRanges(deserializeRanges(saved))).toEqual([
-      range('12:00', '13:00', 30004799),
-      range('14:00', '15:00'),
-    ]);
+    expect(serializeRanges(deserializeRanges(saved))).toEqual(saved);
   });
 });

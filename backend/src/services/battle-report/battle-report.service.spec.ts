@@ -153,6 +153,58 @@ describe('createBattleReport', () => {
   });
 });
 
+describe('range order', () => {
+  // Ordered neither by time nor by system, with one system twice.
+  const hour = (systemId: number, from: string, to: string) => ({
+    systemId,
+    start: `2026-12-08T${from}:00.000Z`,
+    end: `2026-12-08T${to}:59.999Z`,
+  });
+  const ADDED = [
+    hour(30004590, '10:00', '10:30'),
+    hour(30002086, '11:00', '11:30'),
+    hour(30004600, '08:00', '08:30'),
+    hour(30002086, '07:00', '07:30'),
+  ];
+  const systems = ADDED.map((r) => r.systemId);
+
+  beforeEach(() => {
+    prisma.solarSystem.findMany.mockResolvedValue(
+      systems.map((id) => ({ id })),
+    );
+  });
+
+  it('is the order added, from saving to opening the report', async () => {
+    const created = await createBattleReport(ADDED, NOW, 777);
+    const { data: row } = prisma.battleReport.create.mock.calls[0][0];
+    prisma.battleReport.findUnique.mockResolvedValue({
+      ...row,
+      created_at: NOW,
+      views: 0,
+    });
+    const loaded = await loadBattleReport(created.id);
+
+    expect(row.ranges).toEqual(ADDED);
+    expect(loaded?.ranges.map((r) => r.systemId)).toEqual(systems);
+    expect(loaded?.ranges).toEqual(created.ranges);
+  });
+
+  it('puts a range added on update last, however early it is', async () => {
+    const created = await createBattleReport(ADDED.slice(0, 3), NOW, 777);
+    const { data: row } = prisma.battleReport.create.mock.calls[0][0];
+    const saved = { ...row, created_at: NOW, views: 0 };
+    prisma.battleReport.findUnique.mockResolvedValue(saved);
+    prisma.battleReport.update.mockImplementation(async ({ data: next }) => ({
+      ...saved,
+      ...next,
+    }));
+
+    const updated = await updateBattleReport(created.id, ADDED, null, NOW, 777);
+
+    expect(updated.ranges.map((r) => r.systemId)).toEqual(systems);
+  });
+});
+
 describe('loadBattleReport', () => {
   it('returns null for a malformed id without querying', async () => {
     expect(await loadBattleReport('short')).toBeNull();

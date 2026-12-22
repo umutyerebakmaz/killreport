@@ -103,6 +103,27 @@ describe('RangeRowsForm', () => {
     ]);
   });
 
+  it('submits the rows in the order shown, not by time', () => {
+    const onSubmit = vi.fn();
+    renderForm({
+      onSubmit,
+      initial: [
+        initialRow,
+        {
+          ...initialRow,
+          systemId: 30000144,
+          systemName: 'Perimeter',
+          start: '2026-12-08T09:00:00Z',
+          end: '2026-12-08T10:00:00Z',
+        },
+      ],
+    });
+    fireEvent.click(screen.getByRole('button', { name: /create/i }));
+    expect(
+      onSubmit.mock.calls[0][0].map((r: { systemId: number }) => r.systemId),
+    ).toEqual([30000142, 30000144]);
+  });
+
   it('does not submit a row with no end', () => {
     const onSubmit = vi.fn();
     renderForm({ onSubmit, initial: [{ ...initialRow, end: '' }] });

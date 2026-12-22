@@ -88,7 +88,7 @@ type BattleReport {
   id: ID!
   "When the report was saved, ISO 8601 UTC."
   createdAt: String!
-  "The saved time ranges in time order, after overlapping ranges were merged."
+  "The saved time ranges in the order they were added, after overlapping ranges were merged."
   ranges: [BattleReportRange!]!
   "Totals over all the report's killmails."
   summary: BattleReportSummary!

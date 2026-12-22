@@ -218,7 +218,7 @@ export type BattleReport = {
   losses: Array<BattleReportLoss>;
   /** Every pilot that flew in the fight, with the ships they used. */
   pilots: Array<BattleReportPilot>;
-  /** The saved time ranges in time order, after overlapping ranges were merged. */
+  /** The saved time ranges in the order they were added, after overlapping ranges were merged. */
   ranges: Array<BattleReportRange>;
   /** Ships per unit and hull type: how many pilots flew one and how many were lost. */
   ships: Array<BattleReportShip>;

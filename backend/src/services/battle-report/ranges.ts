@@ -43,52 +43,56 @@ function parseTime(value: string): Date {
   return time;
 }
 
-/** Time order, as the fight went; ranges that start together go by system. */
-const byTime = (a: BattleRange, b: BattleRange) =>
-  a.start.getTime() - b.start.getTime() || a.systemId - b.systemId;
-
 /**
- * Validates the ranges and returns them canonical: ordered by start then
- * system, with overlapping or touching ranges in one system merged. The ranges
- * must fit in one 24-hour window, earliest start to latest end: a fight spread
- * over eight systems for the same 13 hours is 13 hours, not 104. What a report
- * costs is bounded by its kill count, which the service caps. Whether a system
- * exists is not checked here.
+ * Validates the ranges and returns them canonical: in the order they were
+ * added, with overlapping or touching ranges in one system merged into the
+ * place of the first of them. The ranges must fit in one 24-hour window,
+ * earliest start to latest end: a fight spread over eight systems for the same
+ * 13 hours is 13 hours, not 104. What a report costs is bounded by its kill
+ * count, which the service caps. Whether a system exists is not checked here.
  */
 export function parseRanges(input: RangeInput[]): BattleRange[] {
   if (input.length < 1 || input.length > MAX_RANGES)
     throw badInput(`Provide between 1 and ${MAX_RANGES} ranges`);
 
   const sorted = input
-    .map(({ systemId, start, end }) => {
+    .map(({ systemId, start, end }, added) => {
       if (!Number.isInteger(systemId) || systemId < 1)
         throw badInput('systemId must be a positive integer');
       const range = { systemId, start: parseTime(start), end: parseTime(end) };
       if (range.start >= range.end)
         throw badInput('A range must start before it ends');
-      return range;
+      return { range, added };
     })
     .sort(
       (a, b) =>
-        a.systemId - b.systemId || a.start.getTime() - b.start.getTime(),
+        a.range.systemId - b.range.systemId ||
+        a.range.start.getTime() - b.range.start.getTime(),
     );
 
-  const merged: BattleRange[] = [];
-  for (const range of sorted) {
-    const last = merged[merged.length - 1];
-    if (last && last.systemId === range.systemId && range.start <= last.end) {
-      if (range.end > last.end) last.end = range.end;
+  // Sorted, ranges that overlap are neighbours; `added` puts them back after.
+  const groups: { range: BattleRange; added: number }[] = [];
+  for (const { range, added } of sorted) {
+    const last = groups[groups.length - 1];
+    if (
+      last &&
+      last.range.systemId === range.systemId &&
+      range.start <= last.range.end
+    ) {
+      if (range.end > last.range.end) last.range.end = range.end;
+      last.added = Math.min(last.added, added);
     } else {
-      merged.push({ ...range });
+      groups.push({ range, added });
     }
   }
+  const merged = groups.sort((a, b) => a.added - b.added).map((g) => g.range);
 
   const first = Math.min(...merged.map((r) => r.start.getTime()));
   const last = Math.max(...merged.map((r) => r.end.getTime()));
   if (last - first > MAX_WINDOW_MS)
     throw badInput('The ranges must fit in one 24-hour window');
 
-  return merged.sort(byTime);
+  return merged;
 }
 
 export function serializeRanges(ranges: BattleRange[]): RangeInput[] {
@@ -99,15 +103,12 @@ export function serializeRanges(ranges: BattleRange[]): RangeInput[] {
   }));
 }
 
-/** Saved ranges in time order: older reports were saved ordered by system. */
 export function deserializeRanges(ranges: RangeInput[]): BattleRange[] {
-  return ranges
-    .map((r) => ({
-      systemId: r.systemId,
-      start: new Date(r.start),
-      end: new Date(r.end),
-    }))
-    .sort(byTime);
+  return ranges.map((r) => ({
+    systemId: r.systemId,
+    start: new Date(r.start),
+    end: new Date(r.end),
+  }));
 }
 
 /** sha256 hex of the canonical JSON: equal ranges give equal hashes. */
