@@ -1,9 +1,60 @@
 'use client';
 
 import Loader from '@/components/Loader';
+import Tooltip from '@/components/Tooltip/Tooltip';
+import { formatISK } from '@/utils/formatISK';
+import {
+  ArrowTrendingDownIcon,
+  ArrowTrendingUpIcon,
+} from '@heroicons/react/24/outline';
 import { useMemo } from 'react';
 import KillmailRow from './KillmailRow';
 import { Killmail, KillmailsTableProps } from './types';
+
+/**
+ * A day's ISK figure. The colour tells destroyed from lost; the words are
+ * in the tooltip, and in the text for screen readers.
+ */
+function DayIsk({
+  value,
+  label,
+  className,
+}: {
+  value: number;
+  label: string;
+  className: string;
+}) {
+  return (
+    <Tooltip content={label} position="top">
+      <span className={`cursor-help tabular-nums ${className}`}>
+        {formatISK(value)}
+        <span className="sr-only"> {label}</span>
+      </span>
+    </Tooltip>
+  );
+}
+
+/** The day's ISK destroyed minus lost, with a market arrow for its direction. */
+function DayBalance({ value }: { value: number }) {
+  const up = value > 0;
+  const Icon = up ? ArrowTrendingUpIcon : ArrowTrendingDownIcon;
+  return (
+    <Tooltip content="ISK balance: destroyed minus lost" position="top">
+      <span
+        className={`inline-flex items-baseline gap-1 cursor-help tabular-nums ${
+          up ? 'text-green-500' : 'text-destroyed'
+        }`}
+      >
+        {/* self-center keeps the icon out of the baseline, so the figure sits
+            on the same line as the ones beside it. */}
+        <Icon aria-hidden className="self-center size-4 shrink-0" />
+        {up ? '+' : '−'}
+        {formatISK(Math.abs(value))}
+        <span className="sr-only"> ISK balance</span>
+      </span>
+    </Tooltip>
+  );
+}
 
 export default function KillmailsTable({
   killmails,
@@ -12,7 +63,8 @@ export default function KillmailsTable({
   characterId,
   corporationId,
   allianceId,
-  dateCountsMap,
+  dayTotals,
+  showBalance = false,
   totalCount,
 }: KillmailsTableProps) {
   // Group killmails by date inside component
@@ -45,21 +97,39 @@ export default function KillmailsTable({
     <div className="space-y-8">
       {Object.entries(groupedKillmails).map(([date, dateKillmails], index) => {
         const rows = dateKillmails as Killmail[];
-        const dayCount = dateCountsMap?.get(date) ?? rows.length;
+        const day = dayTotals?.get(date);
+        const dayCount = day?.count ?? rows.length;
 
         return (
           <div key={date} className="space-y-3">
-            {/* Date Header. items-baseline, not items-center: the count is
-                text-sm next to a text-xl date, and centring the two boxes
-                leaves the smaller one floating off the date's baseline. */}
-            <h2 className="flex items-baseline gap-2 text-xl font-medium">
+            {/* Date Header: one text size throughout, set here. */}
+            <h2 className="flex items-baseline gap-2 text-sm font-medium">
               <span className="text-gray-200">{date}</span>
-              <span className="text-sm font-normal text-ink-muted">
+              <span className="font-normal text-ink-muted">
                 ({dayCount.toLocaleString('en-US')}{' '}
                 {dayCount === 1 ? 'killmail' : 'killmails'})
               </span>
+              {/* Only from the day's own total: the sum of this page's rows
+                  would read as the whole day's. */}
+              {day && day.iskDestroyed > 0 && (
+                <DayIsk
+                  value={day.iskDestroyed}
+                  label="ISK destroyed"
+                  className="text-isk"
+                />
+              )}
+              {day && day.iskLost > 0 && (
+                <DayIsk
+                  value={day.iskLost}
+                  label="ISK lost"
+                  className="text-destroyed"
+                />
+              )}
+              {showBalance && day && day.iskDestroyed !== day.iskLost && (
+                <DayBalance value={day.iskDestroyed - day.iskLost} />
+              )}
               {index === 0 && totalCount !== undefined && totalCount > 0 && (
-                <span className="ml-auto text-sm font-normal text-ink-muted">
+                <span className="ml-auto font-normal text-ink-muted">
                   Total: {totalCount.toLocaleString('en-US')} killmails
                 </span>
               )}

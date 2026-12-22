@@ -1,4 +1,4 @@
-import { render } from '@testing-library/react';
+import { act, render } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
@@ -17,29 +17,47 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => searchParams,
 }));
 
+type LiveOptions = {
+  skip: boolean;
+  onData?: (options: { data: { data: unknown } }) => void;
+};
 type KillmailsQueryOptions = { variables: { filter: Record<string, unknown> } };
 
 const useKillmailsQuery = vi.fn<(options: KillmailsQueryOptions) => unknown>(
   () => ({ data: undefined, loading: false, error: undefined }),
 );
-const useNewKillmailSubscription = vi.fn<
-  (options: { skip: boolean }) => unknown
->(() => ({}));
+const useNewKillmailSubscription = vi.fn<(options: LiveOptions) => unknown>(
+  () => ({}),
+);
+// One object, as Apollo returns: a new one per render would hide a stale memo.
+const dateCounts = {
+  data: {
+    killmailsDateCounts: [
+      { date: '2026-12-22', count: 755, iskDestroyed: 1_000, iskLost: 0 },
+    ],
+  },
+};
+const killmailsTable = vi.fn<
+  (props: { dayTotals?: Map<string, unknown> }) => null
+>(() => null);
 
 vi.mock('@/generated/graphql', () => ({
   KillmailOrderBy: { TimeDesc: 'timeDesc' },
   ShipTierFilter: { Tech2: 'TECH2', Tech3: 'TECH3', Faction: 'FACTION' },
   useKillmailsQuery: (options: KillmailsQueryOptions) =>
     useKillmailsQuery(options),
-  useKillmailsDateCountsQuery: () => ({ data: undefined }),
-  useNewKillmailSubscription: (options: { skip: boolean }) =>
+  useKillmailsDateCountsQuery: () => dateCounts,
+  useNewKillmailSubscription: (options: LiveOptions) =>
     useNewKillmailSubscription(options),
 }));
 
 vi.mock('@/components/Filters/KillmailFilterForm', () => ({
   default: () => null,
 }));
-vi.mock('@/components/KillmailsTable', () => ({ default: () => null }));
+vi.mock('@/components/KillmailsTable', () => ({
+  default: (props: { dayTotals?: Map<string, unknown> }) =>
+    killmailsTable(props),
+}));
 vi.mock('@/components/Loader', () => ({ default: () => null }));
 vi.mock('@/components/MostValuableCarousel/MostValuableCarousel', () => ({
   default: () => null,
@@ -119,6 +137,27 @@ describe('killmails page URL filters', () => {
 
     const calls = useNewKillmailSubscription.mock.calls;
     expect(calls[calls.length - 1][0].skip).toBe(true);
+  });
+
+  it("adds a live kill to its day's count and ISK at once", () => {
+    useNewKillmailSubscription.mockClear();
+    render(<KillmailsPage />);
+    const today = () =>
+      killmailsTable.mock.lastCall?.[0].dayTotals?.get('2026-12-22');
+    expect(today()).toEqual({ count: 755, iskDestroyed: 1_000, iskLost: 0 });
+
+    const newKillmail = {
+      id: '9',
+      killmailTime: '2026-12-22T12:00:00Z',
+      totalValue: 250,
+    };
+    act(() =>
+      useNewKillmailSubscription.mock.lastCall?.[0].onData?.({
+        data: { data: { newKillmail } },
+      }),
+    );
+
+    expect(today()).toEqual({ count: 756, iskDestroyed: 1_250, iskLost: 0 });
   });
 
   it('keeps the live feed on the unfiltered first page', () => {

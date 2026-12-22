@@ -1165,10 +1165,24 @@ export type Killmail = {
   victim?: Maybe<Victim>;
 };
 
+/** One UTC day's killmails that match the filter, whichever page they are on. */
 export type KillmailDateCount = {
   __typename?: 'KillmailDateCount';
+  /** Killmails on the day. */
   count: Scalars['Int']['output'];
+  /** The day, YYYY-MM-DD. */
   date: Scalars['String']['output'];
+  /**
+   * Total value of the day's killmails in ISK, dropped items included. When the
+   * filter names a character, corporation, alliance or faction, its own losses
+   * are left out and counted in iskLost.
+   */
+  iskDestroyed: Scalars['Float']['output'];
+  /**
+   * Value the filter's character, corporation, alliance or faction lost on the
+   * day, in ISK; the narrowest one when it names several, 0 when it names none.
+   */
+  iskLost: Scalars['Float']['output'];
 };
 
 export type KillmailFilter = {
@@ -1869,7 +1883,7 @@ export type Query = {
   killmail?: Maybe<Killmail>;
   /** Lists all killmails with pagination */
   killmails: KillmailsResponse;
-  /** Returns count of killmails grouped by date (for the current filter) */
+  /** Returns count, ISK destroyed and ISK lost of killmails grouped by date (for the current filter) */
   killmailsDateCounts: Array<KillmailDateCount>;
   /**
    * The insides of the given systems. At most **16 systems**; more are rejected,
@@ -3723,7 +3737,7 @@ export type KillmailsDateCountsQueryVariables = Exact<{
 }>;
 
 
-export type KillmailsDateCountsQuery = { __typename?: 'Query', killmailsDateCounts: Array<{ __typename?: 'KillmailDateCount', date: string, count: number }> };
+export type KillmailsDateCountsQuery = { __typename?: 'Query', killmailsDateCounts: Array<{ __typename?: 'KillmailDateCount', date: string, count: number, iskDestroyed: number, iskLost: number }> };
 
 export type MapCelestialsQueryVariables = Exact<{
   systemIds: Array<Scalars['Int']['input']> | Scalars['Int']['input'];
@@ -8558,6 +8572,8 @@ export const KillmailsDateCountsDocument = gql`
   killmailsDateCounts(filter: $filter) {
     date
     count
+    iskDestroyed
+    iskLost
   }
 }
     `;

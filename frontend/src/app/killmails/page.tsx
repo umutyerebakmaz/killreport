@@ -28,6 +28,7 @@ import {
 } from '@/utils/killmailFeed';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useMemo, useState } from 'react';
+import { addToDay, dayTotalsOf, type DayTotalsMap } from '@/utils/killmailDays';
 
 const SIDEBAR_CARDS: TopEntityCardSpec[] = [
   {
@@ -98,9 +99,7 @@ function KillmailsContent() {
   const [animatingKillmails, setAnimatingKillmails] = useState<Set<string>>(
     new Set(),
   );
-  const [realtimeDateCounts, setRealtimeDateCounts] = useState<
-    Map<string, number>
-  >(new Map());
+  const [realtimeDays, setRealtimeDays] = useState<DayTotalsMap>(new Map());
   const [realtimeTotalCountIncrement, setRealtimeTotalCountIncrement] =
     useState(0);
 
@@ -113,7 +112,7 @@ function KillmailsContent() {
 
   const resetRealtimeState = useCallback(() => {
     setNewKillmails([]);
-    setRealtimeDateCounts(new Map());
+    setRealtimeDays(new Map());
     setRealtimeTotalCountIncrement(0);
   }, []);
 
@@ -128,15 +127,8 @@ function KillmailsContent() {
 
       setNewKillmails((prev) => bufferRealtimeKillmail(prev, km, pageSize));
 
-      // Update date count for the killmail's date
-      const killmailDate = new Date(km.killmailTime)
-        .toISOString()
-        .split('T')[0];
-      setRealtimeDateCounts((prev) => {
-        const next = new Map(prev);
-        next.set(killmailDate, (next.get(killmailDate) || 0) + 1);
-        return next;
-      });
+      // The day's count and ISK destroyed grow together
+      setRealtimeDays((prev) => addToDay(prev, km.killmailTime, km.totalValue));
 
       setRealtimeTotalCountIncrement((prev) => prev + 1);
 
@@ -209,23 +201,14 @@ function KillmailsContent() {
     [newKillmails, data?.killmails.items, pageSize],
   );
 
-  // Create a map of date -> total count for that date
-  // Merge backend data with realtime increments
-  const dateCountsMap = useMemo(() => {
-    const map = new Map<string, number>();
-
-    // Start with backend data
-    dateCountsData?.killmailsDateCounts.forEach((dc) => {
-      map.set(dc.date, dc.count);
-    });
-
-    // Add realtime increments
-    realtimeDateCounts.forEach((increment, date) => {
-      map.set(date, (map.get(date) || 0) + increment);
-    });
-
-    return map;
-  }, [dateCountsData, realtimeDateCounts]);
+  // Without the fetched totals the live ones alone would read as the day's.
+  const dayTotals = useMemo(
+    () =>
+      dateCountsData
+        ? dayTotalsOf(dateCountsData.killmailsDateCounts, realtimeDays)
+        : undefined,
+    [dateCountsData, realtimeDays],
+  );
 
   const pageInfo = data?.killmails.pageInfo;
   const totalPages = pageInfo?.totalPages || 0;
@@ -302,7 +285,8 @@ function KillmailsContent() {
             killmails={killmails}
             animatingKillmails={animatingKillmails}
             loading={loading}
-            dateCountsMap={dateCountsMap}
+            dayTotals={dayTotals}
+            showBalance={filters.characterId !== undefined}
             totalCount={totalCount}
           />
 

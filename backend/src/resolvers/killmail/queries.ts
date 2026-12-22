@@ -1,9 +1,35 @@
 import { CACHE_TTL } from '@config/cache';
-import { QueryResolvers } from '@generated-types';
+import { KillmailFilter, QueryResolvers } from '@generated-types';
 import prisma from '@services/prisma';
 import redis from '@services/redis';
 import * as MostValuableService from '@services/killmail/most-valuable.service';
 import { filtersMaterialized } from './filters-materialized';
+
+/** One day of killmailsDateCounts, as its SQL returns it. */
+interface DayRow {
+  date: Date;
+  count: bigint;
+  isk_destroyed: number;
+  isk_lost?: number;
+}
+
+/**
+ * The victim column and ID that make a killmail a loss for the filter's own
+ * entity: the narrowest one named, or null when the filter names none.
+ */
+function lossOf(
+  filter: KillmailFilter | null | undefined,
+): { column: string; id: number } | null {
+  if (filter?.characterId)
+    return { column: 'v.character_id', id: filter.characterId };
+  if (filter?.corporationId)
+    return { column: 'v.corporation_id', id: filter.corporationId };
+  if (filter?.allianceId)
+    return { column: 'v.alliance_id', id: filter.allianceId };
+  if (filter?.factionId)
+    return { column: 'v.faction_id', id: filter.factionId };
+  return null;
+}
 
 /**
  * Killmail Query Resolvers
@@ -430,7 +456,8 @@ export const killmailQueries: QueryResolvers = {
 
   killmailsDateCounts: async (_, args, context) => {
     // Create cache key based on filter parameters
-    const cacheKey = `killmails:dateCounts:${JSON.stringify(args.filter ?? {})}`;
+    // v2 added iskDestroyed and iskLost: an entry without them must not be served.
+    const cacheKey = `killmails:dateCounts:v2:${JSON.stringify(args.filter ?? {})}`;
 
     // Check cache first
     const cached = await redis.get(cacheKey);
@@ -456,7 +483,12 @@ export const killmailQueries: QueryResolvers = {
       args.filter?.minAttackers ||
       args.filter?.maxAttackers;
 
-    let result: { date: string; count: number }[];
+    let result: {
+      date: string;
+      count: number;
+      iskDestroyed: number;
+      iskLost: number;
+    }[];
 
     if (hasKillmailFiltersCompatibleFilter) {
       // Use killmail_filters pre-computed table for entity filters
@@ -505,30 +537,40 @@ export const killmailQueries: QueryResolvers = {
         }
 
         // Query by IDs (much faster than JOINs)
-        const rawCounts = await prisma.$queryRawUnsafe<
-          Array<{ date: Date; count: bigint }>
-        >(
+        const loss = lossOf(args.filter);
+        const sum = (when: string) =>
+          loss
+            ? `COALESCE(SUM(k.total_value) FILTER (WHERE (${loss.column} = $2) ${when}), 0)::float8`
+            : 'COALESCE(SUM(k.total_value), 0)::float8';
+        const rawCounts = await prisma.$queryRawUnsafe<DayRow[]>(
           `SELECT
-            DATE(killmail_time) as date,
-            COUNT(*)::bigint as count
-          FROM killmails
-          WHERE killmail_id = ANY($1::int[])
-          GROUP BY DATE(killmail_time)
+            DATE(k.killmail_time) as date,
+            COUNT(*)::bigint as count,
+            ${sum('IS NOT TRUE')} as isk_destroyed,
+            ${loss ? sum('IS TRUE') : '0::float8'} as isk_lost
+          FROM killmails k
+          ${loss ? 'LEFT JOIN victims v ON v.killmail_id = k.killmail_id' : ''}
+          WHERE k.killmail_id = ANY($1::int[])
+          GROUP BY DATE(k.killmail_time)
           ORDER BY date DESC`,
           filteredIds,
+          ...(loss ? [loss.id] : []),
         );
 
         result = rawCounts.map((item) => ({
           date: new Date(item.date).toISOString().split('T')[0],
           count: Number(item.count),
+          iskDestroyed: item.isk_destroyed,
+          iskLost: item.isk_lost ?? 0,
         }));
       }
     } else if (!args.filter || Object.keys(args.filter).length === 0) {
       // No filters - use raw SQL for best performance
-      const rawResult = await prisma.$queryRaw<{ date: Date; count: bigint }[]>`
+      const rawResult = await prisma.$queryRaw<DayRow[]>`
         SELECT
           DATE(killmail_time) as date,
-          COUNT(*)::bigint as count
+          COUNT(*)::bigint as count,
+          COALESCE(SUM(total_value), 0)::float8 as isk_destroyed
         FROM killmails
         GROUP BY DATE(killmail_time)
         ORDER BY date DESC
@@ -537,6 +579,8 @@ export const killmailQueries: QueryResolvers = {
       result = rawResult.map((row) => ({
         date: row.date.toISOString().split('T')[0],
         count: Number(row.count),
+        iskDestroyed: row.isk_destroyed,
+        iskLost: 0,
       }));
     } else {
       // Value-only filters (no entity/location/attacker filters)
@@ -566,23 +610,26 @@ export const killmailQueries: QueryResolvers = {
         where.is_war_related = true;
       }
 
-      // Fetch only killmail_time for date grouping
+      // Fetch only what the day totals need
       const killmails = await prisma.killmail.findMany({
         where,
-        select: { killmail_time: true },
+        select: { killmail_time: true, total_value: true },
         orderBy: { killmail_time: 'desc' },
       });
 
       // Group by date
-      const dateCounts = new Map<string, number>();
+      const days = new Map<string, { count: number; iskDestroyed: number }>();
       for (const km of killmails) {
         const date = km.killmail_time.toISOString().split('T')[0]; // YYYY-MM-DD
-        dateCounts.set(date, (dateCounts.get(date) || 0) + 1);
+        const day = days.get(date) ?? { count: 0, iskDestroyed: 0 };
+        day.count += 1;
+        day.iskDestroyed += km.total_value ?? 0;
+        days.set(date, day);
       }
 
       // Convert to array
-      result = Array.from(dateCounts.entries())
-        .map(([date, count]) => ({ date, count }))
+      result = Array.from(days.entries())
+        .map(([date, day]) => ({ date, ...day, iskLost: 0 }))
         .sort((a, b) => b.date.localeCompare(a.date)); // Sort by date desc
     }
 
