@@ -137,7 +137,7 @@ export function battleReportShareProps(
     secText: formatSecurityStatus(first.securityStatus),
     secColor: securityHex(first.securityStatus),
     regionName: first.constellation?.region?.name ?? '',
-    date: `${isoToDisplay(start)} UTC`,
+    date: isoToDisplay(start),
     duration: durationLabel(r.summary.firstKillAt, r.summary.lastKillAt),
     kills: n(r.summary.killCount),
     pilots: n(r.summary.pilotCount),

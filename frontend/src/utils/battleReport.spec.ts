@@ -245,7 +245,7 @@ describe('rangeFromSearchParams', () => {
 
 describe('killTimeLabel and killsLabel', () => {
   it('formats UTC kill times and kill counts', () => {
-    expect(killTimeLabel('2026-12-08T12:05:09Z')).toBe('2026-12-08 12:05 UTC');
+    expect(killTimeLabel('2026-12-08T12:05:09Z')).toBe('2026-12-08 12:05');
     expect(killTimeLabel(null)).toBeNull();
     expect(killsLabel(1)).toBe('1 kill');
     expect(killsLabel(3)).toBe('3 kills');
@@ -610,13 +610,13 @@ describe('reportSpanLabel', () => {
   it('shows one UTC day once', () => {
     expect(
       reportSpanLabel('2026-12-05T15:00:00.000Z', '2026-12-05T17:00:00.000Z'),
-    ).toBe('Dec 5, 15:00–17:00 UTC');
+    ).toBe('Dec 5, 15:00–17:00');
   });
 
   it('names both days when the span crosses midnight UTC', () => {
     expect(
       reportSpanLabel('2026-12-05T23:30:00.000Z', '2026-12-06T00:15:00.000Z'),
-    ).toBe('Dec 5, 23:30 – Dec 6, 00:15 UTC');
+    ).toBe('Dec 5, 23:30 – Dec 6, 00:15');
   });
 });
 

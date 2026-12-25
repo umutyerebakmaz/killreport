@@ -82,7 +82,7 @@ describe('battleReportShareProps', () => {
     expect(p.systemName).toBe('1DQ1-A');
     expect(p.moreSystems).toBe('+1 system');
     expect(p.regionName).toBe('Delve');
-    expect(p.date).toBe('2026-12-10 18:04 UTC');
+    expect(p.date).toBe('2026-12-10 18:04');
     expect(p.duration).toBe('1h 12m');
     expect(p.kills).toBe('312');
     expect(p.pilots).toBe('1,845');
@@ -113,7 +113,7 @@ describe('battleReportShareText', () => {
     expect(battleReportShareText(report())).toEqual({
       title: 'Battle Report: 1DQ1-A, T5ZI-S',
       description:
-        '2026-12-10 18:04 UTC, 1h 12m. 312 kills, 1,845 pilots, 4.00B ISK lost. ' +
+        '2026-12-10 18:04, 1h 12m. 312 kills, 1,845 pilots, 4.00B ISK lost. ' +
         'Goonswarm Federation (3.00B ISK destroyed) vs Pandemic Horde (1.00B ISK destroyed)',
     });
   });

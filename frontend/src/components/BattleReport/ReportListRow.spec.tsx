@@ -48,7 +48,7 @@ describe('ReportListRow', () => {
     const link = screen.getByRole('link', { name: /^Battle report:/ });
     expect(link.getAttribute('href')).toBe('/battle-reports/abcDEF1234');
     expect(link.getAttribute('aria-label')).toBe(
-      'Battle report: G-M4GK, Jita, Dec 5, 15:00–17:00 UTC',
+      'Battle report: G-M4GK, Jita, Dec 5, 15:00–17:00',
     );
   });
 
@@ -103,7 +103,7 @@ describe('ReportListRow', () => {
     expect(screen.queryByRole('link', { name: 'Jita' })).toBeNull();
     expect(screen.queryByText('The Forge')).toBeNull();
     expect(screen.getAllByText('·')).toHaveLength(1);
-    expect(screen.getByText('Dec 5, 15:00–17:00 UTC')).toBeTruthy();
+    expect(screen.getByText('Dec 5, 15:00–17:00')).toBeTruthy();
   });
 
   it('counts the other systems and names them in a tooltip', () => {

@@ -93,7 +93,7 @@ describe('share card render', () => {
           secText: '-0.5',
           secColor: '#f87171',
           regionName: 'Delve',
-          date: '2026-12-10 18:04 UTC',
+          date: '2026-12-10 18:04',
           duration: '1h 12m',
           kills: '1,312',
           pilots: '3,845',

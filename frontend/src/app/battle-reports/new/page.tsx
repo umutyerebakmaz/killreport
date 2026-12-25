@@ -74,8 +74,7 @@ function NewBattleReport() {
         New battle report
       </h1>
       <p className="mb-6 text-sm text-ink-muted">
-        Add up to 10 system and time ranges, all within one 24-hour window. All
-        times are UTC.
+        Add up to 10 system and time ranges, all within one 24-hour window.
       </p>
       {isLoading ? (
         <Loader />
