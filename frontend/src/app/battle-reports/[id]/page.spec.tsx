@@ -352,7 +352,7 @@ describe('BattleReportPage header', () => {
     });
     render(<BattleReportPage />);
 
-    expect(screen.getByText('Dec 9, 09:00–23:00 UTC')).toBeInTheDocument();
+    expect(screen.getByText('Dec 9, 09:00–23:00')).toBeInTheDocument();
     // Rendered so it can slide open, but hidden until it does.
     const hidden = () =>
       screen.getByText('Defsunun').closest('[aria-hidden="true"]');
@@ -365,7 +365,7 @@ describe('BattleReportPage header', () => {
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
     expect(hidden()).toBeNull();
     expect(screen.getByText('Defsunun')).toBeInTheDocument();
-    expect(screen.getByText('Dec 9, 09:00–09:30 UTC')).toBeInTheDocument();
+    expect(screen.getByText('Dec 9, 09:00–09:30')).toBeInTheDocument();
   });
 
   it('offers nothing to open for a single range', () => {

@@ -48,7 +48,7 @@ export interface ReportHeaderProps {
 
 const hhmm = (iso: string) => isoToUtcTime(iso).slice(0, 5);
 const killWindowTip = (first: string, last: string) =>
-  `First kill ${hhmm(first)}, last kill ${hhmm(last)} UTC`;
+  `First kill ${hhmm(first)}, last kill ${hhmm(last)}`;
 
 /**
  * The top of a report, in the list row's language: the first system and the

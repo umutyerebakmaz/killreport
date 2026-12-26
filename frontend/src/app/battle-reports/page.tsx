@@ -32,9 +32,7 @@ function BattleReportsContent() {
           <h1 className="mb-1 text-2xl font-semibold text-white">
             Battle Reports
           </h1>
-          <p className="text-sm text-ink-muted">
-            Saved fights, newest first. All times are UTC.
-          </p>
+          <p className="text-sm text-ink-muted">Saved fights, newest first.</p>
         </div>
         <Link href="/battle-reports/new" className="button button-secondary">
           <PlusIcon className="w-4 h-4" />
