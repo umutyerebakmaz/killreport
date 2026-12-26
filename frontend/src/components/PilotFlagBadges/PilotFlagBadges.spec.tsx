@@ -26,6 +26,17 @@ describe('PilotFlagBadges', () => {
     );
     expect(badges).toEqual(['BLACK OPS', 'FC']);
     fireEvent.mouseEnter(screen.getByText('FC'));
-    expect(screen.getByText('Flew a Monitor · 2 times · 30 days')).toBeTruthy();
+    expect(screen.getByText('Flew a Monitor · 2 times · 90 days')).toBeTruthy();
+  });
+
+  it('says what an AWOX badge counts', () => {
+    render(
+      <PilotFlagBadges flags={[{ flag: IntelPilotFlag.Awox, count: 2 }]} />,
+    );
+
+    fireEvent.mouseEnter(screen.getByText('AWOX'));
+    expect(
+      screen.getByText('Killed a corpmate · 2 times · 90 days'),
+    ).toBeTruthy();
   });
 });

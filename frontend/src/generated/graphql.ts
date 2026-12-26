@@ -955,7 +955,7 @@ export type IntelDscan = {
 
 export type IntelFlagCount = {
   __typename?: 'IntelFlagCount';
-  /** Ships of the flag's kind seen, or for CYNO, losses with a cyno. */
+  /** Ships of the flag's kind seen; for CYNO, losses with a cyno; for AWOX, such kills; for GANKER, such losses. */
   count: Scalars['Int']['output'];
   flag: IntelPilotFlag;
 };
@@ -989,7 +989,7 @@ export type IntelPilot = {
   corporation?: Maybe<Corporation>;
   /** D-scan ships whose name holds this pilot's name. */
   dscanShips: Array<Type>;
-  /** Each flag with how often it was seen in the window. */
+  /** Each flag with how often it was seen in the last 90 days. */
   flagCounts: Array<IntelFlagCount>;
   flags: Array<IntelPilotFlag>;
   /** ISK destroyed in the window. null on reports shared before it existed. */
@@ -1011,18 +1011,26 @@ export type IntelPilot = {
 };
 
 export enum IntelPilotFlag {
-  /** Flew a Black Ops battleship in the last 30 days. */
+  /** Landed the final blow on a corporation mate's ship in the last 90 days; NPC corporations, capsules, shuttles and corvettes do not count. */
+  Awox = 'AWOX',
+  /** Flew a Black Ops battleship in the last 90 days. */
   BlackOps = 'BLACK_OPS',
-  /** Flew a capital ship in the last 30 days. */
+  /** Flew a capital ship other than a supercarrier or titan in the last 90 days. */
   Capital = 'CAPITAL',
-  /** Lost a ship fitted with a cyno in the last 30 days. */
+  /** Lost a ship fitted with a cyno in the last 90 days. */
   Cyno = 'CYNO',
-  /** Flew a flag cruiser (Monitor) in the last 30 days: likely a fleet commander. */
+  /** Flew a flag cruiser (Monitor) in the last 90 days: likely a fleet commander. */
   Fc = 'FC',
-  /** Flew a Command Ship or Command Destroyer in the last 30 days: runs links (command bursts), may command the fleet. */
+  /** Lost a ship to CONCORD in highsec in the last 90 days. */
+  Ganker = 'GANKER',
+  /** Flew a Command Ship or Command Destroyer in the last 90 days: runs links (command bursts), may command the fleet. */
   Links = 'LINKS',
-  /** Flew a logistics ship, T1, T2 or Force Auxiliary, in the last 30 days. */
-  Logistics = 'LOGISTICS'
+  /** Flew a logistics ship, T1, T2 or Force Auxiliary, in the last 90 days. */
+  Logistics = 'LOGISTICS',
+  /** Flew a supercarrier in the last 90 days. */
+  Super = 'SUPER',
+  /** Flew a titan in the last 90 days. */
+  Titan = 'TITAN'
 }
 
 export enum IntelPilotStatus {
@@ -1836,7 +1844,7 @@ export type Query = {
   /** Newest first; empty until the worker has fetched the character */
   characterCorporationHistory: Array<CharacterCorporationHistory>;
   /**
-   * A character's Intel flags over the last 30 days, the rules the Intel
+   * A character's Intel flags over the last 90 days, the rules the Intel
    * Report's Local applies. Empty for a character Killreport has no record of.
    */
   characterFlags: Array<IntelFlagCount>;

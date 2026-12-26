@@ -3,7 +3,9 @@ import { IntelPilotFlag } from '@/generated/graphql';
 
 /**
  * Badge colours, one mood each: FC solid orange, the one that leads;
- * Links in pink, a maybe-FC;
+ * Links in pink, a maybe-FC; Titan solid red and Super a red outline, the
+ * two that end a fight; Awox in yellow, a warning to its own side; Ganker
+ * in purple;
  * Capital in the site's orange; Black Ops as
  * what it is, a black ground with a faint edge and dim ink; Logistics in
  * EVE's green, the calm of reps landing; Cyno in the bright accent cyan, a
@@ -12,20 +14,28 @@ import { IntelPilotFlag } from '@/generated/graphql';
 const FLAG_STYLE: Record<IntelPilotFlag, string> = {
   [IntelPilotFlag.Fc]: 'text-black bg-orange-400 font-semibold',
   [IntelPilotFlag.Links]: 'text-pink-400 bg-pink-400/15',
+  [IntelPilotFlag.Titan]: 'text-white bg-destroyed-fill font-semibold',
+  [IntelPilotFlag.Super]: 'text-destroyed border border-destroyed/60',
   [IntelPilotFlag.Capital]: 'text-orange-400 bg-orange-400/10',
   [IntelPilotFlag.BlackOps]: 'text-gray-400 bg-black border border-white/15',
   [IntelPilotFlag.Logistics]: 'text-dropped bg-dropped/10',
   [IntelPilotFlag.Cyno]: 'text-accent-hover bg-accent/20',
+  [IntelPilotFlag.Awox]: 'text-yellow-400 bg-yellow-400/15',
+  [IntelPilotFlag.Ganker]: 'text-purple-400 bg-purple-400/15',
 };
 
 /** What each flag means, in a few words; the hover line adds how often. */
 const FLAG_HINT: Record<IntelPilotFlag, string> = {
   [IntelPilotFlag.Fc]: 'Flew a Monitor',
   [IntelPilotFlag.Links]: 'Flew a Command Ship or Command Destroyer',
+  [IntelPilotFlag.Titan]: 'Flew a titan',
+  [IntelPilotFlag.Super]: 'Flew a supercarrier',
   [IntelPilotFlag.Capital]: 'Flew a capital',
   [IntelPilotFlag.BlackOps]: 'Flew a Black Ops',
   [IntelPilotFlag.Logistics]: 'Flew logistics',
   [IntelPilotFlag.Cyno]: 'Lost a ship with a cyno',
+  [IntelPilotFlag.Awox]: 'Killed a corpmate',
+  [IntelPilotFlag.Ganker]: 'Lost a ship to CONCORD in highsec',
 };
 
 const times = (n: number) => (n === 1 ? 'once' : `${n} times`);
@@ -35,7 +45,7 @@ const times = (n: number) => (n === 1 ? 'once' : `${n} times`);
  * before counts existed has none, and its line leaves the count out.
  */
 function flagHint(flag: IntelPilotFlag, count: number | undefined): string {
-  return [FLAG_HINT[flag], count && times(count), '30 days']
+  return [FLAG_HINT[flag], count && times(count), '90 days']
     .filter(Boolean)
     .join(' · ');
 }
