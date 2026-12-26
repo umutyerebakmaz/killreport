@@ -6,7 +6,16 @@
 
 export type IntelPilotStatus = 'FOUND' | 'UNKNOWN';
 export type IntelPilotFlag =
-  'FC' | 'LINKS' | 'CAPITAL' | 'BLACK_OPS' | 'LOGISTICS' | 'CYNO';
+  | 'FC'
+  | 'LINKS'
+  | 'TITAN'
+  | 'SUPER'
+  | 'CAPITAL'
+  | 'BLACK_OPS'
+  | 'LOGISTICS'
+  | 'CYNO'
+  | 'AWOX'
+  | 'GANKER';
 
 export interface IntelFlagCount {
   flag: IntelPilotFlag;

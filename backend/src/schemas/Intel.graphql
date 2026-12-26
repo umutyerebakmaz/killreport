@@ -1,6 +1,6 @@
 extend type Query {
   """
-  A character's Intel flags over the last 30 days, the rules the Intel
+  A character's Intel flags over the last 90 days, the rules the Intel
   Report's Local applies. Empty for a character Killreport has no record of.
   """
   characterFlags(characterId: Int!): [IntelFlagCount!]!
@@ -38,18 +38,26 @@ enum IntelPilotStatus {
 }
 
 enum IntelPilotFlag {
-  "Flew a flag cruiser (Monitor) in the last 30 days: likely a fleet commander."
+  "Flew a flag cruiser (Monitor) in the last 90 days: likely a fleet commander."
   FC
-  "Flew a Command Ship or Command Destroyer in the last 30 days: runs links (command bursts), may command the fleet."
+  "Flew a Command Ship or Command Destroyer in the last 90 days: runs links (command bursts), may command the fleet."
   LINKS
-  "Flew a capital ship in the last 30 days."
+  "Flew a titan in the last 90 days."
+  TITAN
+  "Flew a supercarrier in the last 90 days."
+  SUPER
+  "Flew a capital ship other than a supercarrier or titan in the last 90 days."
   CAPITAL
-  "Flew a Black Ops battleship in the last 30 days."
+  "Flew a Black Ops battleship in the last 90 days."
   BLACK_OPS
-  "Flew a logistics ship, T1, T2 or Force Auxiliary, in the last 30 days."
+  "Flew a logistics ship, T1, T2 or Force Auxiliary, in the last 90 days."
   LOGISTICS
-  "Lost a ship fitted with a cyno in the last 30 days."
+  "Lost a ship fitted with a cyno in the last 90 days."
   CYNO
+  "Landed the final blow on a corporation mate's ship in the last 90 days; NPC corporations, capsules, shuttles and corvettes do not count."
+  AWOX
+  "Lost a ship to CONCORD in highsec in the last 90 days."
+  GANKER
 }
 
 type IntelReport {
@@ -152,7 +160,7 @@ type IntelPilot {
   "The three ships flown most."
   topShips: [IntelShipUse!]!
   flags: [IntelPilotFlag!]!
-  "Each flag with how often it was seen in the window."
+  "Each flag with how often it was seen in the last 90 days."
   flagCounts: [IntelFlagCount!]!
   "D-scan ships whose name holds this pilot's name."
   dscanShips: [Type!]!
@@ -160,7 +168,7 @@ type IntelPilot {
 
 type IntelFlagCount {
   flag: IntelPilotFlag!
-  "Ships of the flag's kind seen, or for CYNO, losses with a cyno."
+  "Ships of the flag's kind seen; for CYNO, losses with a cyno; for AWOX, such kills; for GANKER, such losses."
   count: Int!
 }
 

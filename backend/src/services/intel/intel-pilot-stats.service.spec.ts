@@ -6,6 +6,7 @@ const { prisma } = vi.hoisted(() => ({
 
 vi.mock('@services/prisma', () => ({ default: prisma }));
 
+import { CAPITAL_FLAG_GROUP_IDS, CAPITAL_GROUP_IDS } from './constants';
 import { getPilotStats } from './intel-pilot-stats.service';
 
 const NOW = new Date('2026-12-08T12:00:00.000Z');
@@ -32,6 +33,10 @@ function row(overrides: Record<string, unknown> = {}) {
     fc_count: 0n,
     links_count: 0n,
     cyno_count: 0n,
+    super_count: 0n,
+    titan_count: 0n,
+    awox_count: 0n,
+    ganker_count: 0n,
     ...overrides,
   };
 }
@@ -161,13 +166,17 @@ describe('getPilotStats', () => {
     expect(prisma.$queryRaw).not.toHaveBeenCalled();
   });
 
-  it('passes the 30-day window in UTC', async () => {
+  it('reads flags over 90 days and the statistics over 30', async () => {
     prisma.$queryRaw.mockResolvedValueOnce([]);
 
     await getPilotStats([1], NOW);
 
-    const since = queryValues(0).find((value) => value instanceof Date) as Date;
-    expect(since.toISOString()).toBe('2026-11-08T12:00:00.000Z');
+    const dates = queryValues(0)
+      .filter((value) => value instanceof Date)
+      .map((d) => (d as Date).toISOString());
+    expect(new Set(dates)).toEqual(
+      new Set(['2026-09-09T12:00:00.000Z', '2026-11-08T12:00:00.000Z']),
+    );
   });
 
   it('flags a pilot who flew a flag cruiser', async () => {
@@ -193,17 +202,70 @@ describe('getPilotStats', () => {
     expect(stats?.flags).toEqual(['FC', 'CAPITAL', 'BLACK_OPS', 'CYNO']);
   });
 
-  it('reads FC and LINKS over the same 30 days as every other flag', async () => {
+  it('looks for the flag cruiser', async () => {
+    prisma.$queryRaw.mockResolvedValueOnce([]);
+
+    await getPilotStats([1], NOW);
+
+    expect(queryValues(0)).toContainEqual(1972);
+  });
+
+  it('flags titan, super, awox and ganker', async () => {
+    prisma.$queryRaw.mockResolvedValueOnce([
+      row({
+        titan_count: 1n,
+        super_count: 1n,
+        awox_count: 1n,
+        ganker_count: 1n,
+      }),
+    ]);
+
+    const stats = (await getPilotStats([2113983724], NOW)).get(2113983724);
+
+    expect(stats?.flags).toEqual(['TITAN', 'SUPER', 'AWOX', 'GANKER']);
+  });
+
+  it('lists every flag in a fixed order with its count', async () => {
+    prisma.$queryRaw.mockResolvedValueOnce([
+      row({
+        fc_count: 1n,
+        links_count: 2n,
+        titan_count: 3n,
+        super_count: 4n,
+        capital_count: 5n,
+        black_ops_count: 6n,
+        logistics_count: 7n,
+        cyno_count: 8n,
+        awox_count: 9n,
+        ganker_count: 10n,
+      }),
+    ]);
+
+    const stats = (await getPilotStats([2113983724], NOW)).get(2113983724);
+
+    expect(stats?.flagCounts).toEqual([
+      { flag: 'FC', count: 1 },
+      { flag: 'LINKS', count: 2 },
+      { flag: 'TITAN', count: 3 },
+      { flag: 'SUPER', count: 4 },
+      { flag: 'CAPITAL', count: 5 },
+      { flag: 'BLACK_OPS', count: 6 },
+      { flag: 'LOGISTICS', count: 7 },
+      { flag: 'CYNO', count: 8 },
+      { flag: 'AWOX', count: 9 },
+      { flag: 'GANKER', count: 10 },
+    ]);
+  });
+
+  it('keeps supercarriers and titans out of CAPITAL', async () => {
     prisma.$queryRaw.mockResolvedValueOnce([]);
 
     await getPilotStats([1], NOW);
 
     const values = queryValues(0);
-    expect(values).toContainEqual(1972);
-    const dates = values
-      .filter((value) => value instanceof Date)
-      .map((d) => (d as Date).toISOString());
-    expect(new Set(dates)).toEqual(new Set(['2026-11-08T12:00:00.000Z']));
+    expect(values).toContainEqual([485, 547, 883, 902, 1538, 4594, 5120]);
+    expect(values).toContain(CAPITAL_FLAG_GROUP_IDS);
+    expect(values).not.toContainEqual(CAPITAL_GROUP_IDS);
   });
 
   it('flags links after FC and before the rest', async () => {
