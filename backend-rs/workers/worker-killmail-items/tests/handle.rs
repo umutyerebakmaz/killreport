@@ -87,7 +87,7 @@ async fn exec(pool: &PgPool, sql: &str) {
 /// container 1,000, booster 200.
 async fn seed(pool: &PgPool) {
     sqlx::raw_sql(include_str!(
-        "../../../../backend/prisma/migrations/20261130222219_kill_date_prices/migration.sql"
+        "../../../../backend/prisma/migrations/20261226201332_kill_date_prices_history_fallback/migration.sql"
     ))
     .execute(pool)
     .await

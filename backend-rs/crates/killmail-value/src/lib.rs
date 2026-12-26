@@ -6,7 +6,7 @@
 //! `docs/superpowers/specs/2026-12-01-kill-date-prices-design.md`.
 //!
 //! Each type is priced on the killmail's UTC day by the SQL function
-//! `kill_date_prices` (migration `20261130222219_kill_date_prices`), the
+//! `kill_date_prices` (migration `20261226201332_kill_date_prices_history_fallback`), the
 //! one place the price rule lives. A price is *settled* once the market
 //! days it rests on are loaded; until then it is today's
 //! `market_prices.sell`, and the killmail's `values_settled` stays false
