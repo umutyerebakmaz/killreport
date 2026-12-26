@@ -6,11 +6,12 @@
 //! `docs/superpowers/specs/2026-12-01-kill-date-prices-design.md`.
 //!
 //! Each type is priced on the killmail's UTC day by the SQL function
-//! `kill_date_prices` (migration `20261226201332_kill_date_prices_history_fallback`), the
-//! one place the price rule lives. A price is *settled* once the market
-//! days it rests on are loaded; until then it is today's
-//! `market_prices.sell`, and the killmail's `values_settled` stays false
-//! so the daily backfill recomputes it.
+//! `kill_date_prices` (migration
+//! `20261226201332_kill_date_prices_history_fallback`), the one place the
+//! price rule lives. A price is *settled* once the market days it rests on
+//! are loaded; until then it comes from the days that are loaded, or from
+//! today's `market_prices.sell` when there are none, and the killmail's
+//! `values_settled` stays false so the daily backfill recomputes it.
 //!
 //! The arithmetic keeps Node's order (the ship first, then each item in
 //! turn, `total` summed on its own rather than as `destroyed + dropped`) so

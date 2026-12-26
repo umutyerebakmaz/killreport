@@ -365,8 +365,9 @@ Node `queues/queue-alliance-corporation-characters.ts` defines it as
 A killmail is valued at the prices of its UTC kill day, not today's. The
 daily Jita averages come from EVE Ref (`everef_market_history_queue`) into
 `market_history`, holding only the (day, type) pairs killmails need. Until
-those days are loaded a kill is valued at today's `market_prices.sell` and
-carries `values_settled = false`; the daily backfill recomputes it. The rule
+those days are loaded a kill is valued from the history that is loaded, with
+today's `market_prices.sell` only for a type that has none, and carries
+`values_settled = false`; the daily backfill recomputes it. The rule
 lives in the SQL functions `kill_date_prices` and `market_history_needs`, and
 Rust, Node and the killmail page all call them. Load order and the daily
 chain: [market-history runbook](backend/docs/workers/market-history.md).

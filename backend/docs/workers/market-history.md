@@ -18,11 +18,14 @@ For a type on kill day D:
   if there is none, 0;
 - a capsule hull is 10000 ISK and a blueprint copy 0.01.
 
-Until the days a kill needs are loaded, its price is today's
-`market_prices.sell` and the killmail has `values_settled = false`.
+Until the days a kill needs are loaded, the killmail has
+`values_settled = false` and its price is the first of these that has a
+value: the same min over the window days that are loaded, the newest value
+in [D-365, D-31], today's `market_prices.sell`, 0.
 
 The rule lives in two SQL functions, `kill_date_prices` and
-`market_history_needs` (migrations `backend/prisma/migrations/2026113022*`).
+`market_history_needs` (migrations `20261226201332_kill_date_prices_history_fallback` and
+`2026113022*` under `backend/prisma/migrations/`).
 They are called by the Rust `killmail-value` crate, the Node
 `helpers/calculate-killmail-values.ts` and the killmail page service
 `services/killmail/unit-prices.service.ts`, so all three agree.
