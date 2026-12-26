@@ -14,7 +14,7 @@ Worker bazındaki ayrıntılar bu kılavuzun bağlantı verdiği runbook'larda.
 | Kaynak           | ESI'den canlı Jita 4-4 emirleri                                                  | EVE Ref günlük dosyaları, Jita (10000002) `average`        |
 | Biçim            | Tip başına tek satır, her çalışmada üzerine yazılır                              | `(type_id, date, average)`, gereken her gün için bir satır |
 | Dolduran         | `queue:prices:rs` + `worker:prices:rs`                                           | `queue:market-history:rs` + `worker:market-history:rs`     |
-| Kullanıldığı yer | Tip sayfasındaki `jitaPrice`; kill'in geçici değeri                              | Kill'in kesinleşmiş değeri                                 |
+| Kullanıldığı yer | Tip sayfasındaki `jitaPrice`; geçmişi olmayan tipin geçici değeri                | Kill'in kesinleşmiş değeri                                 |
 | Runbook          | [worker-documentation.md](../../workers/worker-documentation.md#worker-pricests) | [market-history.md](../../workers/market-history.md)       |
 
 `market_prices`, her iki taraftaki en iyi %5'lik Jita emirlerinin hacim
@@ -33,9 +33,13 @@ böylece üçü her zaman aynı sonucu verir.
    `min(penceredeki son NULL olmayan ortalama, pencerenin medyanı)`.
 2. **Pencerede işlem yoksa** — [D-365, D-31] aralığındaki en yeni NULL
    olmayan ortalama; tamamen yüklenmiş bir yılda hiç yoksa 0.
-3. **Geçici fiyat** — bu günlerden biri eksikken: bugünün
-   `market_prices.sell` değeri (yoksa 0). Killmail
-   `values_settled = false` ile kaydedilir.
+3. **Geçici fiyat** — bu günlerden biri eksikken, aşağıdakilerden değeri
+   olan ilki. Killmail `values_settled = false` ile kaydedilir.
+   1. 1. adımdaki kural, pencerenin yüklü günleriyle.
+   2. [D-365, D-31] aralığındaki en yeni NULL olmayan ortalama.
+   3. Bugünün `market_prices.sell` değeri. Tek bir uçuk satış emri onu
+      bozabildiği için sona kalır.
+   4. 0.
 
 Piyasa fiyatının yerine geçen sabit fiyatlar:
 
@@ -170,7 +174,7 @@ Bu satır siler: yalnızca günün gerçekten yarım olduğunu kontrol ettikten
 sonra çalıştır. Worker yakın günleri atlamayı öğrenmeden önce, 2026-12-01'de
 bir kez gerekti.
 
-**Değerlerin hepsi 0.** `market_prices` boş: `queue:prices:rs` ve
+**Değerlerin hepsi 0.** `market_history` ve `market_prices` boş: `queue:prices:rs` ve
 `worker:prices:rs`'i, ardından backfill'i çalıştır.
 
 **Kurban satırı olmayan bir killmail** asla kesinleşmez ve her `--unsettled`

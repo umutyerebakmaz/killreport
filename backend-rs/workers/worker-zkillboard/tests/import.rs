@@ -250,7 +250,7 @@ async fn seed_october_kill(pool: &PgPool, character_id: i32) {
 /// its migration file.
 async fn load_kill_date_prices(pool: &PgPool) {
     sqlx::raw_sql(include_str!(
-        "../../../../backend/prisma/migrations/20261130222219_kill_date_prices/migration.sql"
+        "../../../../backend/prisma/migrations/20261226201332_kill_date_prices_history_fallback/migration.sql"
     ))
     .execute(pool)
     .await

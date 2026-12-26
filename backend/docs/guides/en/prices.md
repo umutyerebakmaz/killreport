@@ -14,7 +14,7 @@ details are in the runbooks this guide links to.
 | Source    | Live Jita 4-4 orders from ESI                                                    | EVE Ref daily files, Jita (10000002) `average`         |
 | Shape     | One row per type, overwritten on every run                                       | `(type_id, date, average)`, one row per needed day     |
 | Filled by | `queue:prices:rs` + `worker:prices:rs`                                           | `queue:market-history:rs` + `worker:market-history:rs` |
-| Used for  | Type page `jitaPrice`; a kill's interim value                                    | A kill's settled value                                 |
+| Used for  | Type page `jitaPrice`; a kill's interim value without history                    | A kill's settled value                                 |
 | Runbook   | [worker-documentation.md](../../workers/worker-documentation.md#worker-pricests) | [market-history.md](../../workers/market-history.md)   |
 
 `market_prices` is the volume-weighted mean of the best 5 % of Jita orders
@@ -33,9 +33,14 @@ function `kill_date_prices`. Rust (`killmail-value`), Node
    type: `min(last non-NULL average in the window, median of the window)`.
 2. **No trade in the window** — the newest non-NULL average in
    [D-365, D-31]; if a fully loaded year has none, 0.
-3. **Interim price** — while any of those days is missing: today's
-   `market_prices.sell` (0 if there is none). The killmail is saved with
+3. **Interim price** — while any of those days is missing, the first of
+   these that has a value. The killmail is saved with
    `values_settled = false`.
+   1. The rule of step 1 over the window days that are loaded.
+   2. The newest non-NULL average in [D-365, D-31].
+   3. Today's `market_prices.sell`. It comes last because one outlier
+      sell order can distort it.
+   4. 0.
 
 Fixed prices that override the market:
 
@@ -165,7 +170,7 @@ This deletes rows: run it only after checking the day really is partial.
 It was needed once, on 2026-12-01, before the worker learnt to skip recent
 days.
 
-**Values are all 0.** `market_prices` is empty: run `queue:prices:rs` and
+**Values are all 0.** `market_history` and `market_prices` are both empty: run `queue:prices:rs` and
 `worker:prices:rs`, then the backfill.
 
 **A killmail without a victim row** is never settled and is re-queued by

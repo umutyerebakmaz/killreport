@@ -30,7 +30,7 @@ async fn exec(pool: &PgPool, sql: &str) {
 }
 
 const KILL_DATE_PRICES: &str = include_str!(
-    "../../../../backend/prisma/migrations/20261130222219_kill_date_prices/migration.sql"
+    "../../../../backend/prisma/migrations/20261226201332_kill_date_prices_history_fallback/migration.sql"
 );
 
 /// One `market_history` row per day in `[from, to]`, all with `average`.

@@ -8,7 +8,7 @@ use killmail_value::type_info;
 use sqlx::PgPool;
 
 const FUNCTION: &str = include_str!(
-    "../../../../backend/prisma/migrations/20261130222219_kill_date_prices/migration.sql"
+    "../../../../backend/prisma/migrations/20261226201332_kill_date_prices_history_fallback/migration.sql"
 );
 
 async fn load_function(pool: &PgPool) {

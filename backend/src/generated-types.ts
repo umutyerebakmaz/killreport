@@ -588,8 +588,8 @@ export type CharacterCorporationHistory = {
   /**
    * The value of the killmails counted in killLossTotals: a kill adds its whole
    * value to iskDestroyed, not a share per attacker. Killmails whose kill-day
-   * prices are not loaded yet are valued at today's prices. Null only when the
-   * values could not be loaded.
+   * prices are not loaded yet are valued at interim prices, from the market
+   * history that is loaded. Null only when the values could not be loaded.
    */
   iskTotals?: Maybe<IskTotals>;
   /**

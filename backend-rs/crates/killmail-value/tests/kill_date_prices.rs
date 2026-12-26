@@ -12,7 +12,7 @@ use sqlx::PgPool;
 const D: &str = "2025-03-10";
 
 const FUNCTION: &str = include_str!(
-    "../../../../backend/prisma/migrations/20261130222219_kill_date_prices/migration.sql"
+    "../../../../backend/prisma/migrations/20261226201332_kill_date_prices_history_fallback/migration.sql"
 );
 
 async fn load_function(pool: &PgPool) {
@@ -140,15 +140,57 @@ async fn lookback_gap_is_unsettled(pool: PgPool) {
     // D-35 has no row: the day the file is still to be loaded.
     fill(&pool, 34, -34, 0, None).await;
     sell(&pool, 34, 42.0).await;
-    assert_eq!(price_34(&pool).await, (42.0, false));
+    assert_eq!(price_34(&pool).await, (3.0, false));
 }
 
 #[sqlx::test(
     migrations = false,
     fixtures("market_history", "types", "market_prices")
 )]
-async fn incomplete_window_falls_back_to_sell(pool: PgPool) {
+async fn incomplete_window_uses_loaded_history(pool: PgPool) {
     fill(&pool, 34, -30, -1, Some(10.0)).await;
+    sell(&pool, 34, 99.0).await;
+    assert_eq!(price_34(&pool).await, (10.0, false));
+}
+
+#[sqlx::test(
+    migrations = false,
+    fixtures("market_history", "types", "market_prices")
+)]
+async fn incomplete_window_median_cuts_a_spiked_last_day(pool: PgPool) {
+    fill(&pool, 34, -30, -5, Some(10.0)).await;
+    fill(&pool, 34, -4, -4, Some(500.0)).await;
+    sell(&pool, 34, 99.0).await;
+    assert_eq!(price_34(&pool).await, (10.0, false));
+}
+
+#[sqlx::test(
+    migrations = false,
+    fixtures("market_history", "types", "market_prices")
+)]
+async fn incomplete_null_window_uses_the_lookback(pool: PgPool) {
+    fill(&pool, 34, -40, -40, Some(3.0)).await;
+    fill(&pool, 34, -30, -4, None).await;
+    sell(&pool, 34, 99.0).await;
+    assert_eq!(price_34(&pool).await, (3.0, false));
+}
+
+#[sqlx::test(
+    migrations = false,
+    fixtures("market_history", "types", "market_prices")
+)]
+async fn no_history_falls_back_to_sell(pool: PgPool) {
+    sell(&pool, 34, 99.0).await;
+    assert_eq!(price_34(&pool).await, (99.0, false));
+}
+
+#[sqlx::test(
+    migrations = false,
+    fixtures("market_history", "types", "market_prices")
+)]
+async fn fallback_ignores_days_outside_the_year(pool: PgPool) {
+    fill(&pool, 34, -366, -366, Some(3.0)).await;
+    fill(&pool, 34, 1, 1, Some(7.0)).await;
     sell(&pool, 34, 99.0).await;
     assert_eq!(price_34(&pool).await, (99.0, false));
 }
