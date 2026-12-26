@@ -49,7 +49,8 @@ pub struct Item {
 pub struct TypeInfo {
     /// The unit price on the kill date, from `kill_date_prices`.
     pub price: f64,
-    /// Whether `price` is final; when false it is today's sell, or 0.
+    /// Whether `price` is final; when false it is interim: loaded
+    /// history first, then today's sell, then 0.
     pub settled: bool,
     /// `None` for a type `types` does not have yet.
     pub group_id: Option<i32>,
