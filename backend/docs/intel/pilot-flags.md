@@ -27,14 +27,14 @@ Badge colours are in `FLAG_STYLE` in
 | `BLACK_OPS` | 90 days | Flew a ship of group 898, Black Ops.                                                                                                                                                                                                                  | Black ground, faint edge |
 | `LOGISTICS` | 90 days | Flew a ship of group 832 (Logistics), 1527 (Logistics Frigate) or 1538 (Force Auxiliary), or one of the T1 logistics hulls, which sit in the plain Frigate and Cruiser groups: Bantam, Inquisitor, Navitas, Burst, Osprey, Augoror, Scythe, Exequror. | EVE green                |
 | `CYNO`      | 90 days | Lost a ship carrying a Cynosural Field Generator I, a Covert Cynosural Field Generator I or an Industrial Cynosural Field Generator.                                                                                                                  | Bright accent cyan       |
-| `AWOX`      | 90 days | Landed the final blow on the ship of another pilot of the same corporation. NPC corporations (ID below 2,000,000), capsules, shuttles and corvettes do not count, nor does a victim with no pilot, such as a structure.                               | Yellow                   |
+| `AWOX`      | 90 days | Landed the final blow on the ship of another pilot of the same corporation. NPC corporations (ID below 2,000,000), capsules, shuttles and corvettes do not count, nor does anything that is not a ship (deployables, structures).                     | Yellow                   |
 | `GANKER`    | 90 days | Lost a ship in highsec (security 0.45 or more) with CONCORD (corporation 1000125) among the attackers.                                                                                                                                                | Purple                   |
 
 A pilot can carry several flags; FC adds to the others, never replaces them.
 Badges show in alphabetical order. Hovering one shows how often it was seen:
 ships of its kind flown, or for `CYNO` losses with a cyno, for `AWOX` such
-kills and for `GANKER` such losses. In the Threat
-sort, flagged pilots come above unflagged ones.
+kills and for `GANKER` such losses. In the Threat sort, flagged pilots come
+above unflagged ones.
 
 The same badges show on a killmail page under the victim, from the
 `characterFlags` query: the pilot as of today, not as of the kill. The

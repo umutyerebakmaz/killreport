@@ -35,10 +35,12 @@ Kullanıcı kararı: pencere uzayabilir, yeni rozetler eklenebilir. Pencerenin
 - `AWOX`: sohbette önerilen geniş kural (aynı corp'tan herhangi bir
   saldırgan) 10.376 pilotu işaretliyordu; 26.311 kill'in yarısı kapsül,
   shuttle ve corvette idi. Son vuruş şartı ve bu gemilerin elenmesiyle
-  7.599 kill, 2.959 pilot kalıyor.
+  7.599 kill, 2.959 pilot kalıyor. İnceleme, bunların yaklaşık %30'unun
+  gemi değil deployable olduğunu gösterdi; kurbanın gemi (kategori 6) olması
+  şartıyla 5.375 kill, 2.444 pilot.
 - `GANKER`: 14.464 kayıp, 1.804 pilot.
 - Hız: en aktif 187 pilot için, iki yeni kural dahil deneme sorgusu
-  30 günde 438 ms, 90 günde 499 ms.
+  30 günde 438 ms, 90 günde 499 ms. Biten sorgu ~800 ms, eskisi ~520 ms.
 
 ## Yaklaşımlar
 

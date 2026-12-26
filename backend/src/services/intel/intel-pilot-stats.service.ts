@@ -13,6 +13,7 @@ import {
   LOGISTICS_TYPE_IDS,
   INTEL_FLAG_WINDOW_DAYS,
   INTEL_WINDOW_DAYS,
+  SHIP_CATEGORY_ID,
   SUPERCARRIER_GROUP_ID,
   TITAN_GROUP_ID,
 } from './constants';
@@ -154,7 +155,9 @@ function queryStats(characterIds: number[], flagSince: Date, statsSince: Date) {
       FROM events e
       JOIN victims v ON v.killmail_id = e.killmail_id
       JOIN types t ON t.id = v.ship_type_id
+      JOIN item_groups ig ON ig.id = t.group_id
       WHERE e.is_kill AND e.final_blow
+        AND ig.category_id = ${SHIP_CATEGORY_ID}
         AND e.corporation_id >= ${FIRST_PLAYER_CORPORATION_ID}
         AND v.corporation_id = e.corporation_id
         AND v.character_id <> e.character_id

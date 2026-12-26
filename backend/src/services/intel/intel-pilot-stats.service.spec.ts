@@ -257,6 +257,19 @@ describe('getPilotStats', () => {
     ]);
   });
 
+  it('counts only ships of player corporations as AWOX', async () => {
+    prisma.$queryRaw.mockResolvedValueOnce([]);
+
+    await getPilotStats([1], NOW);
+
+    // Deployables carry their owner's character ID too, so the victim has to
+    // be of the Ship category (6).
+    const values = queryValues(0);
+    expect(values).toContain(6);
+    expect(values).toContain(2_000_000);
+    expect(values).toContainEqual([29, 31, 237]);
+  });
+
   it('keeps supercarriers and titans out of CAPITAL', async () => {
     prisma.$queryRaw.mockResolvedValueOnce([]);
 
