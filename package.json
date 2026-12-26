@@ -27,7 +27,9 @@
     "prettier": "^3.9.6"
   },
   "resolutions": {
+    "@typescript-eslint/typescript-estree/minimatch": "^11.0.8",
     "deepmerge-ts": "^8.0.2",
+    "effect": "^3.22.1",
     "mysql2": "^3.24.3"
   },
   "lint-staged": {
