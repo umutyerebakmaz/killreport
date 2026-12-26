@@ -36,9 +36,9 @@ ships of its kind flown, or for `CYNO` losses with a cyno, for `AWOX` such
 kills and for `GANKER` such losses. In the Threat sort, flagged pilots come
 above unflagged ones.
 
-The same badges show on a killmail page under the victim, from the
-`characterFlags` query: the pilot as of today, not as of the kill. The
-service caches them in Redis for five minutes.
+The same badges show on the character page's header and on a killmail page
+under the victim, from the `characterFlags` query: the pilot as of today, not
+as of the kill. The service caches them in Redis for five minutes.
 
 ## Known gaps
 

@@ -6,12 +6,14 @@ import EveHtmlRenderer from '@/components/EveHtmlRenderer';
 import KillmailsTable from '@/components/KillmailsTable';
 import { Loader } from '@/components/Loader/Loader';
 import Paginator from '@/components/Paginator/Paginator';
+import PilotFlagBadges from '@/components/PilotFlagBadges/PilotFlagBadges';
 import Tooltip from '@/components/Tooltip/Tooltip';
 import MembershipLink from '@/components/ui/MembershipLink';
 import TopShipsCard from '@/components/TopShipsCard';
 import TopTargetsCard from '@/components/TopTargetsCard';
 import {
   useCharacterCorporationHistoryQuery,
+  useCharacterFlagsQuery,
   useCharacterKillmailsQuery,
   useCharacterQuery,
   useCharacterTopAllianceTargetsQuery,
@@ -66,6 +68,11 @@ export default function CharacterDetailPage({
     variables: {
       id: parseInt(id),
     },
+  });
+
+  // The pilot's Intel flags, on their own so the header never waits for them
+  const { data: flagsData } = useCharacterFlagsQuery({
+    variables: { characterId: parseInt(id) },
   });
 
   // Fetch top targets independently - these run in parallel
@@ -305,6 +312,8 @@ export default function CharacterDetailPage({
               )}
             </div>
           )}
+
+          <PilotFlagBadges flags={flagsData?.characterFlags ?? []} />
 
           {/* Age */}
           <div>
