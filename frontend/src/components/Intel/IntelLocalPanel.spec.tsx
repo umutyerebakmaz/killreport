@@ -157,7 +157,7 @@ describe('IntelLocalPanel', () => {
 
     fireEvent.mouseEnter(screen.getByText('CYNO'));
     expect(
-      screen.getByText('Lost a ship with a cyno · 3 times · 30 days'),
+      screen.getByText('Lost a ship with a cyno · 3 times · 90 days'),
     ).toBeTruthy();
   });
 

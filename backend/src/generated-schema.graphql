@@ -995,7 +995,9 @@ type IntelDscan {
 }
 
 type IntelFlagCount {
-  """Ships of the flag's kind seen, or for CYNO, losses with a cyno."""
+  """
+  Ships of the flag's kind seen; for CYNO, losses with a cyno; for AWOX, such kills; for GANKER, such losses.
+  """
   count: Int!
   flag: IntelPilotFlag!
 }
@@ -1034,7 +1036,7 @@ type IntelPilot {
   """D-scan ships whose name holds this pilot's name."""
   dscanShips: [Type!]!
 
-  """Each flag with how often it was seen in the window."""
+  """Each flag with how often it was seen in the last 90 days."""
   flagCounts: [IntelFlagCount!]!
   flags: [IntelPilotFlag!]!
 
@@ -1062,27 +1064,43 @@ type IntelPilot {
 }
 
 enum IntelPilotFlag {
-  """Flew a Black Ops battleship in the last 30 days."""
+  """
+  Landed the final blow on a corporation mate's ship in the last 90 days; NPC corporations, capsules, shuttles and corvettes do not count.
+  """
+  AWOX
+
+  """Flew a Black Ops battleship in the last 90 days."""
   BLACK_OPS
 
-  """Flew a capital ship in the last 30 days."""
+  """
+  Flew a capital ship other than a supercarrier or titan in the last 90 days.
+  """
   CAPITAL
 
-  """Lost a ship fitted with a cyno in the last 30 days."""
+  """Lost a ship fitted with a cyno in the last 90 days."""
   CYNO
 
   """
-  Flew a flag cruiser (Monitor) in the last 30 days: likely a fleet commander.
+  Flew a flag cruiser (Monitor) in the last 90 days: likely a fleet commander.
   """
   FC
 
+  """Lost a ship to CONCORD in highsec in the last 90 days."""
+  GANKER
+
   """
-  Flew a Command Ship or Command Destroyer in the last 30 days: runs links (command bursts), may command the fleet.
+  Flew a Command Ship or Command Destroyer in the last 90 days: runs links (command bursts), may command the fleet.
   """
   LINKS
 
-  """Flew a logistics ship, T1, T2 or Force Auxiliary, in the last 30 days."""
+  """Flew a logistics ship, T1, T2 or Force Auxiliary, in the last 90 days."""
   LOGISTICS
+
+  """Flew a supercarrier in the last 90 days."""
+  SUPER
+
+  """Flew a titan in the last 90 days."""
+  TITAN
 }
 
 enum IntelPilotStatus {
@@ -1817,7 +1835,7 @@ type Query {
   characterCorporationHistory(characterId: Int!): [CharacterCorporationHistory!]!
 
   """
-  A character's Intel flags over the last 30 days, the rules the Intel
+  A character's Intel flags over the last 90 days, the rules the Intel
   Report's Local applies. Empty for a character Killreport has no record of.
   """
   characterFlags(characterId: Int!): [IntelFlagCount!]!

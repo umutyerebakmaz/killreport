@@ -6,7 +6,7 @@ import type { IntelFlagCount } from './types';
 const CACHE_TTL_SECONDS = 300;
 
 /**
- * One character's Intel flags over the last 30 days, the same rules the
+ * One character's Intel flags over the last 90 days, the same rules the
  * Intel Report's Local applies (see docs/intel/pilot-flags.md). For pages
  * that show a single pilot, such as a killmail's victim; a character
  * Killreport has no record of has none.
