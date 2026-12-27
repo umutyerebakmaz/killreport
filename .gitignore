@@ -31,3 +31,5 @@ backend-rs/target/
 
 # Rust binaries downloaded from CI (yarn rs:download)
 /killreport-rs-linux-x86_64.tar.gz
+# The same binary installed on the server (backend/docs/ops/systemd.md)
+/backend-rs/bin/

@@ -81,7 +81,8 @@ yarn prices:kill-date:rs
 `prices:kill-date:rs` is `queue:market-history:rs && queue:backfill-values:rs --unsettled`.
 The `&&` only orders the publishers: the backfill can be queued before the
 new days are loaded, so a kill may settle one night later than it could.
-The next run picks it up. The chain has no systemd timer yet.
+The next run picks it up. On the server two systemd timers run the chain, at
+07:00 and 08:00 UTC.
 
 `market_prices` is refreshed separately by `queue:prices` (daily timer)
 and `worker:prices`.

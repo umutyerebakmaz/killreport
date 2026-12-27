@@ -75,9 +75,10 @@ The Rust worker's prefetch follows the runner's rule,
 `max(ESI_PREFETCH, ceil(ESI_MAX_RPS / 2))`; the Node worker's is 10. Several
 instances may run at once: an update is idempotent.
 
-On the server systemd runs the Node worker as
-`killreport-worker-backfill-values@{1,2,3}` and the queue as the run-by-hand
-`killreport-queue-backfill-values` (see [systemd.md](../ops/systemd.md)).
+On the server systemd runs the Rust worker as
+`killreport-worker-backfill-values@{1,2,3}`. The queue has two units: the daily
+`killreport-queue-backfill-values-unsettled` (08:00 UTC, `--unsettled`) and the
+run-by-hand `killreport-queue-backfill-values`, which queues every killmail (see [systemd.md](../ops/systemd.md)).
 
 ## Checking progress
 

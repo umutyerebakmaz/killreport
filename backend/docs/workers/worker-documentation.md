@@ -200,8 +200,8 @@ yarn queue:prices      # Node, same SQL
 
 **Queue**: `esi_type_price_queue`
 
-**Schedule**: daily 06:00 UTC (`killreport-queue-prices.timer`, which still
-runs the Node script)
+**Schedule**: daily 06:00 UTC (`killreport-queue-prices.timer`, which
+runs the Rust version)
 
 ---
 

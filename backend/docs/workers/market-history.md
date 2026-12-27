@@ -74,8 +74,10 @@ yarn prices:kill-date:rs
 ```
 
 This is `queue:market-history:rs && queue:backfill-values:rs --unsettled`,
-with both workers running. It is not scheduled yet: no systemd unit exists
-for it, because every unit still runs the Node scripts.
+with both workers running. On the server systemd runs the two steps as
+separate timers, `killreport-queue-market-history` at 07:00 UTC and
+`killreport-queue-backfill-values-unsettled` at 08:00 UTC, and the worker as
+`killreport-worker-market-history`; see [systemd.md](../ops/systemd.md).
 
 ## Notes
 
@@ -84,8 +86,8 @@ for it, because every unit still runs the Node scripts.
   days, so the backfill queue fills before the new day is in
   `market_history`. A kill whose last needed day was just published stays
   unsettled that night and settles the next one. Harmless: unsettled kills
-  are recomputed every night and the loop converges. When systemd timers
-  are added for these, leave a gap between the two.
+  are recomputed every night and the loop converges. The systemd timers
+  leave an hour between the two.
 - **Run the first load once, not in parallel.** The market-history worker
   runs at the shared prefetch (25 with the defaults), so a first load issues
   up to ~25 parallel ~620 KB downloads from data.everef.net, a community
