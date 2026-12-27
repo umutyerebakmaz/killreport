@@ -157,7 +157,7 @@ describe('handleWorkerError', () => {
 
   it('waits and requeues on a 420 detected from the error message', async () => {
     vi.useFakeTimers();
-    // The shape thrown by zkillboard.ts / killmail.service.ts /
+    // The shape thrown by zkillboard/client.ts / killmail.service.ts /
     // character.service.ts: a fetch() caller with no `response.status`,
     // the code only in the message text.
     const error = new Error('zKillboard API error: 420');
@@ -431,7 +431,7 @@ describe('a status that only appears past the first line', () => {
   });
 
   it('still reads the status line these services actually throw', async () => {
-    // zkillboard.ts, killmail.service.ts, character.service.ts and
+    // zkillboard/client.ts, killmail.service.ts, character.service.ts and
     // corporation.service.ts all use fetch and put the status in the first
     // line of a plain Error.
     vi.useFakeTimers();

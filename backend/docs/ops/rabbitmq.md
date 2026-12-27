@@ -443,10 +443,9 @@ worker eski mesajı da işleyebilir — `userId` eski mesajda da var, fazla alan
 görmezden gelir. Tersi doğru değil: eski worker yeni mesajda `accessToken`
 bulamaz ve kullanıcıyı ack'leyip atar. `systemctl restart killreport.target` sıralama üzerinde
 kontrol vermez, yani bu geçiş anı gerçekten yaşanabilir. Character tarafında
-bunun bedeli yok: atlanan senkronizasyon `services/user-killmail-cron.ts`'in on
-dakikalık tick'iyle kendini onarıyor. Corporation kuyruğunun eşdeğer bir
-cron'u yok — atlanan bir corporation senkronizasyonu kullanıcının bir sonraki
-girişini ya da elle çalıştırılan `yarn queue:corporation-killmails`'i bekler.
+bunun bedeli yok: atlanan senkronizasyonu `services/killmail-sync-cron.ts` on
+dakikalık tick'iyle yeniden kuyruğa koyuyor. Corporation kuyruğu için de aynısı
+geçerli.
 
 Yayına aldıktan sonra, bir kez, elle, yalnızca iki sync kuyruğu için:
 

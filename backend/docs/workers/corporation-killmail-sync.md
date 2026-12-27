@@ -33,41 +33,11 @@ When a user logs in via EVE SSO:
 
 ### 2. Queueing Corporation Killmails
 
-**Command:**
-
-```bash
-cd backend
-yarn queue:corporation-killmails [--force] [--full]
-```
-
-**Options:**
-
-- `--force`: Queue all users regardless of last sync time (bypasses 15-minute cooldown)
-- `--full`: Disable incremental sync and fetch all killmails from scratch
-
-**What it does:**
-
-- Finds all users with:
-  - Valid tokens (not expired)
-  - A `corporation_id` set
-  - Haven't been synced recently (unless `--force`)
-- Queues them for corporation killmail sync
-
-**Example:**
-
-```bash
-# Normal sync (only users not synced in last 15 min)
-yarn queue:corporation-killmails
-
-# Force sync all users
-yarn queue:corporation-killmails --force
-
-# Full sync from scratch (no incremental)
-yarn queue:corporation-killmails --full
-
-# Force + Full
-yarn queue:corporation-killmails --force --full
-```
+Every 10 minutes the API server
+([`killmail-sync-cron.ts`](../../src/services/killmail-sync-cron.ts)) queues the
+users who have a refresh token and were not synced in the last 15 minutes,
+provided the queue is empty and its worker is running. A user whose last
+corporation read was a 403 is skipped until they log in again.
 
 ### 3. Processing Corporation Killmails
 
@@ -100,12 +70,6 @@ By default, the system uses **incremental sync**:
 - First sync: Fetches all available killmails (up to 2,500)
 - Subsequent syncs: Only fetches NEW killmails since last sync
 - Stops when it encounters `last_corp_killmail_id`
-
-To disable incremental sync and fetch everything:
-
-```bash
-yarn queue:corporation-killmails --full
-```
 
 ## ESI Limitations
 
@@ -216,7 +180,7 @@ Worker provides detailed logs:
 
 ### 3. Large Scale Tracking
 
-- Automatic sync every 15 minutes (configurable)
+- Automatic sync every 10 minutes
 - No manual intervention needed
 - Real-time updates via GraphQL subscriptions
 
@@ -231,8 +195,7 @@ Worker provides detailed logs:
 **Solutions:**
 
 - Users need to login via SSO first
-- Check `corporation_id` is set in database
-- Use `--force` to ignore cooldown period
+- A user synced in the last 15 minutes is not queued again
 
 ### 403 Forbidden Errors
 
@@ -255,29 +218,20 @@ Worker automatically refreshes tokens using `refresh_token`. If refresh fails:
 
 ## Best Practices
 
-1. **Regular Syncs**: Run queue every 15 minutes for continuous updates
-2. **Full Sync Occasionally**: Use `--full` once a day to ensure no gaps
-3. **Monitor Logs**: Check for permission errors and address them
-4. **Database Cleanup**: Duplicates are handled automatically, no manual cleanup needed
+1. **Regular Syncs**: Keep the API server running; it queues the syncs
+2. **Monitor Logs**: Check for permission errors and address them
+3. **Database Cleanup**: Duplicates are handled automatically, no manual cleanup needed
 
 ## Example Workflow
 
 ```bash
-# 1. User logs in via frontend (corporation_id automatically saved)
+# 1. User logs in via frontend
 
-# 2. Queue corporation killmails (first time - full sync)
+# 2. Start worker (keep running)
 cd backend
-yarn queue:corporation-killmails --full
-
-# 3. Start worker (keep running)
 yarn worker:corporation-killmails
 
-# 4. Regular updates (incremental sync every 15 min)
-# Add to cron or scheduler:
-*/15 * * * * cd /path/to/backend && yarn queue:corporation-killmails
-
-# 5. Force full sync daily
-0 0 * * * cd /path/to/backend && yarn queue:corporation-killmails --force --full
+# 3. The API server queues the corporation sync within 10 minutes
 ```
 
 ## API Reference

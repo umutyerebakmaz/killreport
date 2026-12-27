@@ -108,7 +108,6 @@ All of them through `services/killmail-writer.ts`, which owns the transaction:
 | `worker-esi-user-killmails.ts`        | ESI character killmail sync          |
 | `worker-esi-corporation-killmails.ts` | ESI corporation killmail sync        |
 | `worker-zkillboard-sync.ts`           | Historical killmail backfill         |
-| `sync-character-killmails.ts`         | Hand-run character backfill          |
 | `fetch-single-killmail.ts`            | Hand-run single killmail             |
 
 **Functions used:**

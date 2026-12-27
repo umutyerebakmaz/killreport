@@ -109,7 +109,7 @@ ESI, workers, leaderboards, caching, operations and deployment.
 ### API Integration
 
 - [Rate Limiting](./docs/api/rate-limiting.md) - GraphQL API rate limiting
-- [zKillboard API](./src/services/zkillboard.ts)
+- [zKillboard API](./src/services/zkillboard/client.ts)
 - [RabbitMQ Queue System](./src/services/rabbitmq.ts)
 - [Rate Limiter](./src/services/rate-limiter.ts)
 - [Dogma Services](./src/services/dogma/README.MD) - Type attribute/effect resolution
@@ -177,16 +177,11 @@ yarn worker:backfill-values       # Calculate killmail values (5 concurrent)
 yarn snapshot:alliances           # Generate alliance snapshots
 ```
 
-### Direct Sync (No Queue)
+### Single Killmail
 
 ```bash
-# Sync specific character killmails directly
-yarn sync:character <characterId> [maxPages]
-
-# Examples:
-yarn sync:character 95465499      # Default 50 pages
-yarn sync:character 95465499 10   # Only 10 pages
-yarn sync:character 95465499 999  # ALL history
+# Fetch one killmail from ESI and save it
+yarn fetch:killmail:rs <killmailId> <killmailHash>
 ```
 
 ### Utilities
@@ -303,10 +298,7 @@ yarn worker:info:corporations
 ### Sync Character Killmails
 
 ```bash
-# Method 1: Direct sync (fastest for single character)
-yarn sync:character 95465499
-
-# Method 2: Queue system (for multiple)
+# One or more characters; the worker imports every missing month
 yarn queue:character 95465499 123456 789012
 yarn worker:zkillboard
 ```

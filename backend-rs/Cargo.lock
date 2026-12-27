@@ -611,6 +611,20 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "780955b8b195a21ab8e4ac6b60dd1dbdcec1dc6c51c0617964b08c81785e12c9"
 
 [[package]]
+name = "doctor-topology"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "db",
+ "lapin",
+ "mq",
+ "runner",
+ "sqlx",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "dotenvy"
 version = "0.15.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -734,6 +748,24 @@ name = "fastrand"
 version = "2.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "da7c62ceae207dd37ea5b845da6a0696c799f85e97da1ab5b7910be3c1c80223"
+
+[[package]]
+name = "fetch-killmail"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "chrono",
+ "db",
+ "esi",
+ "killmail-writer",
+ "runner",
+ "serde_json",
+ "sqlx",
+ "thiserror",
+ "tokio",
+ "tracing",
+ "wiremock",
+]
 
 [[package]]
 name = "find-msvc-tools"
@@ -1371,6 +1403,8 @@ dependencies = [
 name = "killreport-rs"
 version = "0.1.0"
 dependencies = [
+ "doctor-topology",
+ "fetch-killmail",
  "queue-alliance-corporation-characters",
  "queue-alliance-corporations",
  "queue-alliances",

@@ -25,10 +25,9 @@ import logger from '@services/logger';
 import prismaWorker from '@services/prisma-worker';
 
 /**
- * Either the worker client or an open transaction. The repair script
- * (`workers/repair-killmail-derived.ts`) passes its transaction so the filter
- * row and the aggregate increment commit together; a row written without its
- * increment, or the other way round, is what makes a re-run double count.
+ * Either the worker client or an open transaction. The killmail writer
+ * (`killmail-writer.ts`) passes its transaction so the filter row and the
+ * aggregate increment commit together with the killmail.
  */
 type FilterWriteClient = Pick<typeof prismaWorker, '$executeRaw'>;
 

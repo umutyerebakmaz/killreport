@@ -45,7 +45,7 @@ export function deathCount(msg: amqp.ConsumeMessage): number {
  * The first line of an error's message, which is where a status belongs.
  *
  * The status detectors below fall back to the message text because
- * `services/zkillboard.ts` uses `fetch` and throws a plain `Error` that
+ * `services/zkillboard/client.ts` uses `fetch` and throws a plain `Error` that
  * carries the status only there. It puts it on the first line.
  *
  * A Prisma failure, by contrast, embeds `file.ts:LINE:COL` and a numbered code
@@ -69,9 +69,9 @@ function messageHead(error: unknown): string {
  *
  * Checking the status first means this does not rest on a particular message
  * string once the next task moves ~25 workers, not all of them Axios-shaped,
- * onto this function — same reasoning as `isNotFound` below. `zkillboard.ts`
- * uses `fetch` and throws a plain `Error` carrying the status only in its
- * message text, so without the fallback a 420/429 from it reads as an ordinary
+ * onto this function — same reasoning as `isNotFound` below. A caller that
+ * uses `fetch` may throw a plain `Error` carrying the status only in its
+ * message text; without the fallback a 420/429 from it reads as an ordinary
  * message defect and burns an attempt instead of waiting.
  * The word boundary keeps "1420" from matching, and `messageHead` keeps
  * anything below the first line — a Prisma code frame — out of it entirely.

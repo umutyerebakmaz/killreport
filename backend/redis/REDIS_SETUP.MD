@@ -97,10 +97,6 @@ yarn worker:redisq
 # Terminal 3: Start User Killmail worker
 cd backend
 yarn worker:user-killmails
-
-# Terminal 4: Queue users for sync
-cd backend
-yarn queue:user-killmails
 ```
 
 ## Monitoring

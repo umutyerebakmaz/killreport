@@ -9,7 +9,7 @@
  */
 export interface KillmailSyncMessage {
   userId: number;
-  /** `--full`: walk every page instead of stopping on a known one. */
+  /** Walk every page instead of stopping on a known one. */
   fullSync?: boolean;
   queuedAt: string;
 }
@@ -22,8 +22,8 @@ export interface KillmailSyncMessage {
  * user's or the corporation's sync may already have recorded the newest
  * killmails, and stopping there would leave this user's history unread.
  *
- * The cron and both manual queue scripts decide through this one function, so
- * the rule cannot hold in one publisher and be missing from another.
+ * The cron and both sync workers decide through this one function, so the
+ * rule cannot hold in one of them and be missing from another.
  */
 export function isFullSync(
   lastSyncedAt: Date | null,

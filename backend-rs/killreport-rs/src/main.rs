@@ -19,6 +19,8 @@ type Main = fn() -> ExitCode;
 
 /// Every subcommand and the `main` it runs.
 const COMMANDS: &[(&str, Main)] = &[
+    ("doctor-topology", || report(doctor_topology::cli::main)),
+    ("fetch-killmail", || report(fetch_killmail::cli::main)),
     ("queue-alliance-corporation-characters", || {
         report(queue_alliance_corporation_characters::cli::main)
     }),

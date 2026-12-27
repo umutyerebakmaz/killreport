@@ -244,7 +244,7 @@ a gap in the ingest.
 ## Finishing up
 
 ```bash
-yarn doctor:topology
+yarn doctor:topology:rs
 ```
 
 It reports orphaned cross-pipeline references, the `name IS NULL` count per table
