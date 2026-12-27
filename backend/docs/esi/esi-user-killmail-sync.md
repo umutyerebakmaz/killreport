@@ -144,21 +144,6 @@ A killmail that parks leaves a gap the incremental sync never refills, because
 the cursor is a `MAX()` and the gap sits below it. The parking queue is the
 record of what is missing.
 
-## Running it by hand
-
-```bash
-cd backend
-yarn queue:user-killmails            # users not synced in the last 15 minutes
-yarn queue:user-killmails --force    # every user with a valid token
-yarn queue:user-killmails --full     # ignore the cursor, list up to 50 pages
-```
-
-The script selects users the same way the cron does. Users who have never
-synced get a full sync with or without `--full`, because the script and the
-cron make that call through the same function, `isFullSync`. The script
-differs from the cron in two ways: it publishes at priority 5, and it does not
-check the broker first.
-
 ## Checking on it
 
 ```graphql
@@ -193,18 +178,17 @@ The corporation sync is the same pipeline with different inputs:
 
 ## Files
 
-| Stage               | File                                                                                                |
-| ------------------- | --------------------------------------------------------------------------------------------------- |
-| Scheduling          | [`services/killmail-sync-cron.ts`](../../src/services/killmail-sync-cron.ts)                        |
-| Sync message        | [`services/killmail-sync-message.ts`](../../src/services/killmail-sync-message.ts)                  |
-| Manual queue script | [`queues/queue-user-esi-killmails.ts`](../../src/queues/queue-user-esi-killmails.ts)                |
-| List worker         | [`workers/worker-esi-user-killmails.ts`](../../src/workers/worker-esi-user-killmails.ts)            |
-| Token refresh       | [`services/user-credentials.ts`](../../src/services/user-credentials.ts)                            |
-| Walk and refs       | [`services/killmail-walk.ts`](../../src/services/killmail-walk.ts)                                  |
-| ESI list call       | [`services/character/character.service.ts`](../../src/services/character/character.service.ts)      |
-| Hand-off to detail  | [`queues/queue-killmail-refs.ts`](../../src/queues/queue-killmail-refs.ts)                          |
-| Detail worker       | [`workers/worker-killmail-detail.ts`](../../src/workers/worker-killmail-detail.ts)                  |
-| Writer              | [`services/killmail-writer.ts`](../../src/services/killmail-writer.ts)                              |
-| Rust detail worker  | [`backend-rs/workers/worker-killmail-detail/`](../../../backend-rs/workers/worker-killmail-detail/) |
-| Rust writer         | [`backend-rs/crates/killmail-writer/`](../../../backend-rs/crates/killmail-writer/)                 |
-| systemd units       | [`deploy/systemd/`](../../../deploy/systemd/), see [systemd.md](../ops/systemd.md)                  |
+| Stage              | File                                                                                                |
+| ------------------ | --------------------------------------------------------------------------------------------------- |
+| Scheduling         | [`services/killmail-sync-cron.ts`](../../src/services/killmail-sync-cron.ts)                        |
+| Sync message       | [`services/killmail-sync-message.ts`](../../src/services/killmail-sync-message.ts)                  |
+| List worker        | [`workers/worker-esi-user-killmails.ts`](../../src/workers/worker-esi-user-killmails.ts)            |
+| Token refresh      | [`services/user-credentials.ts`](../../src/services/user-credentials.ts)                            |
+| Walk and refs      | [`services/killmail-walk.ts`](../../src/services/killmail-walk.ts)                                  |
+| ESI list call      | [`services/character/character.service.ts`](../../src/services/character/character.service.ts)      |
+| Hand-off to detail | [`queues/queue-killmail-refs.ts`](../../src/queues/queue-killmail-refs.ts)                          |
+| Detail worker      | [`workers/worker-killmail-detail.ts`](../../src/workers/worker-killmail-detail.ts)                  |
+| Writer             | [`services/killmail-writer.ts`](../../src/services/killmail-writer.ts)                              |
+| Rust detail worker | [`backend-rs/workers/worker-killmail-detail/`](../../../backend-rs/workers/worker-killmail-detail/) |
+| Rust writer        | [`backend-rs/crates/killmail-writer/`](../../../backend-rs/crates/killmail-writer/)                 |
+| systemd units      | [`deploy/systemd/`](../../../deploy/systemd/), see [systemd.md](../ops/systemd.md)                  |

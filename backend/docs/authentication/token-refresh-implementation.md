@@ -2,30 +2,12 @@
 
 ## ✅ Implemented Changes
 
-### 1. Queue Script Token Validation
+### 1. Who Gets Queued
 
-**File**: [`queue-user-esi-killmails.ts`](../../src/queues/queue-user-esi-killmails.ts)
+**File**: [`killmail-sync-cron.ts`](../../src/services/killmail-sync-cron.ts)
 
-**Changes**:
-
-- ✅ Added 5-minute buffer for token expiry check
-- ✅ Only queue users with valid tokens (expires more than 5 minutes from now)
-- ✅ Require refresh_token to be present
-- ✅ Include refresh_token and expires_at in queue message
-
-```typescript
-// Before: Simple expiry check
-where: {
-  expires_at: { gt: new Date() }
-}
-
-// After: Buffer + refresh token check
-const fiveMinutesFromNow = new Date(Date.now() + 5 * 60 * 1000);
-where: {
-  expires_at: { gt: fiveMinutesFromNow },
-  refresh_token: { not: null }
-}
-```
+The API server queues every user with a `refresh_token` every 10 minutes. It
+does not look at the access token's expiry: the worker refreshes it.
 
 ### 2. Worker Token Refresh Logic
 
@@ -90,7 +72,7 @@ interface UserKillmailMessage {
 
 ```bash
 cd backend
-yarn queue:user-killmails
+yarn dev                    # queues the users every 10 minutes
 yarn worker:user-killmails
 ```
 
@@ -145,7 +127,7 @@ yarn worker:user-killmails
 flowchart TB
     Login["User login via SSO"]
     --> Save[("Token saved to the database<br/><code>access_token · refresh_token · expires_at</code>")]
-    --> Filter["Queue script keeps only<br/>users with valid tokens"]
+    --> Filter["API server queues every user<br/>with a refresh token"]
     --> Check{"Worker checks<br/>expiry"}
 
     Check -->|"valid"| Use["Use the token"]
@@ -255,11 +237,9 @@ WHERE refresh_token IS NULL;
 ### Force Token Refresh
 
 ```bash
-# Queue a user with expired token
+# The API server queues every user every 10 minutes; the worker refreshes
+# an expired token before it reads ESI. Watch its logs:
 cd backend
-yarn queue:user-killmails
-
-# Watch worker logs
 yarn worker:user-killmails
 ```
 
@@ -308,7 +288,7 @@ refreshAccessToken(refreshToken)
 
 ## 🎯 Future Improvements
 
-- [ ] **Proactive Refresh**: Refresh tokens before they expire (in queue script)
+- [ ] **Proactive Refresh**: Refresh tokens before they expire
 - [ ] **Batch Refresh**: Refresh multiple user tokens before queueing
 - [ ] **Token Health Dashboard**: Show users with expiring/invalid tokens
 - [ ] **Notification System**: Alert users when re-login required
@@ -318,7 +298,7 @@ refreshAccessToken(refreshToken)
 
 **Related Files**:
 
-- Queue: [`queue-user-esi-killmails.ts`](../../src/queues/queue-user-esi-killmails.ts)
+- Queue: [`killmail-sync-cron.ts`](../../src/services/killmail-sync-cron.ts)
 - Worker: [`worker-esi-user-killmails.ts`](../../src/workers/worker-esi-user-killmails.ts)
 - SSO Service: [`eve-sso.ts`](../../src/services/eve-sso.ts)
 - Docs: [`esi-user-killmail-sync.md`](../esi/esi-user-killmail-sync.md)

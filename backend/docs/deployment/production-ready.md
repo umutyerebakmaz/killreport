@@ -58,9 +58,7 @@ The user and corporation killmail syncs need no timer and no scheduler of their
 own. The API server publishes both every 10 minutes from inside its own process
 (`KillmailSyncCron` in
 [`killmail-sync-cron.ts`](../../src/services/killmail-sync-cron.ts), started in
-`server.ts`), so they run whenever `killreport-backend` runs. The
-`yarn queue:user-killmails` and `yarn queue:corporation-killmails` scripts are
-for queueing by hand. See [systemd.md](../ops/systemd.md).
+`server.ts`), so they run whenever `killreport-backend` runs. See [systemd.md](../ops/systemd.md).
 
 ### systemd Example
 

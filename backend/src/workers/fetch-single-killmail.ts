@@ -83,16 +83,18 @@ if (args.length < 2) {
   process.exit(1);
 }
 
-const killmailId = parseInt(args[0], 10);
-const killmailHash = args[1];
+// The whole argument, not a prefix: parseInt reads "123abc" as 123.
+const killmailId = /^\d+$/.test(args[0]) ? Number(args[0]) : NaN;
+const killmailHash = args[1].toLowerCase();
 
-if (isNaN(killmailId) || killmailId <= 0) {
+// killmails.killmail_id is a 32-bit integer.
+if (!(killmailId > 0 && killmailId <= 2_147_483_647)) {
   console.error(`\n❌ invalid killmail ID: ${args[0]}`);
   console.error(`   killmail ID must be a positive number\n`);
   process.exit(1);
 }
 
-if (!killmailHash || killmailHash.length < 10) {
+if (!/^[0-9a-f]{40}$/.test(killmailHash)) {
   console.error(`\n❌ invalid killmail hash: ${killmailHash}`);
   console.error(`   hash should be a 40-character hexadecimal string\n`);
   process.exit(1);

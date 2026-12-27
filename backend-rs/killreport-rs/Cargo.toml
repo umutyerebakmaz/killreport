@@ -8,6 +8,8 @@ publish.workspace = true
 # each: `killreport-rs worker-redisq`. Each job still runs as its own process
 # with its own connections; only the executable is shared.
 [dependencies]
+doctor-topology = { path = "../workers/doctor-topology" }
+fetch-killmail = { path = "../workers/fetch-killmail" }
 queue-alliance-corporation-characters = { path = "../queues/queue-alliance-corporation-characters" }
 queue-alliance-corporations = { path = "../queues/queue-alliance-corporations" }
 queue-alliances = { path = "../queues/queue-alliances" }

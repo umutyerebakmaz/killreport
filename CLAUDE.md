@@ -378,8 +378,7 @@ No auth needed for public character history. `worker:zkillboard` (and its
 Rust twin) imports month by month: it compares `/api/stats/` with our counts,
 walks only the missing months, and saves the killmails embedded in each
 200-element page directly, without a detail fetch (`services/zkillboard/`).
-The direct script still pages the whole history up to its own limit, 50 by
-default: `yarn sync:character 365974960 10`.
+Queue a pilot by hand with `yarn queue:character:rs 365974960`.
 
 ### Declaring a queue
 

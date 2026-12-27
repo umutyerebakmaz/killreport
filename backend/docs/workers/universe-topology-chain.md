@@ -239,7 +239,7 @@ corporation and race pipelines own. A foreign key there would lock two ingests
 together, so they are reported rather than enforced:
 
 ```bash
-yarn doctor:topology
+yarn doctor:topology:rs
 ```
 
 That prints orphaned cross-pipeline references, the `name IS NULL` count per

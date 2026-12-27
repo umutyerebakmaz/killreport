@@ -113,35 +113,13 @@ yarn worker:info:alliances  # 3 concurrent
 yarn worker:info:types  # 10 concurrent (ships, weapons, etc.)
 ```
 
-### 3. Automated Queue Jobs (Cron/Scheduler)
+### 3. Killmail Sync Scheduling
 
-#### Every 15 Minutes: Queue Users for Sync
-
-```bash
-*/15 * * * * cd /path/to/backend && yarn queue:user-killmails
-```
-
-- Queues users who haven't been synced in last 15 minutes
-- Automatic incremental sync (only fetches NEW killmails)
-
-#### Every 15 Minutes: Queue Corporation Syncs
-
-```bash
-*/15 * * * * cd /path/to/backend && yarn queue:corporation-killmails
-```
-
-- Only for users with Director/CEO roles
-- Much more data per sync
-
-#### Daily: Full Sync (Optional)
-
-```bash
-0 0 * * * cd /path/to/backend && yarn queue:user-killmails --force --full
-```
-
-- Forces sync for all users regardless of last sync time
-- Fetches all available killmails (not just new ones)
-- Good for catching any gaps
+Nothing to set up. The API server queues the user and corporation killmail
+syncs every 10 minutes from inside its own process
+([`killmail-sync-cron.ts`](../../src/services/killmail-sync-cron.ts)). A user who
+has never synced gets every page; later syncs stop at the first page that is
+already known.
 
 ### 4. systemd Configuration
 

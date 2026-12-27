@@ -106,10 +106,8 @@ yarn worker:user-killmails
 ### 5. Queue Jobs
 
 ```bash
-# Queue users for killmail sync
-yarn queue:user-killmails
-
-# Queue other background jobs
+# The API server queues the user and corporation killmail syncs itself,
+# every 10 minutes. Queue other background jobs:
 yarn queue:alliances
 yarn queue:corporations
 ```
@@ -233,7 +231,6 @@ yarn worker:redisq
 yarn worker:user-killmails
 
 # Terminal 4: Run commands as needed
-yarn queue:user-killmails
 yarn prisma:studio
 ```
 

@@ -36,32 +36,33 @@ async function doctorTopology() {
   // asteroid_belts carry no type_id column at all, so only four of the six
   // tables are checked for it.
   const orphans = await prismaWorker.$queryRaw<CheckRow[]>`
-    SELECT 'planets.type_id'              AS check, COUNT(*)::BIGINT AS count
+    SELECT 1 AS position, 'planets.type_id' AS check, COUNT(*)::BIGINT AS count
       FROM planets p LEFT JOIN types t ON t.id = p.type_id
      WHERE p.type_id IS NOT NULL AND t.id IS NULL
     UNION ALL
-    SELECT 'stars.type_id', COUNT(*)::BIGINT FROM stars s
+    SELECT 2, 'stars.type_id', COUNT(*)::BIGINT FROM stars s
       LEFT JOIN types t ON t.id = s.type_id
      WHERE s.type_id IS NOT NULL AND t.id IS NULL
     UNION ALL
-    SELECT 'stargates.type_id', COUNT(*)::BIGINT FROM stargates g
+    SELECT 3, 'stargates.type_id', COUNT(*)::BIGINT FROM stargates g
       LEFT JOIN types t ON t.id = g.type_id
      WHERE g.type_id IS NOT NULL AND t.id IS NULL
     UNION ALL
-    SELECT 'stations.type_id', COUNT(*)::BIGINT FROM stations st
+    SELECT 4, 'stations.type_id', COUNT(*)::BIGINT FROM stations st
       LEFT JOIN types t ON t.id = st.type_id
      WHERE st.type_id IS NOT NULL AND t.id IS NULL
     UNION ALL
-    SELECT 'stations.owner_corporation_id', COUNT(*)::BIGINT FROM stations st
+    SELECT 5, 'stations.owner_corporation_id', COUNT(*)::BIGINT FROM stations st
       LEFT JOIN corporations c ON c.id = st.owner_corporation_id
      WHERE st.owner_corporation_id IS NOT NULL AND c.id IS NULL
     UNION ALL
-    SELECT 'stations.race_id', COUNT(*)::BIGINT FROM stations st
+    SELECT 6, 'stations.race_id', COUNT(*)::BIGINT FROM stations st
       LEFT JOIN races r ON r.id = st.race_id
      WHERE st.race_id IS NOT NULL AND r.id IS NULL
     UNION ALL
-    SELECT 'stargates.unresolved_destination', COUNT(*)::BIGINT FROM stargates g
+    SELECT 7, 'stargates.unresolved_destination', COUNT(*)::BIGINT FROM stargates g
      WHERE g.destination_system_id IS NULL
+     ORDER BY position
   `;
 
   logger.info('cross-pipeline references:');
@@ -100,7 +101,7 @@ async function doctorTopology() {
   const parking = await getQueueStats(RETRY_TOPOLOGY.parking);
   logger.info(
     `\nshared parking queue (${RETRY_TOPOLOGY.parking}): ` +
-      `${parking.exists ? `${parking.messageCount} messages` : 'not declared yet'}`,
+      `${parking.exists ? `${parking.messageCount} messages` : 'not declared yet, or RabbitMQ did not answer'}`,
   );
   if (parking.messageCount > 0) {
     logger.warn(

@@ -3,9 +3,6 @@
  * character's killmails, and the character's per-month statistics. Plain
  * HTTP, not ESI; the spacer paces it. The Rust counterpart is
  * `backend-rs/workers/worker-zkillboard/src/zkill.rs`.
- *
- * `getCharacterKillmailsFromZKill` in `../zkillboard.ts` is a different,
- * older walk (every page of the whole history) used by `sync:character`.
  */
 
 import { waitForZkillSlot } from './spacer';

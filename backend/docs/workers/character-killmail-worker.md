@@ -41,80 +41,13 @@ zKillboard API → ESI API → Database
 
 ```
 backend/src/workers/
-├── sync-character-killmails.ts      # Direct sync (single character)
 ├── queue-character-killmails.ts     # Queue system (multi-character)
 └── worker-zkillboard-sync.ts        # Worker (queue processor)
 ```
 
 ## Usage
 
-### Method 1: Direct Sync (Recommended for single character)
-
-Simplest and most direct method. Used for a single character.
-
-```bash
-cd /root/killreport/backend
-
-# Basic usage (default 50 pages = 10,000 killmails)
-yarn sync:character <characterId>
-
-# Custom page limit
-yarn sync:character <characterId> <maxPages>
-```
-
-**Examples:**
-
-```bash
-# General XAN's killmails (default 50 pages)
-yarn sync:character 365974960
-
-# Only last 1,000 killmails (5 pages)
-yarn sync:character 365974960 5
-
-# Last 20,000 killmails (100 pages)
-yarn sync:character 365974960 100
-
-# ALL history (use carefully, can take very long)
-yarn sync:character 365974960 999
-```
-
-**Output:**
-
-```
-🚀 Character Killmail Sync Started
-==================================
-📝 Character ID: 365974960
-📄 Max Pages: 50 (10000 killmails max)
-
-📡 Fetching killmails from zKillboard...
-  🔍 Fetching from zKillboard (max 50 pages, 200 per page)...
-     📄 Page 1: 200 killmails
-     📄 Page 2: 200 killmails
-     ...
-     ✅ Total: 8543 killmails from zKillboard
-
-💾 Processing 8543 killmails...
-  ✅ [1/8543] Saved killmail 123456789
-  ✅ [11/8543] Saved killmail 123456790
-  ⏭️  [100/8543] Already exists, skipping...
-  ...
-
-============================================================
-🎉 SYNC COMPLETED!
-============================================================
-✅ Processed: 7234
-⏭️  Skipped (already exists): 1309
-❌ Errors: 0
-📊 Total: 8543
-⏱️  Duration: 1234.56s
-============================================================
-```
-
----
-
-### Method 2: Queue System (For multiple characters)
-
-Use for multiple characters or when background processing is desired.
+### Method 1: Queue System
 
 **Step 1: Queue character(s)**
 
@@ -139,7 +72,7 @@ The worker will start processing characters from the RabbitMQ queue.
 
 ---
 
-### Method 3: Logged-in Users (Existing system)
+### Method 2: Logged-in Users (Existing system)
 
 For logged-in users only:
 
@@ -152,16 +85,6 @@ yarn worker:zkillboard
 ```
 
 ## Configuration
-
-### Page Limits
-
-| Pages | Killmails | Duration (Est.) | Use Case           |
-| ----- | --------- | --------------- | ------------------ |
-| 5     | ~1,000    | 10-20 min       | Recent activity    |
-| 10    | ~2,000    | 20-40 min       | Last few months    |
-| 50    | ~10,000   | 2-3 hours       | Default (1+ years) |
-| 100   | ~20,000   | 4-6 hours       | Heavy PvP pilots   |
-| 999   | All       | Variable        | Complete history   |
 
 ### Rate Limits
 
@@ -190,51 +113,7 @@ const MAX_PAGES = 100; // Default pages for logged-in users
 const PREFETCH_COUNT = 1; // Concurrent users to process
 ```
 
-**File:** `sync-character-killmails.ts`
-
-```typescript
-const MAX_PAGES = 50; // Default pages (overridden by CLI arg)
-```
-
 ## API Reference
-
-### getCharacterKillmailsFromZKill()
-
-**Location:** `src/services/zkillboard.ts`
-
-Fetches killmail list from zKillboard.
-
-```typescript
-async function getCharacterKillmailsFromZKill(
-  characterId: number,
-  options?: {
-    page?: number; // Starting page (default: 1)
-    limit?: number; // Per-page limit (default: 200, max: 200)
-    maxPages?: number; // Max pages to fetch (default: 50)
-    characterName?: string; // For logging purposes
-  },
-): Promise<ZKillPackage[]>;
-```
-
-**Returns:**
-
-```typescript
-interface ZKillPackage {
-  killmail_id: number;
-  zkb: {
-    hash: string; // Required for ESI
-    totalValue: number; // ISK value
-    locationID: number;
-    fittedValue: number;
-    droppedValue: number;
-    destroyedValue: number;
-    points: number;
-    npc: boolean;
-    solo: boolean;
-    awox: boolean;
-  };
-}
-```
 
 ### getKillmailDetail()
 
@@ -334,7 +213,6 @@ Based on real-world testing:
 
 ### Optimization Tips
 
-1. **Start small**: Test with 5 pages first
 2. **Monitor errors**: Check the limiter's brake logs
 3. **Use queue system**: For multiple characters
 4. **Run overnight**: For large history syncs
@@ -429,17 +307,7 @@ yarn prisma:studio
 
 ## Examples
 
-### Example 1: Sync a famous pilot
-
-```bash
-# General XAN
-yarn sync:character 365974960 10
-
-# The Mittani
-yarn sync:character 443630591 50
-```
-
-### Example 2: Sync entire alliance
+### Sync entire alliance
 
 ```bash
 # Get member list first (from ESI or alliance page)
@@ -448,30 +316,12 @@ yarn queue:character 123 456 789 ... (all member IDs)
 yarn worker:zkillboard
 ```
 
-### Example 3: Re-sync with updates
-
-```bash
-# Run again - will skip existing and only add new
-yarn sync:character 365974960 5
-```
-
-### Example 4: Full history sync
-
-```bash
-# For a very active pilot (10+ years)
-# Warning: Can take 12+ hours
-yarn sync:character 365974960 999
-```
-
 ## Best Practices
 
-1. ✅ **Start small**: Test with 5-10 pages first
 2. ✅ **Monitor logs**: Watch for errors and rate limits
 3. ✅ **Use queue system**: For bulk operations
 4. ✅ **Run during off-hours**: Less load on APIs
 5. ✅ **Check duplicates**: Worker handles this automatically
-6. ⚠️ **Avoid 999 pages**: Unless you really need ALL history
-7. ⚠️ **One character at a time**: For direct sync method
 
 ## Related Documentation
 

@@ -452,31 +452,17 @@ broker redelivers it after the worker reconnects.
 
 ## Other Scripts
 
-### `sync-character-killmails.ts`
+### `fetch-single-killmail.ts`
 
-**Purpose**: Directly synchronizes killmails for a specific character (without using queue).
-
-**Usage**:
-
-```bash
-yarn sync:character <characterId> [maxPages]
-```
-
-**Example**:
+**Purpose**: Fetches one killmail from ESI and saves it, without a queue. A
+killmail that is already stored is left as it is.
 
 ```bash
-yarn sync:character 365974960 50     # 50 pages (10,000 killmails)
-yarn sync:character 365974960 999    # ALL history
+yarn fetch:killmail:rs <killmailId> <killmailHash>
 ```
 
-**How it works**:
-
-1. Fetches killmail IDs from zKillboard
-2. Gets details from ESI for each killmail
-3. Saves directly to database
-4. Shows progress
-
-**Note**: Useful for small tasks. Worker system should be preferred for large tasks.
+To import a whole character, use `yarn queue:character:rs <characterId>` with
+`yarn worker:zkillboard:rs`.
 
 ---
 

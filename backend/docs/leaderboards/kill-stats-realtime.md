@@ -50,11 +50,6 @@ why it cannot recur.
 The input for this call and for `killmail_filters` is built by
 [`killmail-derived.ts`](../../src/services/killmail-derived.ts).
 
-**Repairing a miss**: `yarn repair:killmail-derived` reports killmails with no
-`killmail_filters` row and, with `--apply`, writes that row and the increments
-together. The missing filter row is the marker, so a repaired killmail is never
-selected twice and the counts cannot be inflated by a second run.
-
 ## Database Tables
 
 ### character_kill_stats
