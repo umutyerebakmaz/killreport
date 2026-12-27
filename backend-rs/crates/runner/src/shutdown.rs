@@ -1,5 +1,4 @@
-/// Ctrl+C everywhere; SIGTERM as well on Unix, where PM2 and systemd send it.
-/// PM2 stops with SIGINT by default, which `ctrl_c` covers.
+/// Ctrl+C everywhere; SIGTERM as well on Unix, where systemd sends it.
 pub(crate) async fn shutdown_signal() {
     #[cfg(unix)]
     {

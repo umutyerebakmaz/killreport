@@ -32,9 +32,10 @@ Committed here and copied to `/etc/nginx/sites-available/` during deployment:
 cd /var/www/killreport
 sudo -u killreport git pull origin main
 sudo -u killreport yarn install
-cd backend && sudo -u killreport yarn build
+cd backend && sudo -u killreport yarn prisma:migrate:deploy && sudo -u killreport yarn build
 cd ../frontend && sudo -u killreport yarn build
 cd ..
+# Only if the pull changed backend-rs/: install the new binary (../ops/systemd.md)
 # Only if the pull changed deploy/systemd/:
 sudo cp deploy/systemd/* /etc/systemd/system/ && sudo systemctl daemon-reload
 sudo systemctl restart killreport.target

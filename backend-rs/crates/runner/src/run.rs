@@ -58,7 +58,7 @@ fn dotenv_warning(result: &Result<PathBuf, dotenvy::Error>) -> Option<String> {
         Err(e) if e.not_found() => None,
         Err(dotenvy::Error::LineParse(..)) => Some(
             "⚠️  .env has a line that cannot be parsed; it and every setting after it were not \
-             loaded. Quote values that contain spaces"
+             loaded. Put values that hold a space, $ or \\ in single quotes"
                 .to_owned(),
         ),
         Err(e) => Some(format!("⚠️  could not read .env: {e}")),

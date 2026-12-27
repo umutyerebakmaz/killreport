@@ -127,10 +127,15 @@ function rustUnitProblems(
   ) {
     problems.push('WorkingDirectory must be backend/, where .env is read');
   }
-  for (const key of ['KillSignal', 'SuccessExitStatus']) {
-    if (value(u, 'Service', key) !== undefined) {
-      problems.push(`${key} is a yarn setting`);
-    }
+  if (value(u, 'Service', 'KillSignal') !== undefined) {
+    problems.push('KillSignal is a yarn setting');
+  }
+  // systemd counts death by SIGTERM as a clean stop, except for oneshot. The
+  // jobs do not handle the signal, so one stopped mid-run would stay `failed`.
+  const clean =
+    value(u, 'Service', 'Type') === 'oneshot' ? 'SIGTERM' : undefined;
+  if (value(u, 'Service', 'SuccessExitStatus') !== clean) {
+    problems.push(`SuccessExitStatus must be ${clean ?? 'unset'}`);
   }
   const e = env(u);
   for (const key of ['NODE_ENV', 'LOG_LEVEL']) {
@@ -597,6 +602,16 @@ describe('rust unit rules', () => {
         'worker-sovereignty-map',
       ),
     ).toHaveLength(1);
+  });
+
+  it('wants SIGTERM to be a clean stop for a oneshot, and only there', () => {
+    const oneshot = ['Type=oneshot'];
+    const clean = ['SuccessExitStatus=SIGTERM'];
+    const problems = (extra: string[]) =>
+      rustUnitProblems(good(extra), 'worker-sovereignty-map');
+    expect(problems([...oneshot, ...clean])).toEqual([]);
+    expect(problems(oneshot)).toHaveLength(1);
+    expect(problems(clean)).toHaveLength(1);
   });
 
   it('rejects Node environment and colours', () => {

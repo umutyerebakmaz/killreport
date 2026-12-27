@@ -56,6 +56,7 @@ frontend's `.next/cache`.
 cd /var/www/killreport
 sudo -u killreport git pull origin main
 sudo -u killreport yarn install
+cd backend && sudo -u killreport yarn prisma:migrate:deploy && cd ..
 cd frontend && sudo -u killreport yarn build && cd ..
 # only if the pull changed deploy/systemd/
 sudo cp deploy/systemd/* /etc/systemd/system/ && sudo systemctl daemon-reload
@@ -192,8 +193,12 @@ Static universe and reference data (`queue:regions`, `queue:types`,
   OOM-killed, and `Restart=always` brings it back. Unacked messages return to
   RabbitMQ, so nothing is lost. `MemoryHigh`, about 90% of the cap, makes the
   kernel throttle and reclaim first. The scheduled jobs have no cap.
-- **Shutdown.** Rust units stop on systemd's default, SIGTERM
-  ([`shutdown.rs`](../../../backend-rs/crates/runner/src/shutdown.rs)). The two
+- **Shutdown.** Rust units stop on systemd's default, SIGTERM. The workers
+  finish the messages in hand first
+  ([`shutdown.rs`](../../../backend-rs/crates/runner/src/shutdown.rs)). The
+  scheduled jobs do not handle the signal and end at once, so they set
+  `SuccessExitStatus=SIGTERM`: systemd does not count that as a clean stop for
+  a oneshot by itself. The two
   yarn units, the API and the frontend, stop with `KillSignal=SIGINT`. Yarn
   reports a child killed by SIGINT as exit code 130, so both set
   `SuccessExitStatus=130`; otherwise a clean `systemctl stop` would leave them
@@ -249,6 +254,10 @@ The server has no Rust toolchain and needs none.
 4. A continuous worker picks up the new binary on
    `sudo systemctl restart <unit>`. A timer job picks it up on its next run.
 
+Compare `bin/COMMIT` with `git rev-parse HEAD` in the checkout.
+`yarn rs:download` takes the last run that finished, so right after a merge it
+can still be the previous commit's binary.
+
 ### Settings
 
 `WorkingDirectory` is `/var/www/killreport/backend`, because the binary reads
@@ -256,17 +265,19 @@ The server has no Rust toolchain and needs none.
 is `RUST_LOG`, which defaults to `info`. `NO_COLOR` keeps colour escapes out of
 the journal.
 
-Rust reads two things in `.env` differently from Node:
-
-- **`$` starts a variable name**, unless the value is in single quotes. A
-  password with a `$` in it must be written `'like$this'`, which Node reads the
-  same way.
-- **A value with a space must be quoted.** Otherwise reading stops at that
-  line, and it and every setting after it are missing. The worker logs
-  `.env has a line that cannot be parsed`.
+Rust parses `.env` more strictly than Node. Put a value in single quotes when it
+holds a space, a `$` or a `\`; both read `'like $this'` as it stands. A value
+that holds a `'` goes in double quotes. Otherwise Rust
+replaces `$name` with that variable, usually with nothing, and says so nowhere.
+A line it cannot parse, such as an unquoted value with a space, stops the
+reading: that line and every setting after it are missing, and the log says
+`.env has a line that cannot be parsed`. Name each key once: when a key is
+repeated Rust takes the first value and Node the last.
 
 `killreport-rs doctor-topology` is a read-only check that `.env`, PostgreSQL and
-RabbitMQ work. Run it as the service user:
+RabbitMQ work. It exits 0 even when RabbitMQ does not answer, so read its
+parking line too: `could not be read` means the broker is down or
+`RABBITMQ_URL` is wrong. Run it as the service user:
 
 ```bash
 cd /var/www/killreport/backend && sudo -u killreport ../backend-rs/bin/killreport-rs doctor-topology
@@ -290,7 +301,8 @@ messages, so one unit can go back while the others stay. For
 
 Copy the unit, run `sudo systemctl daemon-reload` and
 `sudo systemctl restart killreport-worker-alliances`. To keep it that way,
-change the unit's entry in `backend/src/ops/systemd-units.guard.spec.ts` too.
+change `backend/src/ops/systemd-units.guard.spec.ts` too: the unit's inventory
+entry, and the test that only the API and the frontend run yarn.
 `worker-market-history` and `queue-market-history` have no Node version.
 
 ## Server setup (once)
@@ -304,15 +316,22 @@ change the unit's entry in `backend/src/ops/systemd-units.guard.spec.ts` too.
 3. Set `SystemMaxUse=` in `/etc/systemd/journald.conf` (see _Daily commands_).
 4. Create the directory the Rust binary goes to:
    `sudo mkdir -p /var/www/killreport/backend-rs/bin && sudo chown killreport: /var/www/killreport/backend-rs/bin`.
-5. Install the binary (_Installing the binary_ above) and run
+5. Prepare the checkout, as the `killreport` user (`sudo -u killreport …`):
+   create `backend/.env` from `backend/.env.example`, and set the
+   `NEXT_PUBLIC_*` URLs in the frontend's env file (`frontend/.env.example`).
+   Then run `yarn install` in the repo root, `yarn prisma:migrate:deploy` in
+   `backend/` and `yarn build` in `frontend/`.
+6. Install the binary (_Installing the binary_ above) and run
    `doctor-topology` (_Settings_ above). Do this before starting anything:
    without the binary every Rust unit fails with `203/EXEC`.
-6. Install, enable and start: run the _Install and update_ line and the
+7. Install, enable and start: run the _Install and update_ line and the
    _Enable_ line, then `sudo systemctl start killreport.target`.
-7. Verify. `systemctl list-units 'killreport-*'` shows every long-running unit
+8. Verify. `systemctl list-units 'killreport-*'` shows every long-running unit
    `active (running)`. `systemctl list-timers 'killreport-*'` shows 19 timers.
    `query { workerStatus { queueName consumerCount } }` shows a consumer on
-   every queue, three on `backfill_killmail_values_queue`.
+   every queue that has a worker unit, three on
+   `backfill_killmail_values_queue`. The static data queues and
+   `esi_killmail_items_queue` have no unit, so they show none.
 
 Do not install PM2. Do not add crontab entries: a job is scheduled by exactly
 one timer.

@@ -10,6 +10,7 @@ User=killreport
 WorkingDirectory=/var/www/killreport/backend
 Environment=NO_COLOR=1
 ExecStart=/var/www/killreport/backend-rs/bin/killreport-rs queue-prices
+SuccessExitStatus=SIGTERM
 TimeoutStopSec=30
 NoNewPrivileges=true
 PrivateTmp=true

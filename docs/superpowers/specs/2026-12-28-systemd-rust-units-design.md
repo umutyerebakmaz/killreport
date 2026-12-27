@@ -59,6 +59,10 @@ Her birimde aynı değişiklik yapılır:
 +ExecStart=/var/www/killreport/backend-rs/bin/killreport-rs worker-info-alliances
 ```
 
+Zamanlanmış ve elle çalışan işler (`Type=oneshot`) ayrıca
+`SuccessExitStatus=SIGTERM` alır. Bu işler sinyali dinlemez; systemd oneshot
+birimlerde SIGTERM ile bitmeyi hata sayar ve durdurulan iş `failed` görünürdü.
+
 `USE_REDIS_PUBSUB=true` satırı `worker-sov-campaigns` ve `worker-sov-map`
 birimlerinde kalır. `RUST_LOG` verilmez, log seviyesi `info` olur.
 
