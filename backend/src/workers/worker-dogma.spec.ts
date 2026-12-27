@@ -40,6 +40,9 @@ const m = vi.hoisted(() => {
   };
 });
 
+vi.mock('@config/config', () => ({
+  config: { esi: { prefetch: 10, maxRequestsPerSecond: 50 } },
+}));
 vi.mock('@services/logger', () => ({
   default: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
