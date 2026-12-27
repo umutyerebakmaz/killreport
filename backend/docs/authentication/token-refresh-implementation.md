@@ -6,8 +6,10 @@
 
 **File**: [`killmail-sync-cron.ts`](../../src/services/killmail-sync-cron.ts)
 
-The API server queues every user with a `refresh_token` every 10 minutes. It
-does not look at the access token's expiry: the worker refreshes it.
+Every 10 minutes the API server queues the users who have a `refresh_token`
+and were not synced in the last 15 minutes, provided the queue is empty and its
+worker is running. It does not look at the access token's expiry: the worker
+refreshes it.
 
 ### 2. Worker Token Refresh Logic
 
@@ -72,8 +74,8 @@ interface UserKillmailMessage {
 
 ```bash
 cd backend
-yarn dev                    # queues the users every 10 minutes
-yarn worker:user-killmails
+yarn worker:user-killmails  # first: nothing is queued without a worker
+yarn dev                    # second terminal: queues the users who are due
 ```
 
 **Expected Output**:
@@ -234,11 +236,11 @@ FROM "user"
 WHERE refresh_token IS NULL;
 ```
 
-### Force Token Refresh
+### Watch a Token Refresh
 
 ```bash
-# The API server queues every user every 10 minutes; the worker refreshes
-# an expired token before it reads ESI. Watch its logs:
+# The worker refreshes an expired token before it reads ESI. With the API
+# server running, a user who is due is queued within 10 minutes:
 cd backend
 yarn worker:user-killmails
 ```

@@ -159,6 +159,7 @@ db_test!(tells_an_unknown_killmail_from_a_wrong_hash, pool, {
 db_test!(refuses_a_killmail_without_attackers, pool, {
     let result = fetch_with(&pool, found(json!([]))).await;
 
-    assert!(matches!(result, Err(FetchError::Other(_))), "{result:?}");
+    let error = result.unwrap_err().to_string();
+    assert!(error.contains("no attackers"), "{error}");
     assert_eq!(count(&pool, "killmails").await, 0);
 });

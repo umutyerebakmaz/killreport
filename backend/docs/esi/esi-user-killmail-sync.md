@@ -81,8 +81,8 @@ handles one user at a time (`prefetch(1)`) and waits 10 seconds between users.
 2. **List and record.** `CharacterService.getKillmailPage` reads
    `GET /characters/{id}/killmails/recent/` page by page, newest first, and
    each page is recorded in `killmail_refs`. It stops on a 404, an empty page,
-   `X-Pages`, 14 pages, or a page that added no new ref (unless it is a full
-   sync: `--full`, or a user who has never synced).
+   `X-Pages`, 14 pages, or a page that added no new ref (unless the user
+   has never synced, which makes it a full sync).
 3. **Stamp.** Sets `users.last_killmail_sync_at`. The cron's 15-minute window
    reads this column.
 4. **Hand off.** Nothing is published here. `queue:killmail-refs` publishes

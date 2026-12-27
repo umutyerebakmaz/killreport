@@ -55,9 +55,8 @@ async fn parking() -> anyhow::Result<Parking> {
         )
         .await;
     let _ = connection.close(200, "done").await;
-    match declared {
-        Ok(queue) => Ok(Parking::Messages(queue.message_count())),
-        Err(lapin::Error::ProtocolError(e)) if e.get_id() == 404 => Ok(Parking::NotDeclared),
-        Err(e) => Err(e.into()),
-    }
+    Ok(match declared {
+        Ok(queue) => Parking::Messages(queue.message_count()),
+        Err(e) => Parking::from_error(&e),
+    })
 }

@@ -20,7 +20,7 @@
 flowchart TB
     Login["<b>User login via SSO</b><br/>access token: 20 minutes<br/>refresh token: unlimited"]
     --> Store[("Stored in the database")]
-    --> Queue["<b>Queue script</b><br/><i>every 5–15 minutes</i><br/>keeps only users whose<br/><code>expires_at > now + 5min</code>"]
+    --> Queue["<b>API server</b><br/><i>every 10 minutes</i><br/>queues users with a refresh token<br/>not synced for 15 minutes"]
     --> Worker{"<b>Worker</b><br/>token expiring<br/>within 5 minutes?"}
 
     Worker -->|"yes"| Refresh["Refresh using<br/>the refresh token"]
@@ -32,17 +32,11 @@ flowchart TB
 
 ## Buffer Strategy
 
-### Queue Script
+### API Server
 
-```typescript
-// Don't queue users whose token expires in < 5 minutes
-const fiveMinutesFromNow = new Date(Date.now() + 5 * 60 * 1000);
-where: {
-  expires_at: {
-    gt: fiveMinutesFromNow;
-  }
-}
-```
+The sync is queued whatever the access token's expiry
+([`killmail-sync-cron.ts`](../../src/services/killmail-sync-cron.ts)); only the
+worker looks at it.
 
 ### Worker
 

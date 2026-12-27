@@ -213,9 +213,9 @@ Based on real-world testing:
 
 ### Optimization Tips
 
-2. **Monitor errors**: Check the limiter's brake logs
-3. **Use queue system**: For multiple characters
-4. **Run overnight**: For large history syncs
+1. **Monitor errors**: Check the limiter's brake logs
+2. **Use queue system**: For multiple characters
+3. **Run overnight**: For large history syncs
 
 ## Monitoring
 
@@ -318,10 +318,10 @@ yarn worker:zkillboard
 
 ## Best Practices
 
-2. ✅ **Monitor logs**: Watch for errors and rate limits
-3. ✅ **Use queue system**: For bulk operations
-4. ✅ **Run during off-hours**: Less load on APIs
-5. ✅ **Check duplicates**: Worker handles this automatically
+1. ✅ **Monitor logs**: Watch for errors and rate limits
+2. ✅ **Use queue system**: For bulk operations
+3. ✅ **Run during off-hours**: Less load on APIs
+4. ✅ **Check duplicates**: Worker handles this automatically
 
 ## Related Documentation
 

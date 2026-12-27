@@ -557,7 +557,7 @@ const response = await esiClient.get<Type>(`/latest/universe/types/${id}/`);
 
 **Rule**: 10 second wait for same endpoint
 
-**Implementation**: Manual delay in `zkillboard.ts` service
+**Implementation**: `services/zkillboard/spacer.ts`, shared by every process
 
 ---
 

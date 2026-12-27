@@ -36,8 +36,20 @@ pub enum Parking {
     Messages(u32),
     /// The broker answered and has no such queue.
     NotDeclared,
-    /// Nobody answered, so the depth is unknown.
+    /// It could not be asked: a broker that is down, a refused login or no
+    /// `RABBITMQ_URL`. The depth is unknown.
     Unreachable(String),
+}
+
+impl Parking {
+    /// What a failed passive declare says: a 404 is an answer, anything else
+    /// is not.
+    pub fn from_error(error: &lapin::Error) -> Self {
+        match error {
+            lapin::Error::ProtocolError(e) if e.get_id() == 404 => Self::NotDeclared,
+            other => Self::Unreachable(other.to_string()),
+        }
+    }
 }
 
 /// Count every gap. `position` keeps the checks in this order: `UNION ALL`
@@ -118,7 +130,7 @@ pub fn lines(report: &Report, parking: &Parking) -> Vec<String> {
     let depth = match parking {
         Parking::Messages(n) => format!("{n} messages"),
         Parking::NotDeclared => "not declared yet".to_owned(),
-        Parking::Unreachable(why) => format!("unknown, RabbitMQ did not answer: {why}"),
+        Parking::Unreachable(why) => format!("unknown, could not be read: {why}"),
     };
     out.push(format!("shared parking queue ({PARKING}): {depth}"));
     if matches!(parking, Parking::Messages(1..)) {
@@ -184,8 +196,23 @@ mod tests {
 
         let down = last(Parking::Unreachable("connection refused".to_owned()));
         assert!(
-            down.contains("unknown, RabbitMQ did not answer: connection refused"),
+            down.contains("unknown, could not be read: connection refused"),
             "{down}"
         );
+    }
+
+    #[test]
+    fn only_a_404_means_the_queue_is_not_declared() {
+        use lapin::protocol::{AMQPError, AMQPErrorKind, AMQPSoftError};
+        let refused = |kind| {
+            let error = AMQPError::new(AMQPErrorKind::Soft(kind), "no".into());
+            Parking::from_error(&lapin::Error::ProtocolError(error))
+        };
+
+        assert_eq!(refused(AMQPSoftError::NOTFOUND), Parking::NotDeclared);
+        assert!(matches!(
+            refused(AMQPSoftError::ACCESSREFUSED),
+            Parking::Unreachable(_)
+        ));
     }
 }

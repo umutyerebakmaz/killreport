@@ -17,8 +17,9 @@ saves the killmails straight from zKillboard's pages and makes no ESI request.
 zKillboard allows one request every 10 seconds, which sets the pace for a pilot
 with a long history.
 
-The names those killmails need come from `yarn scan:entities:rs` and the
-`worker:info:*:rs` workers.
+It also queues the characters, corporations, alliances and types those killmails
+name but the database does not have. Run the `worker:info:*:rs` workers to fetch
+them.
 
 ## A Single Killmail
 

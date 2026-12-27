@@ -109,7 +109,7 @@ ESI, workers, leaderboards, caching, operations and deployment.
 ### API Integration
 
 - [Rate Limiting](./docs/api/rate-limiting.md) - GraphQL API rate limiting
-- [zKillboard API](./src/services/zkillboard.ts)
+- [zKillboard API](./src/services/zkillboard/client.ts)
 - [RabbitMQ Queue System](./src/services/rabbitmq.ts)
 - [Rate Limiter](./src/services/rate-limiter.ts)
 - [Dogma Services](./src/services/dogma/README.MD) - Type attribute/effect resolution

@@ -150,8 +150,8 @@ When a user first logs in:
 
 After initial login:
 
-- Cron job runs every 15 minutes
-- Queues all active users (token not expired, synced >15 min ago)
+- The API server checks every 10 minutes
+- Queues users with a refresh token who were synced >15 min ago
 - Workers process incrementally (only NEW killmails)
 - Users see real-time updates without any action
 

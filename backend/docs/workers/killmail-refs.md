@@ -46,7 +46,7 @@ Rust [killmail-refs](../../../backend-rs/crates/killmail-refs/src/lib.rs),
 - **Pages:** from page 1, stopping on a 404, an empty page, `X-Pages`, 14
   pages (the `char-killmail` / `corp-killmail` groups allow 15 successful
   pages per 15 minutes per character), or a page that added no new ref. A
-  user who has never synced, or a `--full` run, does not stop on a known page.
+  user who has never synced does not stop on a known page.
 - **403 on the corporation list:** recorded in `corp_killmails_denied_at` and
   not retried until the user logs in again.
 - **Token:** refreshed under a row lock (`SELECT … FOR UPDATE`), written as a

@@ -33,9 +33,11 @@ When a user logs in via EVE SSO:
 
 ### 2. Queueing Corporation Killmails
 
-The API server queues every user with a refresh token every 10 minutes
-([`killmail-sync-cron.ts`](../../src/services/killmail-sync-cron.ts)). A user
-whose last corporation read was a 403 is skipped until they log in again.
+Every 10 minutes the API server
+([`killmail-sync-cron.ts`](../../src/services/killmail-sync-cron.ts)) queues the
+users who have a refresh token and were not synced in the last 15 minutes,
+provided the queue is empty and its worker is running. A user whose last
+corporation read was a 403 is skipped until they log in again.
 
 ### 3. Processing Corporation Killmails
 
@@ -225,11 +227,11 @@ Worker automatically refreshes tokens using `refresh_token`. If refresh fails:
 ```bash
 # 1. User logs in via frontend
 
-# 2. The API server queues the corporation sync within 10 minutes
-
-# 3. Start worker (keep running)
+# 2. Start worker (keep running)
 cd backend
 yarn worker:corporation-killmails
+
+# 3. The API server queues the corporation sync within 10 minutes
 ```
 
 ## API Reference
