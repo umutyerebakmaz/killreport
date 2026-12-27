@@ -79,7 +79,24 @@ export async function sendEntitiesConfirmed(
   source: string,
   ids: number[],
 ): Promise<number> {
-  if (ids.length === 0) return 0;
+  return sendConfirmed(
+    channel,
+    ids.map((entityId) => ({
+      queue,
+      body: { entityId, queuedAt: new Date().toISOString(), source },
+    })),
+  );
+}
+
+/**
+ * The same promise as `sendEntitiesConfirmed` for ready-made JSON bodies,
+ * which may go to different queues.
+ */
+export async function sendConfirmed(
+  channel: amqp.ConfirmChannel,
+  messages: { queue: string; body: object }[],
+): Promise<number> {
+  if (messages.length === 0) return 0;
 
   let onLost: (err?: unknown) => void = () => {};
   const lost = new Promise<never>((_, reject) => {
@@ -94,24 +111,19 @@ export async function sendEntitiesConfirmed(
   channel.once('error', onLost);
 
   try {
-    const confirms = ids.map(
-      (entityId) =>
+    const confirms = messages.map(
+      ({ queue, body }) =>
         new Promise<void>((resolve, reject) => {
-          const message = {
-            entityId,
-            queuedAt: new Date().toISOString(),
-            source,
-          };
           channel.sendToQueue(
             queue,
-            Buffer.from(JSON.stringify(message)),
+            Buffer.from(JSON.stringify(body)),
             { persistent: true },
             (err) => (err ? reject(err) : resolve()),
           );
         }),
     );
     await Promise.race([Promise.all(confirms), lost]);
-    return ids.length;
+    return messages.length;
   } finally {
     channel.removeListener('close', onLost);
     channel.removeListener('error', onLost);
