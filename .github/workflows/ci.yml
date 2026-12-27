@@ -160,7 +160,7 @@ jobs:
 
   # The static x86_64 musl killreport-rs binary, every queue and worker crate
   # as a subcommand, the one the systemd units run
-  # (backend/docs/ops/systemd.md, "Moving a unit to Rust").
+  # (backend/docs/ops/systemd.md, "The Rust binary").
   # Pull requests build and check them; only a push to main keeps the artifact.
   backend-rs-linux:
     name: Backend (Rust, Linux binaries)

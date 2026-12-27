@@ -123,8 +123,9 @@ In production systemd runs these (`deploy/systemd/`, described in
   Monday 03:00 UTC.
 - `killreport-worker-character-corporation-history.service` — always on.
 - `killreport-queue-character-corporations.timer` — `Mon *-*-* 17:00:00 UTC`, the
-  missing corporations scan, every Monday 17:00 UTC. It still runs the Node
-  script.
+  missing corporations scan, every Monday 17:00 UTC.
+
+All three run the Rust binary.
 
 The threshold is 6 days rather than 7 on purpose. A character fetched a little
 after last Monday's run started is slightly under 7 days old at the next run;

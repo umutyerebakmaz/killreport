@@ -415,12 +415,14 @@ between calls to the same endpoint.
 There is **one** scheduling mechanism: **systemd timers** in `deploy/systemd/`,
 one `.timer` beside each job's `Type=oneshot` service. Alliances run daily,
 `queue:characters` and `queue:character-corporations` weekly (Monday 16:10
-and 17:00 UTC), prices daily, sovereignty every few minutes, system kills
+and 17:00 UTC), prices daily, the kill-date price chain daily (07:00 and 08:00
+UTC), sovereignty every few minutes, system kills
 hourly, and the database backup nightly. systemd is also the only process
 manager: PM2 and `ecosystem.config.js` were removed on 2026-11-16, and the OS
 crontab stays empty. Described in `backend/docs/ops/systemd.md`;
 `backend/src/ops/systemd-units.guard.spec.ts` pins every unit to that
-inventory.
+inventory. Every worker, queue and job unit runs the Rust binary
+`killreport-rs`; only the API and the frontend run on Node.
 
 One schedule lives inside an application instead: the API server publishes
 the user and corporation killmail syncs every 10 minutes itself

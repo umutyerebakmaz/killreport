@@ -2,6 +2,7 @@
 //! connection's consume, the drained-queue summary and the shutdown.
 //! The worker-specific parts are the [`Worker`] constants.
 
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
@@ -36,7 +37,7 @@ pub struct Resources {
 /// starts. The `.env` is the one in the working directory: `backend/.env`
 /// when run from `backend/` as the `package.json` scripts do.
 pub fn init() {
-    let _ = dotenvy::dotenv();
+    let dotenv = dotenvy::dotenv();
     tracing_subscriber::fmt()
         .with_target(false)
         .with_env_filter(
@@ -44,6 +45,24 @@ pub fn init() {
                 .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info")),
         )
         .init();
+    if let Some(warning) = dotenv_warning(&dotenv) {
+        warn!("{warning}");
+    }
+}
+
+/// What to log about loading `.env`; `None` when it loaded or there is none.
+/// A broken line is never quoted: it may hold a password.
+fn dotenv_warning(result: &Result<PathBuf, dotenvy::Error>) -> Option<String> {
+    match result {
+        Ok(_) => None,
+        Err(e) if e.not_found() => None,
+        Err(dotenvy::Error::LineParse(..)) => Some(
+            "⚠️  .env has a line that cannot be parsed; it and every setting after it were not \
+             loaded. Put values that hold a space, $ or \\ in single quotes"
+                .to_owned(),
+        ),
+        Err(e) => Some(format!("⚠️  could not read .env: {e}")),
+    }
 }
 
 /// The command-line arguments a job was given: everything after
@@ -233,5 +252,31 @@ async fn report_when_drained<W: Worker>(totals: Arc<Totals>) {
             info!("{line}\n");
             info!("⏳ waiting for new messages...\n");
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::dotenv_warning;
+
+    #[test]
+    fn a_broken_env_line_warns_without_its_content() {
+        let error = dotenvy::from_read("DATABASE_URL=hunter2 secret\n".as_bytes()).unwrap_err();
+        let warning = dotenv_warning(&Err(error)).expect("a warning");
+        assert!(warning.contains(".env"));
+        assert!(!warning.contains("hunter2") && !warning.contains("secret"));
+    }
+
+    #[test]
+    fn a_missing_or_good_env_file_is_silent() {
+        let missing = dotenvy::Error::Io(std::io::ErrorKind::NotFound.into());
+        assert_eq!(dotenv_warning(&Err(missing)), None);
+        assert_eq!(dotenv_warning(&Ok(".env".into())), None);
+    }
+
+    #[test]
+    fn an_unreadable_env_file_warns() {
+        let denied = dotenvy::Error::Io(std::io::ErrorKind::PermissionDenied.into());
+        assert!(dotenv_warning(&Err(denied)).is_some());
     }
 }

@@ -8,11 +8,9 @@ PartOf=killreport.target
 Type=oneshot
 User=killreport
 WorkingDirectory=/var/www/killreport/backend
-Environment=NODE_ENV=production
-Environment=LOG_LEVEL=info
-ExecStart=/usr/bin/yarn worker:sov:structures
-KillSignal=SIGINT
-SuccessExitStatus=130
+Environment=NO_COLOR=1
+ExecStart=/var/www/killreport/backend-rs/bin/killreport-rs worker-sovereignty-structures
+SuccessExitStatus=SIGTERM
 TimeoutStopSec=30
 NoNewPrivileges=true
 PrivateTmp=true

@@ -82,8 +82,8 @@ yarn prices:kill-date:rs
 `prices:kill-date:rs`, `queue:market-history:rs && queue:backfill-values:rs --unsettled`
 demektir. `&&` sadece yayıncıları sıraya koyar: backfill, yeni günler
 yüklenmeden kuyruğa girebilir, bu yüzden bir kill olabileceğinden bir gece
-geç kesinleşebilir. Sonraki çalıştırma onu yakalar. Zincirin henüz systemd
-zamanlayıcısı yok.
+geç kesinleşebilir. Sonraki çalıştırma onu yakalar. Sunucuda zinciri iki
+systemd zamanlayıcısı çalıştırır: 07:00 ve 08:00 UTC.
 
 `market_prices` ayrıca `queue:prices` (günlük zamanlayıcı) ve
 `worker:prices` ile güncellenir.

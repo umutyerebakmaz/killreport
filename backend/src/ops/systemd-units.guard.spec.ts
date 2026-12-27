@@ -5,9 +5,9 @@ import { describe, expect, it } from 'vitest';
 
 /**
  * Guards the systemd units in deploy/systemd against the inventory in
- * docs/superpowers/specs/2026-11-16-systemd-process-management-design.md.
- * The units replace ecosystem.config.js; a value changed here changes what
- * runs on the droplet.
+ * docs/superpowers/specs/2026-11-16-systemd-process-management-design.md, as
+ * moved to Rust by 2026-12-28-systemd-rust-units-design.md. A value changed
+ * here changes what runs on the server.
  */
 
 const REPO = path.resolve(__dirname, '../../..');
@@ -89,27 +89,34 @@ const DEPS = [
 ];
 
 /**
- * A unit runs either a yarn script (Node) or a backend-rs crate (Rust), the
- * crate as a subcommand of the one `killreport-rs` binary.
+ * A unit runs either a yarn script (the API and the frontend) or a backend-rs
+ * crate, the crate as a subcommand of the one `killreport-rs` binary with
+ * `args` after it.
  */
-type Exec = { script: string } | { crate: string };
+type Exec =
+  | { script: string; crate?: never; args?: never }
+  | { crate: string; args?: string[]; script?: never };
 
 const RUST_DIR = '/var/www/killreport/backend-rs/bin/';
 const RUST_BIN = `${RUST_DIR}killreport-rs`;
 
 /**
  * What is wrong with a unit that runs the Rust crate `crate`, as
- * `killreport-rs <crate>`; empty when nothing is. The binary is installed
- * from the CI artifact (systemd.md,
- * _Moving a unit to Rust_). Rust stops on systemd's default SIGTERM, so the
+ * `killreport-rs <crate> [args]`; empty when nothing is. The binary is
+ * installed from the CI artifact (systemd.md, _The Rust binary_). Rust stops on systemd's default SIGTERM, so the
  * yarn SIGINT lines have no place here, and nothing reads NODE_ENV or
  * LOG_LEVEL. NO_COLOR keeps ANSI escapes out of the journal.
  */
-function rustUnitProblems(u: Unit, crate: string): string[] {
+function rustUnitProblems(
+  u: Unit,
+  crate: string,
+  args: string[] = [],
+): string[] {
   const problems: string[] = [];
+  const expected = [RUST_BIN, crate, ...args].join(' ');
   const exec = value(u, 'Service', 'ExecStart');
-  if (exec !== `${RUST_BIN} ${crate}`) {
-    problems.push(`ExecStart is ${exec}, not ${RUST_BIN} ${crate}`);
+  if (exec !== expected) {
+    problems.push(`ExecStart is ${exec}, not ${expected}`);
   }
   const exists = ['queues', 'workers'].some((dir) =>
     fs.existsSync(path.join(REPO, 'backend-rs', dir, crate, 'Cargo.toml')),
@@ -120,10 +127,15 @@ function rustUnitProblems(u: Unit, crate: string): string[] {
   ) {
     problems.push('WorkingDirectory must be backend/, where .env is read');
   }
-  for (const key of ['KillSignal', 'SuccessExitStatus']) {
-    if (value(u, 'Service', key) !== undefined) {
-      problems.push(`${key} is a yarn setting`);
-    }
+  if (value(u, 'Service', 'KillSignal') !== undefined) {
+    problems.push('KillSignal is a yarn setting');
+  }
+  // systemd counts death by SIGTERM as a clean stop, except for oneshot. The
+  // jobs do not handle the signal, so one stopped mid-run would stay `failed`.
+  const clean =
+    value(u, 'Service', 'Type') === 'oneshot' ? 'SIGTERM' : undefined;
+  if (value(u, 'Service', 'SuccessExitStatus') !== clean) {
+    problems.push(`SuccessExitStatus must be ${clean ?? 'unset'}`);
   }
   const e = env(u);
   for (const key of ['NODE_ENV', 'LOG_LEVEL']) {
@@ -134,8 +146,8 @@ function rustUnitProblems(u: Unit, crate: string): string[] {
 }
 
 function expectExec(u: Unit, e: Exec): void {
-  if ('crate' in e) {
-    expect(rustUnitProblems(u, e.crate)).toEqual([]);
+  if (e.crate !== undefined) {
+    expect(rustUnitProblems(u, e.crate, e.args)).toEqual([]);
   } else {
     expect(value(u, 'Service', 'ExecStart')).toBe(`/usr/bin/yarn ${e.script}`);
   }
@@ -147,35 +159,36 @@ type Continuous = Exec & {
   memory: [high: string, max: string];
 };
 
-const worker = (script: string): Continuous => ({
-  script,
+const worker = (crate: string): Continuous => ({
+  crate,
   workspace: 'backend',
-  env: { NODE_ENV: 'production', LOG_LEVEL: 'debug' },
+  env: { NO_COLOR: '1' },
   memory: ['460M', '512M'],
 });
 
 const CONTINUOUS: Record<string, Continuous> = {
-  'killreport-worker-redisq.service': worker('worker:redisq'),
-  'killreport-worker-alliances.service': worker('worker:info:alliances'),
-  'killreport-worker-corporations.service': worker('worker:info:corporations'),
+  'killreport-worker-redisq.service': worker('worker-redisq'),
+  'killreport-worker-alliances.service': worker('worker-info-alliances'),
+  'killreport-worker-corporations.service': worker('worker-info-corporations'),
   'killreport-worker-alliance-corporations.service': worker(
-    'worker:alliance-corporations',
+    'worker-alliance-corporations',
   ),
-  'killreport-worker-types.service': worker('worker:info:types'),
-  'killreport-worker-zkillboard.service': worker('worker:zkillboard'),
-  'killreport-worker-user-killmails.service': worker('worker:user-killmails'),
+  'killreport-worker-types.service': worker('worker-info-types'),
+  'killreport-worker-zkillboard.service': worker('worker-zkillboard'),
+  'killreport-worker-user-killmails.service': worker('worker-user-killmails'),
   'killreport-worker-corporation-killmails.service': worker(
-    'worker:corporation-killmails',
+    'worker-corporation-killmails',
   ),
-  'killreport-worker-killmail-detail.service': worker('worker:killmail-detail'),
-  'killreport-worker-discord-webhook.service': worker('worker:discord-webhook'),
-  'killreport-worker-characters.service': worker('worker:info:characters'),
+  'killreport-worker-killmail-detail.service': worker('worker-killmail-detail'),
+  'killreport-worker-discord-webhook.service': worker('worker-discord-webhook'),
+  'killreport-worker-characters.service': worker('worker-info-characters'),
   'killreport-worker-character-corporation-history.service': worker(
-    'worker:character-corporation-history',
+    'worker-character-corporation-history',
   ),
-  'killreport-worker-prices.service': worker('worker:prices'),
+  'killreport-worker-prices.service': worker('worker-prices'),
+  'killreport-worker-market-history.service': worker('worker-market-history'),
   'killreport-worker-backfill-values@.service': worker(
-    'worker:backfill-values',
+    'worker-backfill-values',
   ),
   'killreport-backend.service': {
     script: 'start',
@@ -203,79 +216,91 @@ type Scheduled = Exec & {
 };
 
 const job = (
-  script: string,
+  crate: string,
   onCalendar: string,
-  extra: Record<string, string> = {},
+  opts: { env?: Record<string, string>; args?: string[] } = {},
 ): Scheduled => ({
-  script,
+  crate,
+  args: opts.args,
   onCalendar,
-  env: { NODE_ENV: 'production', LOG_LEVEL: 'info', ...extra },
+  env: { NO_COLOR: '1', ...opts.env },
 });
 
-const PUBSUB = { USE_REDIS_PUBSUB: 'true' };
+const PUBSUB = { env: { USE_REDIS_PUBSUB: 'true' } };
 
 const SCHEDULED: Record<string, Scheduled> = {
   'killreport-queue-characters.service': job(
-    'queue:characters',
+    'queue-characters',
     'Mon *-*-* 16:10:00 UTC',
   ),
   'killreport-queue-character-corporations.service': job(
-    'queue:character-corporations',
+    'queue-character-corporations',
     'Mon *-*-* 17:00:00 UTC',
   ),
   'killreport-queue-character-corporation-history.service': job(
-    'queue:character-corporation-history',
+    'queue-character-corporation-history',
     'Mon *-*-* 03:00:00 UTC',
   ),
   'killreport-queue-alliances.service': job(
-    'queue:alliances',
+    'queue-alliances',
     '*-*-* 22:00:00 UTC',
   ),
   'killreport-queue-alliance-corporations.service': job(
-    'queue:alliance-corporations',
+    'queue-alliance-corporations',
     '*-*-* 22:05:00 UTC',
   ),
   'killreport-snapshot-alliances.service': job(
-    'snapshot:alliances',
+    'worker-alliance-snapshots',
     '*-*-* 01:00:00 UTC',
   ),
   'killreport-update-alliance-counts.service': job(
-    'update:alliance-counts',
+    'update-alliance-counts',
     '*-*-* 01:00:00 UTC',
   ),
   'killreport-snapshot-corporations.service': job(
-    'snapshot:corporations',
+    'worker-corporation-snapshots',
     '*-*-* 01:00:00 UTC',
   ),
   'killreport-worker-system-activity.service': job(
-    'worker:system-activity',
+    'worker-system-activity',
     '*-*-* *:00:00 UTC',
   ),
   'killreport-worker-sov-campaigns.service': job(
-    'worker:sov:campaigns',
+    'worker-sovereignty-campaigns',
     '*-*-* *:00/5:00 UTC',
     PUBSUB,
   ),
   'killreport-worker-sov-map.service': job(
-    'worker:sov:map',
+    'worker-sovereignty-map',
     '*-*-* *:00/30:00 UTC',
     PUBSUB,
   ),
   'killreport-worker-sov-structures.service': job(
-    'worker:sov:structures',
+    'worker-sovereignty-structures',
     '*-*-* *:15,45:00 UTC',
   ),
   'killreport-worker-sov-snapshot.service': job(
-    'worker:sov:snapshot',
+    'worker-sovereignty-snapshot',
     '*-*-* 01:00:00 UTC',
   ),
   'killreport-worker-sov-correlate.service': job(
-    'worker:sov:correlate',
+    'worker-sovereignty-correlate',
     '*-*-* *:00/10:00 UTC',
   ),
-  'killreport-queue-prices.service': job('queue:prices', '*-*-* 06:00:00 UTC'),
+  'killreport-queue-prices.service': job('queue-prices', '*-*-* 06:00:00 UTC'),
+  'killreport-queue-market-history.service': job(
+    'queue-market-history',
+    '*-*-* 07:00:00 UTC',
+  ),
+  // An hour after the days it needs were queued. Without --unsettled this
+  // would recompute every killmail every day.
+  'killreport-queue-backfill-values-unsettled.service': job(
+    'queue-backfill-values',
+    '*-*-* 08:00:00 UTC',
+    { args: ['--unsettled'] },
+  ),
   'killreport-queue-killmail-refs.service': job(
-    'queue:killmail-refs',
+    'queue-killmail-refs',
     '*-*-* *:00/5:00 UTC',
   ),
 };
@@ -356,8 +381,8 @@ describe('systemd units', () => {
       const u = loadUnits()[file];
       const exec = value(u, 'Service', 'ExecStart') ?? '';
       if (!exec.startsWith(RUST_DIR)) return;
-      const crate = exec.split(' ')[1] ?? '';
-      expect(rustUnitProblems(u, crate)).toEqual([]);
+      const [, crate = '', ...args] = exec.split(' ');
+      expect(rustUnitProblems(u, crate, args)).toEqual([]);
     },
   );
 
@@ -436,10 +461,8 @@ describe('systemd units', () => {
     const u = loadUnits()[MANUAL[0]];
     expect(u).toBeDefined();
     expect(value(u, 'Service', 'Type')).toBe('oneshot');
-    expect(value(u, 'Service', 'ExecStart')).toBe(
-      '/usr/bin/yarn queue:backfill-values',
-    );
-    expect(env(u)).toEqual({ NODE_ENV: 'production', LOG_LEVEL: 'info' });
+    expect(rustUnitProblems(u, 'queue-backfill-values')).toEqual([]);
+    expect(env(u)).toEqual({ NO_COLOR: '1' });
     expect(value(u, 'Unit', 'PartOf')).toBe('killreport.target');
     expect(u.has('Install')).toBe(false);
   });
@@ -483,6 +506,17 @@ describe('systemd units', () => {
       BACKUP.replace(/\.service$/, '.timer'),
     ].sort();
     expect(installedUnits()).toEqual(expected);
+  });
+
+  it('only the API and the frontend run yarn', () => {
+    const units = loadUnits();
+    const yarn = serviceFiles().filter((f) =>
+      value(units[f], 'Service', 'ExecStart')?.startsWith('/usr/bin/yarn'),
+    );
+    expect(yarn).toEqual([
+      'killreport-backend.service',
+      'killreport-frontend.service',
+    ]);
   });
 
   it('PM2 is gone', () =>
@@ -550,6 +584,14 @@ describe('rust unit rules', () => {
     expect(rustUnitProblems(u, 'worker-sovereignty-map')).not.toEqual([]);
   });
 
+  it('checks the arguments', () => {
+    const u = unit(`${RUST_BIN} queue-backfill-values --unsettled`);
+    expect(
+      rustUnitProblems(u, 'queue-backfill-values', ['--unsettled']),
+    ).toEqual([]);
+    expect(rustUnitProblems(u, 'queue-backfill-values')).not.toEqual([]);
+  });
+
   it('rejects SIGINT and exit 130', () => {
     expect(
       rustUnitProblems(good(['KillSignal=SIGINT']), 'worker-sovereignty-map'),
@@ -560,6 +602,16 @@ describe('rust unit rules', () => {
         'worker-sovereignty-map',
       ),
     ).toHaveLength(1);
+  });
+
+  it('wants SIGTERM to be a clean stop for a oneshot, and only there', () => {
+    const oneshot = ['Type=oneshot'];
+    const clean = ['SuccessExitStatus=SIGTERM'];
+    const problems = (extra: string[]) =>
+      rustUnitProblems(good(extra), 'worker-sovereignty-map');
+    expect(problems([...oneshot, ...clean])).toEqual([]);
+    expect(problems(oneshot)).toHaveLength(1);
+    expect(problems(clean)).toHaveLength(1);
   });
 
   it('rejects Node environment and colours', () => {

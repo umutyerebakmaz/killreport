@@ -8,11 +8,8 @@ StartLimitIntervalSec=0
 [Service]
 User=killreport
 WorkingDirectory=/var/www/killreport/backend
-Environment=NODE_ENV=production
-Environment=LOG_LEVEL=debug
-ExecStart=/usr/bin/yarn worker:discord-webhook
-KillSignal=SIGINT
-SuccessExitStatus=130
+Environment=NO_COLOR=1
+ExecStart=/var/www/killreport/backend-rs/bin/killreport-rs worker-discord-webhook
 TimeoutStopSec=30
 Restart=always
 RestartSec=5
