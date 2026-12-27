@@ -16,6 +16,7 @@ pub use failure::{
 };
 pub use message::{EntityMessage, KillmailMessage};
 pub use publish::{
-    message_properties, publish_entities, publish_killmails, publish_messages, BATCH_SIZE,
+    message_properties, publish_bodies, publish_entities, publish_killmails, publish_messages,
+    BATCH_SIZE,
 };
 pub use topology::{connect, declare_worker_queue, retry_topology};

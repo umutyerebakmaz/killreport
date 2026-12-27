@@ -26,7 +26,7 @@ pub struct DetailWorker {
 
 impl Worker for DetailWorker {
     const QUEUE_NAME: &'static str = "esi_killmail_detail_queue";
-    const OUTPUT_QUEUE: Option<&'static str> = Some(DISCORD_WEBHOOK_QUEUE);
+    const OUTPUT_QUEUES: &'static [&'static str] = &[DISCORD_WEBHOOK_QUEUE];
     const CONSUMER_TAG: &'static str = "worker-killmail-detail-rs";
     const STARTED: &'static str = "🔄 killmail detail worker started";
     const WAITING_FOR: &'static str = "killmails";

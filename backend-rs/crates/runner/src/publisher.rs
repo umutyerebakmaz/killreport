@@ -28,6 +28,18 @@ pub trait Publisher: Send + Sync {
         source: &'static str,
         ids: &'a [i32],
     ) -> BoxFuture<'a, anyhow::Result<u64>>;
+
+    /// Publish ready-made bodies onto `queue` ([`mq::publish_bodies`]) and
+    /// wait until every one is confirmed. Errors as [`Publisher::publish`].
+    /// Only the universe chain needs it, so the default refuses rather than
+    /// asking every other implementation for one.
+    fn publish_bodies<'a>(
+        &'a self,
+        queue: &'a str,
+        _bodies: &'a [Vec<u8>],
+    ) -> BoxFuture<'a, anyhow::Result<u64>> {
+        Box::pin(async move { anyhow::bail!("this publisher sends no raw bodies ({queue})") })
+    }
 }
 
 /// What `Worker::handle` gets besides the ID. The publisher belongs to the
@@ -98,6 +110,21 @@ impl Publisher for ChannelPublisher {
                 return Err(PublisherLost.into());
             }
             mq::publish_killmails(&self.channel, queue, source, ids)
+                .await
+                .map_err(lost_on_lapin_error)
+        })
+    }
+
+    fn publish_bodies<'a>(
+        &'a self,
+        queue: &'a str,
+        bodies: &'a [Vec<u8>],
+    ) -> BoxFuture<'a, anyhow::Result<u64>> {
+        Box::pin(async move {
+            if !self.channel.status().connected() {
+                return Err(PublisherLost.into());
+            }
+            mq::publish_bodies(&self.channel, queue, bodies, None)
                 .await
                 .map_err(lost_on_lapin_error)
         })

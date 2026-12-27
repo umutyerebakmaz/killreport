@@ -72,12 +72,13 @@ pub async fn run<W: Worker>(build: impl FnOnce(Resources) -> W) -> anyhow::Resul
     let shutting_down = Arc::new(AtomicBool::new(false));
 
     info!("{}", W::STARTED);
-    match W::OUTPUT_QUEUE {
-        Some(output) => {
-            info!("📦 input queue: {}", W::QUEUE_NAME);
+    if W::OUTPUT_QUEUES.is_empty() {
+        info!("📦 queue: {}", W::QUEUE_NAME);
+    } else {
+        info!("📦 input queue: {}", W::QUEUE_NAME);
+        for output in W::OUTPUT_QUEUES {
             info!("📦 output queue: {output}");
         }
-        None => info!("📦 queue: {}", W::QUEUE_NAME),
     }
     info!("⚡ prefetch: {prefetch} concurrent\n");
 

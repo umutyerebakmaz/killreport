@@ -11,7 +11,7 @@ use mq::EntityMessage;
 use mq::Settle;
 use runner::{
     process_one, queues_to_declare, success_line, Context, Outcome, Processed, Publisher,
-    PublisherLost, Settled, Totals, Worker,
+    PublisherLost, Row, Settled, Totals, Worker,
 };
 
 #[test]
@@ -231,7 +231,7 @@ struct FanOut;
 
 impl Worker for FanOut {
     const QUEUE_NAME: &'static str = "esi_fake_queue";
-    const OUTPUT_QUEUE: Option<&'static str> = Some("esi_corporation_info_queue");
+    const OUTPUT_QUEUES: &'static [&'static str] = &["esi_corporation_info_queue"];
     const CONSUMER_TAG: &'static str = "fan-out";
     const STARTED: &'static str = "fan-out worker started";
     const WAITING_FOR: &'static str = "fakes";
@@ -517,4 +517,68 @@ async fn summary_mentions_unchanged_only_when_there_are_some() {
         FakeWorker::summary(&totals),
         "📊 final: 3 processed (1 created, 1 updated, 1 unchanged, 0 errors)"
     );
+}
+
+/// Publishes to two queues, like the chain workers.
+struct TwoOutputs;
+
+impl Worker for TwoOutputs {
+    const QUEUE_NAME: &'static str = "esi_fake_queue";
+    const OUTPUT_QUEUES: &'static [&'static str] = &["esi_first_queue", "esi_second_queue"];
+    const CONSUMER_TAG: &'static str = "two";
+    const STARTED: &'static str = "two started";
+    const WAITING_FOR: &'static str = "fakes";
+    const ENTITY: &'static str = "fake";
+
+    async fn handle(&self, _id: i32, _ctx: &Context<'_>) -> anyhow::Result<Processed> {
+        Ok(Processed {
+            outcome: Outcome::Chained {
+                row: Row::Unchanged,
+                queued: 3,
+            },
+            detail: " Jita".into(),
+        })
+    }
+}
+
+#[test]
+fn every_output_queue_is_declared() {
+    assert_eq!(
+        queues_to_declare::<TwoOutputs>(),
+        ["esi_fake_queue", "esi_first_queue", "esi_second_queue"]
+    );
+}
+
+#[tokio::test]
+async fn a_chained_outcome_counts_the_row_and_the_messages() {
+    let (settle, totals) = (Fake::new(br#"{"entityId":1}"#), Totals::new());
+    process(&TwoOutputs, &settle, &totals).await;
+    assert_eq!(settle.calls(), vec![Call::Ack]);
+    assert_eq!(totals.unchanged(), 1);
+    assert_eq!(totals.queued(), 3);
+    assert_eq!(totals.updated(), 0);
+}
+
+#[test]
+fn a_chained_line_says_what_happened_to_the_row() {
+    let line = |row| {
+        success_line(
+            4,
+            &Processed {
+                outcome: Outcome::Chained { row, queued: 2 },
+                detail: " Jita".into(),
+            },
+        )
+    };
+    assert_eq!(line(Row::Created), "  ✅ [4] Jita (created)");
+    assert_eq!(line(Row::Updated), "  ✅ [4] Jita (updated)");
+    assert_eq!(line(Row::Unchanged), "  - [4] Jita");
+}
+
+#[test]
+fn an_upsert_result_names_the_row_change() {
+    assert_eq!(Row::from_upsert(Some(true)), Row::Created);
+    assert_eq!(Row::from_upsert(Some(false)), Row::Updated);
+    assert_eq!(Row::from_upsert(None), Row::Unchanged);
+    assert_eq!(Outcome::from(Row::Unchanged), Outcome::Unchanged);
 }

@@ -42,6 +42,7 @@ pubsub = { path = "crates/pubsub" }
 sso = { path = "crates/sso" }
 killmail-refs = { path = "crates/killmail-refs" }
 entity-info = { path = "crates/entity-info" }
+universe-topology = { path = "crates/universe-topology" }
 
 # Dev builds keep line numbers for panics and backtraces but drop full debug
 # info, and dependencies carry none at all. Full debug info on every crate let

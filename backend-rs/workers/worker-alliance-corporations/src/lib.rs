@@ -23,7 +23,7 @@ pub struct AllianceCorporationWorker {
 
 impl Worker for AllianceCorporationWorker {
     const QUEUE_NAME: &'static str = "esi_alliance_corporations_queue";
-    const OUTPUT_QUEUE: Option<&'static str> = Some(OUTPUT_QUEUE_NAME);
+    const OUTPUT_QUEUES: &'static [&'static str] = &[OUTPUT_QUEUE_NAME];
     const CONSUMER_TAG: &'static str = "worker-alliance-corporations-rs";
     const STARTED: &'static str = "🤝 alliance corporation worker started";
     const WAITING_FOR: &'static str = "alliances";

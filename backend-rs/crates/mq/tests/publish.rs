@@ -12,7 +12,10 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use lapin::options::{BasicAckOptions, BasicGetOptions, QueueDeleteOptions};
 use lapin::types::FieldTable;
 use lapin::Channel;
-use mq::{connect, declare_worker_queue, publish_entities, publish_messages, EntityMessage};
+use mq::{
+    connect, declare_worker_queue, publish_bodies, publish_entities, publish_messages,
+    EntityMessage,
+};
 
 fn url() -> String {
     std::env::var("RABBITMQ_URL").expect("RABBITMQ_URL is not set")
@@ -221,6 +224,32 @@ async fn publishes_messages_with_their_own_sources() {
     assert!(drained
         .iter()
         .all(|(_, m, p, _)| *m == Some(2) && *p == Some(5)));
+
+    delete(&channel, &queue).await;
+    let _ = connection.close(200, "test done").await;
+}
+
+#[tokio::test]
+#[ignore = "needs RabbitMQ in RABBITMQ_URL"]
+async fn publishes_raw_bodies() {
+    let (connection, channel) = connect(&url()).await.unwrap();
+    let queue = queue_name("bodies");
+    declare_worker_queue(&channel, &queue).await.unwrap();
+    channel
+        .confirm_select(lapin::options::ConfirmSelectOptions::default())
+        .await
+        .unwrap();
+
+    let bodies = [b"30000142".to_vec(), br#"{"moonId":1}"#.to_vec()];
+    let confirmed = publish_bodies(&channel, &queue, &bodies, None)
+        .await
+        .unwrap();
+    assert_eq!(confirmed, 2);
+
+    let drained = drain(&channel, &queue).await;
+    assert_eq!(drained[0].0, serde_json::json!(30000142));
+    assert_eq!(drained[1].0, serde_json::json!({ "moonId": 1 }));
+    assert!(drained.iter().all(|(_, mode, _, _)| *mode == Some(2)));
 
     delete(&channel, &queue).await;
     let _ = connection.close(200, "test done").await;
