@@ -28,8 +28,9 @@ import { UniverseService } from '@services/universe/universe.service';
 import {
   TOPOLOGY_QUEUES,
   envelope,
+  openChainPublisher,
   parseTopologyMessage,
-  publishTopology,
+  publishTopologyConfirmed,
   type PlanetMessage,
 } from '../queues/topology-messages';
 import { handleWorkerError } from './worker-error';
@@ -59,6 +60,7 @@ async function planetsWorker() {
   try {
     await ensureAllQueuesExist();
     const channel = await getRabbitMQChannel();
+    const publisher = await openChainPublisher();
 
     channel.prefetch(PREFETCH_COUNT);
 
@@ -156,25 +158,30 @@ async function planetsWorker() {
 
             // 2. Publish the children. The planet row now exists, so their
             //    (planet_id, solar_system_id) foreign key can be satisfied.
-            for (let m = 0; m < (moonIds ?? []).length; m++) {
-              publishTopology(channel, TOPOLOGY_QUEUES.moons, {
-                ...envelope(SOURCE),
-                moonId: moonIds[m],
-                solarSystemId,
-                planetId,
-                orbitIndex: m + 1,
-              });
-            }
-
-            for (let b = 0; b < (asteroidBeltIds ?? []).length; b++) {
-              publishTopology(channel, TOPOLOGY_QUEUES.asteroidBelts, {
-                ...envelope(SOURCE),
-                beltId: asteroidBeltIds[b],
-                solarSystemId,
-                planetId,
-                orbitIndex: b + 1,
-              });
-            }
+            //    This message is acked further down, so they have to be safe
+            //    with the broker first.
+            await publishTopologyConfirmed(publisher, [
+              ...(moonIds ?? []).map((moonId, m) => ({
+                queue: TOPOLOGY_QUEUES.moons,
+                body: {
+                  ...envelope(SOURCE),
+                  moonId,
+                  solarSystemId,
+                  planetId,
+                  orbitIndex: m + 1,
+                },
+              })),
+              ...(asteroidBeltIds ?? []).map((beltId, b) => ({
+                queue: TOPOLOGY_QUEUES.asteroidBelts,
+                body: {
+                  ...envelope(SOURCE),
+                  beltId,
+                  solarSystemId,
+                  planetId,
+                  orbitIndex: b + 1,
+                },
+              })),
+            ]);
 
             // 3. Enrich. Anything that fails from here on costs a name only.
             const data = await UniverseService.getPlanet(planetId);

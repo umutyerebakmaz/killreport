@@ -14,21 +14,9 @@ const QUEUE_NAME = 'esi_constellations_queue';
 const RATE_LIMIT_DELAY = 100; // Wait 100ms between each request (10 requests per second)
 
 /**
- * Checks if the constellation exists in the database
- */
-async function constellationExists(constellationId: number): Promise<boolean> {
-  const constellation = await prismaWorker.constellation.findUnique({
-    where: { id: constellationId },
-    select: { id: true }, // Only select id for performance
-  });
-  return !!constellation;
-}
-
-/**
  * Fetches constellation information from ESI and saves it to the database
- * Returns true if processed, false if skipped
  */
-async function processConstellation(constellationId: number): Promise<boolean> {
+async function processConstellation(constellationId: number): Promise<void> {
   // Fetch constellation information from ESI
   const response = await esiClient.get<EsiConstellation>(
     `/latest/universe/constellations/${constellationId}/`,
@@ -59,13 +47,11 @@ async function processConstellation(constellationId: number): Promise<boolean> {
 
   // Short wait for rate limiting - only after successful ESI calls
   await sleep(RATE_LIMIT_DELAY);
-  return true;
 } /**
  * Prints completion summary when queue is empty
  */
 function printCompletionSummary(
   processedCount: number,
-  skippedCount: number,
   errorCount: number,
   startTime: number,
 ) {
@@ -74,9 +60,8 @@ function printCompletionSummary(
   logger.info('🎉 all tasks completed!');
   logger.info('='.repeat(60));
   logger.info(`✅ processed: ${processedCount}`);
-  logger.info(`⏭️  skipped (already exists): ${skippedCount}`);
   logger.info(`❌ errors: ${errorCount}`);
-  logger.info(`📊 total: ${processedCount + skippedCount + errorCount}`);
+  logger.info(`📊 total: ${processedCount + errorCount}`);
   logger.info(`⏱️  duration: ${duration}s`);
   logger.info('='.repeat(60));
   logger.info('\n💡 queue is empty, waiting for new messages...');
@@ -92,7 +77,6 @@ async function startWorker() {
     const channel = await getRabbitMQChannel();
 
     let processedCount = 0;
-    let skippedCount = 0;
     let errorCount = 0;
     let startTime = Date.now();
 
@@ -125,31 +109,8 @@ async function startWorker() {
         }
 
         try {
-          // Check if constellation already exists in database
-          const exists = await constellationExists(constellationId);
-
-          if (exists) {
-            // Skip if already exists - no ESI call needed
-            skippedCount++;
-            logger.debug(
-              `⏭️  constellation ${constellationId} already exists, skipping... (processed: ${processedCount}, skipped: ${skippedCount})`,
-            );
-            channel.ack(msg);
-
-            // Check if queue is empty
-            const currentQueue = await channel.checkQueue(QUEUE_NAME);
-            if (currentQueue.messageCount === 0) {
-              printCompletionSummary(
-                processedCount,
-                skippedCount,
-                errorCount,
-                startTime,
-              );
-            }
-            return;
-          }
-
-          // New constellation - fetch from ESI and save
+          // An existing row is refreshed, never skipped: a re-run is how what
+          // CCP changed gets here.
           await processConstellation(constellationId);
           processedCount++;
           channel.ack(msg);
@@ -157,12 +118,7 @@ async function startWorker() {
           // Check if queue is empty
           const currentQueue = await channel.checkQueue(QUEUE_NAME);
           if (currentQueue.messageCount === 0) {
-            printCompletionSummary(
-              processedCount,
-              skippedCount,
-              errorCount,
-              startTime,
-            );
+            printCompletionSummary(processedCount, errorCount, startTime);
           }
         } catch (error) {
           errorCount++;

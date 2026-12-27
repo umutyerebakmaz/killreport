@@ -36,7 +36,7 @@ pub struct CorporationHistoryWorker {
 
 impl Worker for CorporationHistoryWorker {
     const QUEUE_NAME: &'static str = "esi_character_corporation_history_queue";
-    const OUTPUT_QUEUE: Option<&'static str> = Some(OUTPUT_QUEUE_NAME);
+    const OUTPUT_QUEUES: &'static [&'static str] = &[OUTPUT_QUEUE_NAME];
     const CONSUMER_TAG: &'static str = "worker-character-corporation-history-rs";
     const STARTED: &'static str = "🏢 character corporation history worker started";
     const WAITING_FOR: &'static str = "characters";

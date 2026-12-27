@@ -5,10 +5,9 @@
  * worker-solar-systems publishes them and worker-planets writes them. A planet
  * row with no name means its ESI enrichment failed at some point.
  *
- * The planet message has to carry moonIds and asteroidBeltIds, and both come out
- * of the database rather than ESI: moons.planet_id and asteroid_belts.planet_id
- * were recorded when the chain first ran, so there is no need to go back to
- * /universe/systems/{id}/ for the nesting.
+ * The child lists stay empty. worker-planets numbers children by their place in
+ * the list, so sending the ones the database has could renumber them when one is
+ * missing, and nameless children have repair queues of their own.
  *
  * Usage: yarn queue:planets
  */
@@ -47,34 +46,6 @@ async function queuePlanets() {
 
     logger.info(`found ${rows.length} planet rows with no name`);
 
-    const planetIds = rows.map((r) => r.id);
-
-    // Batch + Map instead of a query per planet.
-    const moons = await prismaWorker.moon.findMany({
-      where: { planet_id: { in: planetIds } },
-      select: { id: true, planet_id: true },
-      orderBy: [{ orbit_index: 'asc' }, { id: 'asc' }],
-    });
-    const belts = await prismaWorker.asteroidBelt.findMany({
-      where: { planet_id: { in: planetIds } },
-      select: { id: true, planet_id: true },
-      orderBy: [{ orbit_index: 'asc' }, { id: 'asc' }],
-    });
-
-    const moonsByPlanet = new Map<number, number[]>();
-    for (const m of moons) {
-      const list = moonsByPlanet.get(m.planet_id) ?? [];
-      list.push(m.id);
-      moonsByPlanet.set(m.planet_id, list);
-    }
-
-    const beltsByPlanet = new Map<number, number[]>();
-    for (const b of belts) {
-      const list = beltsByPlanet.get(b.planet_id) ?? [];
-      list.push(b.id);
-      beltsByPlanet.set(b.planet_id, list);
-    }
-
     await ensureAllQueuesExist();
     const channel = await getRabbitMQChannel();
 
@@ -86,8 +57,8 @@ async function queuePlanets() {
         // orbit_index is nullable in the schema but always written by the chain;
         // 0 marks a row that predates it and is worth spotting in the logs.
         orbitIndex: row.orbit_index ?? 0,
-        moonIds: moonsByPlanet.get(row.id) ?? [],
-        asteroidBeltIds: beltsByPlanet.get(row.id) ?? [],
+        moonIds: [],
+        asteroidBeltIds: [],
       });
     }
 

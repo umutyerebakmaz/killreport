@@ -44,6 +44,24 @@ worker-solar-systems
 Because every row has exactly one writer, one worker overwriting another step's
 column is structurally impossible.
 
+### The Rust side
+
+Every script here has a Rust counterpart under `backend-rs/` with the same name
+and a `:rs` command (`yarn worker:planets:rs`). They use the same queues and the
+same messages, so a queue filled by one side can be drained by the other. The
+message types live in
+[`universe-topology`](../../../backend-rs/crates/universe-topology/src/messages.rs).
+Four things differ:
+
+- **A row is written only when a value differs.** Otherwise the worker logs it as
+  `unchanged`, so the summary line says what CCP really changed.
+- **A name is required.** An answer without one is an error, where the Node
+  workers would store NULL over the name.
+- **A malformed message is parked.** It is retried and then moved to
+  `killreport.parking`, where the Node workers log it and drop it.
+- **The workers do not exit.** They print `📊 final` after five quiet seconds and
+  wait for more; check that the queue is at 0, then stop them with Ctrl+C.
+
 ## Why the chain is hierarchical, not a flat fan-out
 
 `Moon.planet_id` and `AsteroidBelt.planet_id` are NOT NULL with a foreign key to
@@ -78,7 +96,10 @@ The chain node writes first and enriches last:
 1. `upsert` the `planets` row from the message alone. `id`, `solar_system_id` and
    `orbit_index` are all authoritative there; `orbit_index` encodes the ordering
    of the `planets[]` array and has no equivalent in the by-ID response.
-2. Publish the moon and asteroid belt messages.
+2. Publish the moon and asteroid belt messages, and wait for the broker to
+   confirm every one. `worker-solar-systems` does the same with its four queues.
+   A message is acked only after its children are safe, so a lost connection
+   costs a redelivery, not a planet's moons.
 3. Call `/universe/planets/{id}/` and fill in `name`, `type_id` and the position.
 
 A failed ESI call therefore costs a name, not the row and not the chain. The
@@ -191,8 +212,10 @@ yarn queue:asteroid-belts  |  queue:stargates  |  queue:stations
 ```
 
 The moon and belt scripts read `planet_id` and `orbit_index` back out of the
-database, and the planet script reads its `moonIds` and `asteroidBeltIds` the same
-way, so ESI never has to be asked for the nesting twice.
+database, so ESI never has to be asked for the nesting twice. The planet script
+sends empty `moonIds` and `asteroidBeltIds`: `worker-planets` numbers children by
+their place in the list, so sending what the database has could renumber them,
+and nameless moons and belts have repair scripts of their own.
 
 ## Integrity
 

@@ -183,3 +183,45 @@ async fn default_parse_message_unchanged() {
     assert_eq!(settle.calls(), vec![Call::Nack { requeue: false }]);
     assert_eq!(totals.errors(), 1);
 }
+
+/// Reads a field `EntityQueueMessage` does not carry out of the raw body.
+#[derive(Default)]
+struct RawBody {
+    seen: Mutex<Vec<(i32, Vec<u8>)>>,
+}
+
+impl Worker for RawBody {
+    worker_consts!();
+
+    async fn handle(&self, _id: i32, _ctx: &Context<'_>) -> anyhow::Result<Processed> {
+        panic!("handle_body is the way in")
+    }
+
+    async fn handle_body(
+        &self,
+        body: &[u8],
+        message: &EntityQueueMessage,
+        _ctx: &Context<'_>,
+    ) -> anyhow::Result<Processed> {
+        self.seen
+            .lock()
+            .unwrap()
+            .push((message.entity_id, body.to_vec()));
+        done()
+    }
+}
+
+#[tokio::test]
+async fn handle_body_gets_the_raw_body() {
+    let body = br#"{"entityId":5,"solarSystemId":9}"#;
+    let (worker, settle, totals) = (RawBody::default(), Fake::new(body), Totals::new());
+    process_one(&worker, &settle, &totals, &Context::new(&NoPublish)).await;
+    assert_eq!(*worker.seen.lock().unwrap(), vec![(5, body.to_vec())]);
+    assert_eq!(settle.calls(), vec![Call::Ack]);
+}
+
+#[tokio::test]
+async fn a_publisher_without_raw_bodies_refuses_them() {
+    let bodies = [b"1".to_vec()];
+    assert!(NoPublish.publish_bodies("q", &bodies).await.is_err());
+}

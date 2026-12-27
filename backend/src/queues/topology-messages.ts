@@ -13,6 +13,10 @@
 
 import type amqp from 'amqplib';
 
+import logger from '@services/logger';
+import { getRabbitMQConfirmChannel } from '@services/rabbitmq';
+import { sendConfirmed } from './publish-entities';
+
 export const TOPOLOGY_QUEUES = {
   stars: 'esi_stars_queue',
   stargates: 'esi_stargates_queue',
@@ -89,6 +93,38 @@ export function publishTopology(
   channel.sendToQueue(queueName, Buffer.from(JSON.stringify(payload)), {
     persistent: true,
   });
+}
+
+/**
+ * Publishes the messages a chain worker owes before it may ack its own, and
+ * resolves only once the broker has confirmed every one. A nack or a lost
+ * channel rejects, so the worker's message goes back instead of its children
+ * vanishing.
+ */
+export async function publishTopologyConfirmed(
+  channel: amqp.ConfirmChannel,
+  messages: { queue: TopologyQueueName; body: TopologyMessage }[],
+): Promise<void> {
+  await sendConfirmed(channel, messages);
+}
+
+/**
+ * The confirm channel a chain worker publishes its children on. When it
+ * closes nothing more can be published, so the process ends: the broker
+ * redelivers what was not acked to the next run.
+ */
+export async function openChainPublisher(): Promise<amqp.ConfirmChannel> {
+  const channel = await getRabbitMQConfirmChannel();
+  // Every message in flight listens on it while it waits for its confirms.
+  channel.setMaxListeners(0);
+  channel.on('error', (err: Error) =>
+    logger.error('❌ confirm channel error:', err.message),
+  );
+  channel.on('close', () => {
+    logger.error('❌ confirm channel closed, stopping; run the worker again');
+    process.exit(1);
+  });
+  return channel;
 }
 
 /** Returns null for malformed content; the caller acks and counts an error. */

@@ -4,7 +4,7 @@
 use mq::{handle_worker_error, Settle, WorkerLog};
 use tracing::{error, info, warn};
 
-use crate::{success_line, Context, Outcome, PublisherLost, Totals, Worker};
+use crate::{success_line, Context, Outcome, PublisherLost, Row, Totals, Worker};
 
 /// How [`process_one`] left the message.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -28,6 +28,14 @@ impl WorkerLog for ContextLog {
     }
 }
 
+fn count_row(totals: &Totals, row: Row) {
+    match row {
+        Row::Created => totals.count_created(),
+        Row::Updated => totals.count_updated(),
+        Row::Unchanged => totals.count_unchanged(),
+    }
+}
+
 /// Parse, handle, count, log and settle one message. Exactly one settle call
 /// happens on every path but a lost publisher.
 pub async fn process_one<W: Worker>(
@@ -46,7 +54,7 @@ pub async fn process_one<W: Worker>(
 
     let outcome = async {
         let message = parsed?;
-        worker.handle_message(&message, ctx).await
+        worker.handle_body(settle.body(), &message, ctx).await
     }
     .await;
 
@@ -54,10 +62,14 @@ pub async fn process_one<W: Worker>(
         Ok(processed) => {
             let n = totals.processed() + 1;
             match processed.outcome {
-                Outcome::Created => totals.count_created(),
-                Outcome::Updated => totals.count_updated(),
+                Outcome::Created => count_row(totals, Row::Created),
+                Outcome::Updated => count_row(totals, Row::Updated),
+                Outcome::Unchanged => count_row(totals, Row::Unchanged),
                 Outcome::Queued(queued) | Outcome::Saved { queued } => totals.count_queued(queued),
-                Outcome::Unchanged => totals.count_unchanged(),
+                Outcome::Chained { row, queued } => {
+                    count_row(totals, row);
+                    totals.count_queued(queued);
+                }
             }
             info!("{}", success_line(n, &processed));
             if let Err(e) = settle.ack().await {

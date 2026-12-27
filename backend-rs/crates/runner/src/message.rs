@@ -32,4 +32,20 @@ impl EntityQueueMessage {
     pub fn parse(body: &[u8]) -> Result<Self, serde_json::Error> {
         serde_json::from_slice(body)
     }
+
+    /// The three universe root scans queue a bare integer (`30000142`), not
+    /// JSON with an `entityId`.
+    pub fn parse_plain_id(body: &[u8]) -> Result<Self, serde_json::Error> {
+        serde_json::from_slice(body).map(Self::from_id)
+    }
+
+    /// A message that carries an ID and nothing else.
+    pub fn from_id(entity_id: i32) -> Self {
+        Self {
+            entity_id,
+            full_sync: false,
+            killmail_hash: None,
+            announce: false,
+        }
+    }
 }

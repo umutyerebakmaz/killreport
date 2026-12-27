@@ -26,6 +26,9 @@ const COMMANDS: &[(&str, Main)] = &[
         report(queue_alliance_corporations::cli::main)
     }),
     ("queue-alliances", || report(queue_alliances::cli::main)),
+    ("queue-asteroid-belts", || {
+        report(queue_asteroid_belts::cli::main)
+    }),
     ("queue-backfill-values", || {
         report(queue_backfill_values::cli::main)
     }),
@@ -40,6 +43,9 @@ const COMMANDS: &[(&str, Main)] = &[
         report(queue_character_killmails::cli::main)
     }),
     ("queue-characters", || report(queue_characters::cli::main)),
+    ("queue-constellations", || {
+        report(queue_constellations::cli::main)
+    }),
     ("queue-corporations", || {
         report(queue_corporations::cli::main)
     }),
@@ -74,7 +80,16 @@ const COMMANDS: &[(&str, Main)] = &[
     ("queue-missing-groups", || {
         report(queue_missing_groups::cli::main)
     }),
+    ("queue-moons", || report(queue_moons::cli::main)),
+    ("queue-planets", || report(queue_planets::cli::main)),
     ("queue-prices", || report(queue_prices::cli::main)),
+    ("queue-regions", || report(queue_regions::cli::main)),
+    ("queue-solar-systems", || {
+        report(queue_solar_systems::cli::main)
+    }),
+    ("queue-stargates", || report(queue_stargates::cli::main)),
+    ("queue-stars", || report(queue_stars::cli::main)),
+    ("queue-stations", || report(queue_stations::cli::main)),
     ("queue-type-dogma", || report(queue_type_dogma::cli::main)),
     ("queue-types", || report(queue_types::cli::main)),
     ("queue-zkillboard", || report(queue_zkillboard::cli::main)),
@@ -87,12 +102,18 @@ const COMMANDS: &[(&str, Main)] = &[
     ("worker-alliance-snapshots", || {
         report(worker_alliance_snapshots::cli::main)
     }),
+    ("worker-asteroid-belts", || {
+        report(worker_asteroid_belts::cli::main)
+    }),
     ("worker-backfill-values", || {
         report(worker_backfill_values::cli::main)
     }),
     ("worker-bloodlines", || report(worker_bloodlines::cli::main)),
     ("worker-character-corporation-history", || {
         report(worker_character_corporation_history::cli::main)
+    }),
+    ("worker-constellations", || {
+        report(worker_constellations::cli::main)
     }),
     ("worker-corporation-killmails", || {
         report(worker_corporation_killmails::cli::main)
@@ -135,9 +156,15 @@ const COMMANDS: &[(&str, Main)] = &[
     ("worker-market-history", || {
         report(worker_market_history::cli::main)
     }),
+    ("worker-moons", || report(worker_moons::cli::main)),
+    ("worker-planets", || report(worker_planets::cli::main)),
     ("worker-prices", || report(worker_prices::cli::main)),
     ("worker-races", || report(worker_races::cli::main)),
     ("worker-redisq", || report(worker_redisq::cli::main)),
+    ("worker-regions", || report(worker_regions::cli::main)),
+    ("worker-solar-systems", || {
+        report(worker_solar_systems::cli::main)
+    }),
     ("worker-sovereignty-campaigns", || {
         report(worker_sovereignty_campaigns::cli::main)
     }),
@@ -153,6 +180,9 @@ const COMMANDS: &[(&str, Main)] = &[
     ("worker-sovereignty-structures", || {
         report(worker_sovereignty_structures::cli::main)
     }),
+    ("worker-stargates", || report(worker_stargates::cli::main)),
+    ("worker-stars", || report(worker_stars::cli::main)),
+    ("worker-stations", || report(worker_stations::cli::main)),
     ("worker-system-activity", || {
         report(worker_system_activity::cli::main)
     }),

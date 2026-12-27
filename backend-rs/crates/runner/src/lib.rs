@@ -36,6 +36,41 @@ pub enum Outcome {
     /// The worker looked and left the row as it was, e.g. a type with no
     /// Jita orders keeps its last price. Counted apart, never a warning.
     Unchanged,
+    /// A worker wrote its row and published what hangs under it: both are
+    /// counted, and the line says what happened to the row.
+    Chained { row: Row, queued: u64 },
+}
+
+/// What an upsert did to the one row it names.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Row {
+    Created,
+    Updated,
+    /// Every value was already there, so nothing was written.
+    Unchanged,
+}
+
+impl Row {
+    /// Reads `INSERT … ON CONFLICT DO UPDATE … WHERE … IS DISTINCT FROM …
+    /// RETURNING (xmax = 0)`: `xmax` is 0 only for a row the statement
+    /// inserted, and no row comes back when the `WHERE` skipped the update.
+    pub fn from_upsert(inserted: Option<bool>) -> Self {
+        match inserted {
+            Some(true) => Self::Created,
+            Some(false) => Self::Updated,
+            None => Self::Unchanged,
+        }
+    }
+}
+
+impl From<Row> for Outcome {
+    fn from(row: Row) -> Self {
+        match row {
+            Row::Created => Self::Created,
+            Row::Updated => Self::Updated,
+            Row::Unchanged => Self::Unchanged,
+        }
+    }
 }
 
 /// What one successful `handle` reports back.
@@ -49,9 +84,9 @@ pub struct Processed {
 /// One worker: a queue, and what to do with one entity ID from it.
 pub trait Worker: Send + Sync + 'static {
     const QUEUE_NAME: &'static str;
-    /// The queue a fan-out worker publishes to, declared at connect and
-    /// logged at startup. `None` for a worker that only writes the database.
-    const OUTPUT_QUEUE: Option<&'static str> = None;
+    /// The queues a worker publishes to, declared at connect and logged at
+    /// startup. Empty for a worker that only writes the database.
+    const OUTPUT_QUEUES: &'static [&'static str] = &[];
     const CONSUMER_TAG: &'static str;
     /// Logged once at startup.
     const STARTED: &'static str;
@@ -88,6 +123,19 @@ pub trait Worker: Send + Sync + 'static {
         self.handle(message.entity_id, ctx)
     }
 
+    /// Handle a message whose body carries fields [`EntityQueueMessage`] does
+    /// not, such as the parent IDs of a topology message. `message` is what
+    /// [`Worker::parse_message`] made of the same `body`; the default ignores
+    /// the body.
+    fn handle_body(
+        &self,
+        _body: &[u8],
+        message: &EntityQueueMessage,
+        ctx: &Context<'_>,
+    ) -> impl Future<Output = anyhow::Result<Processed>> + Send {
+        self.handle_message(message, ctx)
+    }
+
     /// The drained-queue summary line.
     /// The unchanged count appears only when there is one, so a worker that
     /// never reports [`Outcome::Unchanged`] keeps its line as it was.
@@ -112,18 +160,24 @@ pub trait Worker: Send + Sync + 'static {
 /// that left the row alone, `  - [n]<detail>`.
 pub fn success_line(n: u64, processed: &Processed) -> String {
     let detail = &processed.detail;
-    match processed.outcome {
+    let outcome = match processed.outcome {
+        Outcome::Chained { row, .. } => row.into(),
+        ref other => other.clone(),
+    };
+    match outcome {
         Outcome::Created => format!("  ✅ [{n}]{detail} (created)"),
         Outcome::Updated => format!("  ✅ [{n}]{detail} (updated)"),
         Outcome::Queued(0) => format!("  ⚠️  [{n}]{detail}"),
-        Outcome::Queued(_) | Outcome::Saved { .. } => format!("  ✅ [{n}]{detail}"),
+        Outcome::Queued(_) | Outcome::Saved { .. } | Outcome::Chained { .. } => {
+            format!("  ✅ [{n}]{detail}")
+        }
         Outcome::Unchanged => format!("  - [{n}]{detail}"),
     }
 }
 
-/// The worker's own queue, then its output queue if it has one.
+/// The worker's own queue, then its output queues if it has any.
 pub fn queues_to_declare<W: Worker>() -> Vec<&'static str> {
     std::iter::once(W::QUEUE_NAME)
-        .chain(W::OUTPUT_QUEUE)
+        .chain(W::OUTPUT_QUEUES.iter().copied())
         .collect()
 }

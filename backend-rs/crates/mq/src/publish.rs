@@ -2,6 +2,8 @@
 //! share (`queue-alliances.ts:27-46`, `queue-corporations.ts:52-74`), with
 //! publisher confirms so "queued successfully" means the broker has them.
 
+use std::fmt::Display;
+
 use anyhow::bail;
 use lapin::options::{BasicPublishOptions, ConfirmSelectOptions};
 use lapin::publisher_confirm::Confirmation;
@@ -105,6 +107,27 @@ pub async fn publish_killmails(
     await_confirms(pending).await
 }
 
+/// Publish ready-made bodies onto `queue`, in order, and wait until the broker
+/// has confirmed every one: for queues whose message is not an
+/// [`EntityMessage`], such as a plain integer ID or a topology message. Like
+/// [`publish_messages`] it does not call `confirm_select`.
+/// Returns how many messages were confirmed; a broker nack is an error.
+pub async fn publish_bodies(
+    channel: &Channel,
+    queue: &str,
+    bodies: &[Vec<u8>],
+    priority: Option<u8>,
+) -> anyhow::Result<u64> {
+    let mut pending = Vec::with_capacity(bodies.len());
+    for body in bodies {
+        pending.push((
+            String::from_utf8_lossy(body),
+            publish(channel, queue, body, priority).await?,
+        ));
+    }
+    await_confirms(pending).await
+}
+
 /// One message to the default exchange, with the queue's name as the routing key.
 async fn publish(
     channel: &Channel,
@@ -124,7 +147,7 @@ async fn publish(
 }
 
 async fn await_confirms(
-    pending: Vec<(i32, lapin::publisher_confirm::PublisherConfirm)>,
+    pending: Vec<(impl Display, lapin::publisher_confirm::PublisherConfirm)>,
 ) -> anyhow::Result<u64> {
     let mut confirmed = 0;
     for (id, confirm) in pending {

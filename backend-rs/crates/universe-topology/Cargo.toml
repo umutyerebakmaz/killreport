@@ -1,0 +1,24 @@
+[package]
+name = "universe-topology"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+# The tests are modules of tests/all.rs, listed below.
+autotests = false
+
+[dependencies]
+anyhow.workspace = true
+chrono.workspace = true
+db.workspace = true
+esi.workspace = true
+lapin.workspace = true
+mq.workspace = true
+runner.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sqlx.workspace = true
+tracing.workspace = true
+
+[[test]]
+name = "all"
+path = "tests/all.rs"

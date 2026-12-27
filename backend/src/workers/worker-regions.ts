@@ -13,21 +13,9 @@ const QUEUE_NAME = 'esi_regions_queue';
 const RATE_LIMIT_DELAY = 100; // Wait 100ms between each request (10 requests per second)
 
 /**
- * Checks if the region exists in the database
- */
-async function regionExists(regionId: number): Promise<boolean> {
-  const region = await prismaWorker.region.findUnique({
-    where: { id: regionId },
-    select: { id: true }, // Only select id for performance
-  });
-  return !!region;
-}
-
-/**
  * Fetches region information from ESI and saves it to the database
- * Returns true if processed, false if skipped
  */
-async function processRegion(regionId: number): Promise<boolean> {
+async function processRegion(regionId: number): Promise<void> {
   // Fetch region information from ESI
   const response = await esiClient.get<EsiRegion>(
     `/latest/universe/regions/${regionId}/`,
@@ -52,7 +40,6 @@ async function processRegion(regionId: number): Promise<boolean> {
 
   // Short wait for rate limiting - only after successful ESI calls
   await sleep(RATE_LIMIT_DELAY);
-  return true;
 }
 
 /**
@@ -60,7 +47,6 @@ async function processRegion(regionId: number): Promise<boolean> {
  */
 function printCompletionSummary(
   processedCount: number,
-  skippedCount: number,
   errorCount: number,
   startTime: number,
 ) {
@@ -69,9 +55,8 @@ function printCompletionSummary(
   logger.info('🎉 all tasks completed!');
   logger.info('='.repeat(60));
   logger.info(`✅ processed: ${processedCount}`);
-  logger.info(`⏭️  skipped (already exists): ${skippedCount}`);
   logger.info(`❌ errors: ${errorCount}`);
-  logger.info(`📊 total: ${processedCount + skippedCount + errorCount}`);
+  logger.info(`📊 total: ${processedCount + errorCount}`);
   logger.info(`⏱️  duration: ${duration}s`);
   logger.info('='.repeat(60));
   logger.info('\n💡 queue is empty, waiting for new messages...');
@@ -87,7 +72,6 @@ async function startWorker() {
     const channel = await getRabbitMQChannel();
 
     let processedCount = 0;
-    let skippedCount = 0;
     let errorCount = 0;
     let startTime = Date.now();
 
@@ -120,31 +104,8 @@ async function startWorker() {
         }
 
         try {
-          // Check if region already exists in database
-          const exists = await regionExists(regionId);
-
-          if (exists) {
-            // Skip if already exists - no ESI call needed
-            skippedCount++;
-            logger.debug(
-              `⏭️  region ${regionId} already exists, skipping... (processed: ${processedCount}, skipped: ${skippedCount})`,
-            );
-            channel.ack(msg);
-
-            // Check if queue is empty
-            const currentQueue = await channel.checkQueue(QUEUE_NAME);
-            if (currentQueue.messageCount === 0) {
-              printCompletionSummary(
-                processedCount,
-                skippedCount,
-                errorCount,
-                startTime,
-              );
-            }
-            return;
-          }
-
-          // New region - fetch from ESI and save
+          // An existing row is refreshed, never skipped: a re-run is how what
+          // CCP changed gets here.
           await processRegion(regionId);
           processedCount++;
           channel.ack(msg);
@@ -152,12 +113,7 @@ async function startWorker() {
           // Check if queue is empty
           const currentQueue = await channel.checkQueue(QUEUE_NAME);
           if (currentQueue.messageCount === 0) {
-            printCompletionSummary(
-              processedCount,
-              skippedCount,
-              errorCount,
-              startTime,
-            );
+            printCompletionSummary(processedCount, errorCount, startTime);
           }
         } catch (error) {
           errorCount++;

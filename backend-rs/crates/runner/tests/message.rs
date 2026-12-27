@@ -101,3 +101,11 @@ fn detail_fields_default_when_absent() {
     assert_eq!(message.killmail_hash, None);
     assert!(!message.announce);
 }
+
+#[test]
+fn a_plain_integer_body_parses() {
+    let message = EntityQueueMessage::parse_plain_id(b"30000142").unwrap();
+    assert_eq!(message, EntityQueueMessage::from_id(30000142));
+    assert!(EntityQueueMessage::parse_plain_id(b"NaN").is_err());
+    assert!(EntityQueueMessage::parse_plain_id(br#"{"entityId":1}"#).is_err());
+}

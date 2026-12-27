@@ -24,7 +24,8 @@ import { SolarSystemService } from '@services/solar-system/solar-system.service'
 import {
   TOPOLOGY_QUEUES,
   envelope,
-  publishTopology,
+  openChainPublisher,
+  publishTopologyConfirmed,
 } from '../queues/topology-messages';
 import { handleWorkerError } from './worker-error';
 import type amqp from 'amqplib';
@@ -50,7 +51,7 @@ interface EsiPlanet {
 let emptyCheckInterval: NodeJS.Timeout | null = null;
 
 async function processSolarSystem(
-  channel: amqp.Channel,
+  publisher: amqp.ConfirmChannel,
   systemId: number,
   seq: number,
 ): Promise<void> {
@@ -83,41 +84,33 @@ async function processSolarSystem(
     create: { id: systemId, ...systemRow },
   });
 
-  if (starId !== null) {
-    publishTopology(channel, TOPOLOGY_QUEUES.stars, {
-      ...envelope(SOURCE),
-      starId,
-      solarSystemId: systemId,
-    });
-  }
-
-  for (const stargateId of stargateIds) {
-    publishTopology(channel, TOPOLOGY_QUEUES.stargates, {
-      ...envelope(SOURCE),
-      stargateId,
-      solarSystemId: systemId,
-    });
-  }
-
-  for (const stationId of stationIds) {
-    publishTopology(channel, TOPOLOGY_QUEUES.stations, {
-      ...envelope(SOURCE),
-      stationId,
-      solarSystemId: systemId,
-    });
-  }
-
-  for (let p = 0; p < planets.length; p++) {
-    const planet = planets[p];
-    publishTopology(channel, TOPOLOGY_QUEUES.planets, {
-      ...envelope(SOURCE),
-      planetId: planet.planet_id,
-      solarSystemId: systemId,
-      orbitIndex: p + 1,
-      moonIds: planet.moons ?? [],
-      asteroidBeltIds: planet.asteroid_belts ?? [],
-    });
-  }
+  // The caller acks the system after this, so every child has to be safe with
+  // the broker by then.
+  await publishTopologyConfirmed(publisher, [
+    ...(starId === null ? [] : [starId]).map((id) => ({
+      queue: TOPOLOGY_QUEUES.stars,
+      body: { ...envelope(SOURCE), starId: id, solarSystemId: systemId },
+    })),
+    ...stargateIds.map((stargateId) => ({
+      queue: TOPOLOGY_QUEUES.stargates,
+      body: { ...envelope(SOURCE), stargateId, solarSystemId: systemId },
+    })),
+    ...stationIds.map((stationId) => ({
+      queue: TOPOLOGY_QUEUES.stations,
+      body: { ...envelope(SOURCE), stationId, solarSystemId: systemId },
+    })),
+    ...planets.map((planet, p) => ({
+      queue: TOPOLOGY_QUEUES.planets,
+      body: {
+        ...envelope(SOURCE),
+        planetId: planet.planet_id,
+        solarSystemId: systemId,
+        orbitIndex: p + 1,
+        moonIds: planet.moons ?? [],
+        asteroidBeltIds: planet.asteroid_belts ?? [],
+      },
+    })),
+  ]);
 
   const moonCount = planets.reduce((n, p) => n + (p.moons?.length ?? 0), 0);
   const beltCount = planets.reduce(
@@ -142,6 +135,7 @@ async function startWorker() {
   try {
     await ensureAllQueuesExist();
     const channel = await getRabbitMQChannel();
+    const publisher = await openChainPublisher();
 
     channel.prefetch(PREFETCH_COUNT);
 
@@ -215,7 +209,7 @@ async function startWorker() {
           }
 
           try {
-            await processSolarSystem(channel, systemId, processed + 1);
+            await processSolarSystem(publisher, systemId, processed + 1);
             processed++;
             if (processed % 100 === 0) {
               logger.info(
