@@ -37,22 +37,17 @@ asteroid belt'e, 18 script) ikinci PR'ın ayrı tasarımıdır.
 
 ## Kararlar
 
-Kullanıcının onayladıkları:
+Kullanıcının onayladıkları (2026-12-27):
 
 - Mevcut kalıp: script başına bir crate, aynı kuyruk, aynı mesajlar.
 - Worker'lar hiçbir satırı atlamaz, var olanı ESI'nin değeriyle günceller.
   Bu, `queue:types` için 2026-11-16'da verilen "yalnızca eksikler" kararını
   değiştirmez; `types` bu PR'da yok.
-- Node'da tek düzeltme: `queue:item-groups` bütün sayfaları okur.
-
-Benim önerim, belgeyle birlikte onayına sunulan:
-
 - Rust, 2. ve 3. hatayı taşımaz: gelmeyen boolean `false`, 0 ise 0 yazılır.
   Görünen etkisi: GraphQL'de dogma `published`, `default_value` ve
   `effect_category` doğru değerleri döner. Frontend bu üçünü kullanmıyor.
-- Node dogma worker'larındaki 2–4 olduğu gibi kalır; dosyalar emekliye
-  ayrılacak. Node worker'ı var olan satıra yazmadığı için Rust'ın
-  düzelttiğini geri bozmaz.
+- Node dosyaları sonra silinecek, ama silinene kadar doğru çalışır:
+  yukarıdaki dört hata Node'da da düzeltilir.
 
 ## Yaklaşımlar
 
@@ -126,6 +121,14 @@ ESI hatasında hiçbir satır silinmez, çünkü silme başarılı yanıttan son
 yazma hatasında çıkış kodu 1 olur (Node hatayı loglayıp 0 ile çıkıyor).
 Listede artık olmayan satırlar silinmez.
 
+### Node düzeltmeleri
+
+- `ItemGroupService.getItemGroupIds` bütün sayfaları okur.
+- `worker-info-dogma-attributes` ve `-effects`: var olanı atlamaz,
+  günceller; satırı kuran saf fonksiyonlar `services/dogma/` altındadır.
+- `worker-type-dogma`: var olanı atlamaz. ESI dogma döndürmezse eski
+  satırlar silinir. Silip yeniden yazan mevcut transaction kalır.
+
 ### Ortak
 
 - 14 crate `killreport-rs` komut listesine, 14 `:rs` script'i
@@ -150,7 +153,8 @@ type dogma. Son adım bilinmeyen dogma ID'lerini atladığı için en sonda.
   eşya, `types`'ta olmayan eşya, ESI hatasında satırların durması.
 - **Kuyruklar:** iki sayfanın okunması, sayfa hatasında hiçbir şey
   basılmaması, `queue-missing-groups` sorgusu.
-- **Node:** `queue:item-groups` için iki sayfa testi.
+- **Node:** iki sayfanın okunması; dogma satırında gelmeyen `published`
+  ve 0 değerler.
 
 ## Kabul
 
