@@ -56,7 +56,7 @@ fn found(body: Value) -> ResponseTemplate {
 }
 
 fn sample() -> Value {
-    json!({ "description": "Requires a low power slot", "display_name": "Low power", "effect_category": 0, "effect_id": 11, "icon_id": 295, "name": "loPower", "published": true })
+    json!({ "description": "Requires a low power slot", "display_name": "Low power", "effect_category": 0, "effect_id": 11, "icon_id": 295, "name": "loPower", "published": true, "pre_expression": 131, "post_expression": 132, "is_assistance": true })
 }
 
 #[sqlx::test(migrations = false, fixtures("dogma_effects"))]
@@ -100,21 +100,33 @@ async fn handle_inserts_then_updates(pool: PgPool) {
     );
 }
 
-#[sqlx::test(migrations = false, fixtures("dogma_effects"))]
-async fn every_column_is_stored(pool: PgPool) {
-    handle(&pool, 11, found(sample())).await.unwrap();
-
-    let row: Value = sqlx::query_scalar::<_, String>(
+/// The row without its timestamps.
+async fn row(pool: &PgPool) -> Value {
+    let text: String = sqlx::query_scalar(
         "SELECT (to_jsonb(t) - 'created_at' - 'updated_at')::text FROM dogma_effects t",
     )
-    .fetch_one(&pool)
+    .fetch_one(pool)
     .await
-    .map(|text| serde_json::from_str(&text).unwrap())
     .unwrap();
-    assert_eq!(
-        row,
-        json!({ "id": 11, "name": "loPower", "display_name": "Low power", "description": "Requires a low power slot", "effect_category": 0, "pre_expression": null, "post_expression": null, "icon_id": 295, "published": true, "is_offensive": false, "is_assistance": false, "disallow_auto_repeat": false })
-    );
+    serde_json::from_str(&text).unwrap()
+}
+
+#[sqlx::test(migrations = false, fixtures("dogma_effects"))]
+async fn every_column_is_stored_on_insert_and_update(pool: PgPool) {
+    let expected = json!({ "id": 11, "name": "loPower", "display_name": "Low power", "description": "Requires a low power slot", "effect_category": 0, "pre_expression": 131, "post_expression": 132, "icon_id": 295, "published": true, "is_offensive": false, "is_assistance": true, "disallow_auto_repeat": false });
+    handle(&pool, 11, found(sample())).await.unwrap();
+    assert_eq!(row(&pool).await, expected);
+
+    sqlx::query(
+        "UPDATE dogma_effects SET name = 'x', display_name = NULL, description = NULL, effect_category = NULL,
+             pre_expression = NULL, post_expression = NULL, icon_id = NULL, published = false,
+             is_offensive = false, is_assistance = false, disallow_auto_repeat = false",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    handle(&pool, 11, found(sample())).await.unwrap();
+    assert_eq!(row(&pool).await, expected);
 }
 
 #[sqlx::test(migrations = false, fixtures("dogma_effects"))]

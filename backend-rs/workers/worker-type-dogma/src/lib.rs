@@ -12,9 +12,11 @@ use sqlx::PgPool;
 use tracing::warn;
 
 /// The dogma part of `GET /universe/types/{id}/`. ESI leaves a list out when
-/// the type has none, so an absent one is empty.
+/// the type has none, so an absent one is empty. `type_id` is required: an
+/// answer without it is not a type and must not empty the type's rows.
 #[derive(Debug, Clone, Default, Deserialize)]
 pub struct TypeDogma {
+    pub type_id: i32,
     #[serde(default)]
     pub dogma_attributes: Vec<TypeAttribute>,
     #[serde(default)]
@@ -49,8 +51,8 @@ pub struct Synced {
 /// ESI no longer lists go, the rest are inserted or updated, and a row whose
 /// value is already right is not written.
 ///
-/// The IDs are written in order and once each, so two deliveries of the same
-/// type cannot deadlock and a repeated ID is not an error.
+/// The type's row is locked first, so two deliveries of the same type run one
+/// after the other and cannot deadlock. A repeated ID is written once.
 pub async fn sync(pool: &PgPool, type_id: i32, dogma: &TypeDogma) -> sqlx::Result<Synced> {
     let (attribute_ids, values): (Vec<i32>, Vec<f64>) = dogma
         .dogma_attributes
@@ -68,6 +70,30 @@ pub async fn sync(pool: &PgPool, type_id: i32, dogma: &TypeDogma) -> sqlx::Resul
         .unzip();
 
     let mut tx = pool.begin().await?;
+    sqlx::query("SELECT 1 FROM types WHERE id = $1 FOR NO KEY UPDATE")
+        .bind(type_id)
+        .execute(&mut *tx)
+        .await?;
+
+    // Read before the inserts: an ID added to those tables in between is then
+    // reported although it was stored, never dropped without a word.
+    let unknown_attributes = sqlx::query_scalar(
+        "SELECT u.id FROM unnest($1::int4[]) AS u(id)
+         WHERE NOT EXISTS (SELECT 1 FROM dogma_attributes d WHERE d.id = u.id)
+         ORDER BY u.id",
+    )
+    .bind(&attribute_ids)
+    .fetch_all(&mut *tx)
+    .await?;
+    let unknown_effects = sqlx::query_scalar(
+        "SELECT u.id FROM unnest($1::int4[]) AS u(id)
+         WHERE NOT EXISTS (SELECT 1 FROM dogma_effects d WHERE d.id = u.id)
+         ORDER BY u.id",
+    )
+    .bind(&effect_ids)
+    .fetch_all(&mut *tx)
+    .await?;
+
     let mut changed = 0;
     changed += sqlx::query(
         "DELETE FROM type_dogma_attributes WHERE type_id = $1 AND attribute_id <> ALL($2)",
@@ -118,23 +144,6 @@ pub async fn sync(pool: &PgPool, type_id: i32, dogma: &TypeDogma) -> sqlx::Resul
     .execute(&mut *tx)
     .await?
     .rows_affected();
-
-    let unknown_attributes = sqlx::query_scalar(
-        "SELECT u.id FROM unnest($1::int4[]) AS u(id)
-         WHERE NOT EXISTS (SELECT 1 FROM dogma_attributes d WHERE d.id = u.id)
-         ORDER BY u.id",
-    )
-    .bind(&attribute_ids)
-    .fetch_all(&mut *tx)
-    .await?;
-    let unknown_effects = sqlx::query_scalar(
-        "SELECT u.id FROM unnest($1::int4[]) AS u(id)
-         WHERE NOT EXISTS (SELECT 1 FROM dogma_effects d WHERE d.id = u.id)
-         ORDER BY u.id",
-    )
-    .bind(&effect_ids)
-    .fetch_all(&mut *tx)
-    .await?;
     tx.commit().await?;
 
     Ok(Synced {

@@ -42,7 +42,7 @@ fetch one list, save it and exit.
 ```bash
 yarn queue:categories:rs && yarn worker:info:categories:rs
 yarn queue:item-groups:rs && yarn worker:info:item-groups:rs   # both list pages
-yarn queue:missing-groups:rs                                   # groups `types` names but we lack
+yarn queue:missing-groups:rs && yarn worker:info:item-groups:rs # groups `types` names but we lack
 yarn worker:races:rs
 yarn worker:bloodlines:rs
 yarn worker:factions:rs
@@ -76,7 +76,7 @@ yarn worker:info:dogma-attributes
 ```
 
 **Duration**: 5-10 minutes
-**Operation**: every attribute definitions fetched from ESI
+**Operation**: every attribute definition is fetched from ESI
 
 ---
 
@@ -93,7 +93,7 @@ yarn worker:info:dogma-effects
 ```
 
 **Duration**: 5-10 minutes
-**Operation**: every effect definitions fetched from ESI
+**Operation**: every effect definition is fetched from ESI
 
 ---
 
@@ -193,7 +193,7 @@ yarn worker:type-dogma
 ### worker-type-dogma
 
 **Queue**: `esi_type_dogma_queue`
-**Concurrency**: 10 (PREFETCH_COUNT)
+**Concurrency**: Node 10 (`PREFETCH_COUNT`); Rust the larger of `ESI_PREFETCH` and half of `ESI_MAX_RPS`
 **Transaction**: ✅ Atomic (per Type)
 **Foreign Key Validation**: ✅ Only inserts existing attributes/effects
 

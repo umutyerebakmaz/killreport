@@ -100,18 +100,29 @@ async fn handle_inserts_then_updates(pool: PgPool) {
     );
 }
 
-#[sqlx::test(migrations = false, fixtures("categories"))]
-async fn every_column_is_stored(pool: PgPool) {
-    handle(&pool, 6, found(sample())).await.unwrap();
-
-    let row: Value = sqlx::query_scalar::<_, String>(
+/// The row without its timestamps.
+async fn row(pool: &PgPool) -> Value {
+    let text: String = sqlx::query_scalar(
         "SELECT (to_jsonb(t) - 'created_at' - 'updated_at')::text FROM categories t",
     )
-    .fetch_one(&pool)
+    .fetch_one(pool)
     .await
-    .map(|text| serde_json::from_str(&text).unwrap())
     .unwrap();
-    assert_eq!(row, json!({ "id": 6, "name": "Ship", "published": true }));
+    serde_json::from_str(&text).unwrap()
+}
+
+#[sqlx::test(migrations = false, fixtures("categories"))]
+async fn every_column_is_stored_on_insert_and_update(pool: PgPool) {
+    let expected = json!({ "id": 6, "name": "Ship", "published": true });
+    handle(&pool, 6, found(sample())).await.unwrap();
+    assert_eq!(row(&pool).await, expected);
+
+    sqlx::query("UPDATE categories SET name = 'x', published = false")
+        .execute(&pool)
+        .await
+        .unwrap();
+    handle(&pool, 6, found(sample())).await.unwrap();
+    assert_eq!(row(&pool).await, expected);
 }
 
 #[sqlx::test(migrations = false, fixtures("categories"))]

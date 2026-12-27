@@ -100,21 +100,32 @@ async fn handle_inserts_then_updates(pool: PgPool) {
     );
 }
 
-#[sqlx::test(migrations = false, fixtures("dogma_attributes"))]
-async fn every_column_is_stored(pool: PgPool) {
-    handle(&pool, 37, found(sample())).await.unwrap();
-
-    let row: Value = sqlx::query_scalar::<_, String>(
+/// The row without its timestamps.
+async fn row(pool: &PgPool) -> Value {
+    let text: String = sqlx::query_scalar(
         "SELECT (to_jsonb(t) - 'created_at' - 'updated_at')::text FROM dogma_attributes t",
     )
-    .fetch_one(&pool)
+    .fetch_one(pool)
     .await
-    .map(|text| serde_json::from_str(&text).unwrap())
     .unwrap();
-    assert_eq!(
-        row,
-        json!({ "id": 37, "name": "maxVelocity", "display_name": "Maximum Velocity", "description": "Maximum velocity of ship", "unit_id": 11, "icon_id": 1389, "default_value": 0, "published": true, "stackable": false, "high_is_good": true })
-    );
+    serde_json::from_str(&text).unwrap()
+}
+
+#[sqlx::test(migrations = false, fixtures("dogma_attributes"))]
+async fn every_column_is_stored_on_insert_and_update(pool: PgPool) {
+    let expected = json!({ "id": 37, "name": "maxVelocity", "display_name": "Maximum Velocity", "description": "Maximum velocity of ship", "unit_id": 11, "icon_id": 1389, "default_value": 0, "published": true, "stackable": false, "high_is_good": true });
+    handle(&pool, 37, found(sample())).await.unwrap();
+    assert_eq!(row(&pool).await, expected);
+
+    sqlx::query(
+        "UPDATE dogma_attributes SET name = 'x', display_name = NULL, description = NULL, unit_id = NULL, icon_id = NULL,
+             default_value = NULL, published = false, stackable = false, high_is_good = false",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    handle(&pool, 37, found(sample())).await.unwrap();
+    assert_eq!(row(&pool).await, expected);
 }
 
 #[sqlx::test(migrations = false, fixtures("dogma_attributes"))]

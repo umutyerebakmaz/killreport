@@ -112,6 +112,7 @@ describe('type dogma worker', () => {
 
   it('refreshes a type that already has dogma', async () => {
     m.getTypeInfo.mockResolvedValue({
+      type_id: 587,
       dogma_attributes: [{ attribute_id: 37, value: 400 }],
     });
     m.prisma.dogmaAttribute.findMany.mockResolvedValue([{ id: 37 }]);
@@ -126,7 +127,7 @@ describe('type dogma worker', () => {
   });
 
   it('deletes the rows of a type ESI lists no dogma for', async () => {
-    m.getTypeInfo.mockResolvedValue({});
+    m.getTypeInfo.mockResolvedValue({ type_id: 587 });
 
     await deliver('esi_type_dogma_queue', 587);
 
@@ -134,6 +135,15 @@ describe('type dogma worker', () => {
     expect(m.prisma.typeDogmaAttribute.deleteMany).toHaveBeenCalledWith(where);
     expect(m.prisma.typeDogmaEffect.deleteMany).toHaveBeenCalledWith(where);
     expect(m.channel.ack).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the rows when the answer is not a type', async () => {
+    m.getTypeInfo.mockResolvedValue({});
+
+    await deliver('esi_type_dogma_queue', 587);
+
+    expect(m.prisma.typeDogmaAttribute.deleteMany).not.toHaveBeenCalled();
+    expect(m.handleWorkerError).toHaveBeenCalledTimes(1);
   });
 
   it('keeps the rows when ESI fails', async () => {

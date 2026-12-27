@@ -83,6 +83,10 @@ async function typeDogmaWorker() {
 
           // Fetch type details from ESI (includes dogma data)
           const typeData = await TypeService.getTypeInfo(typeId);
+          if (typeData?.type_id !== typeId) {
+            // Not a type: must not empty the type's rows below
+            throw new Error(`ESI answered type ${typeId} without its type_id`);
+          }
 
           // Process dogma attributes
           const dogmaAttributes = typeData.dogma_attributes || [];

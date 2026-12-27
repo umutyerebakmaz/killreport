@@ -67,7 +67,7 @@ async fn esi_says(pool: &PgPool, body: Value) -> Outcome {
 
 fn rifter() -> Value {
     json!({
-        "name": "Rifter",
+        "type_id": ID, "name": "Rifter",
         "dogma_attributes": [
             { "attribute_id": 9, "value": 350.0 },
             { "attribute_id": 37, "value": 365.0 }
@@ -198,7 +198,7 @@ async fn what_esi_drops_is_deleted_for_this_type_only(pool: PgPool) {
     seed(&pool).await;
     esi_says(&pool, rifter()).await;
     let patched = json!({
-        "name": "Rifter",
+        "type_id": ID, "name": "Rifter",
         "dogma_attributes": [{ "attribute_id": 37, "value": 365.0 }],
         "dogma_effects": [{ "effect_id": 12, "is_default": false }]
     });
@@ -226,7 +226,7 @@ async fn a_type_esi_lists_no_dogma_for_loses_its_rows(pool: PgPool) {
     esi_says(&pool, rifter()).await;
 
     assert_eq!(
-        esi_says(&pool, json!({ "name": "Rifter" })).await,
+        esi_says(&pool, json!({ "type_id": ID, "name": "Rifter" })).await,
         Outcome::Updated
     );
 
@@ -248,6 +248,7 @@ async fn a_type_esi_lists_no_dogma_for_loses_its_rows(pool: PgPool) {
 async fn unknown_ids_are_skipped_and_reported(pool: PgPool) {
     seed(&pool).await;
     let dogma: TypeDogma = serde_json::from_value(json!({
+        "type_id": ID,
         "dogma_attributes": [
             { "attribute_id": 9999, "value": 1.0 },
             { "attribute_id": 9, "value": 350.0 }
@@ -277,7 +278,7 @@ async fn unknown_ids_are_skipped_and_reported(pool: PgPool) {
 async fn a_repeated_id_is_written_once(pool: PgPool) {
     seed(&pool).await;
     let body = json!({
-        "name": "Rifter",
+        "type_id": ID, "name": "Rifter",
         "dogma_attributes": [
             { "attribute_id": 9, "value": 350.0 },
             { "attribute_id": 9, "value": 350.0 }
@@ -328,4 +329,56 @@ async fn an_esi_error_keeps_the_rows(pool: PgPool) {
 
     assert_eq!(attributes(&pool, ID).await, [(9, 350.0), (37, 365.0)]);
     assert_eq!(effects(&pool, ID).await, [(11, true)]);
+}
+
+#[sqlx::test(
+    migrations = false,
+    fixtures(
+        "types",
+        "dogma_attributes",
+        "dogma_effects",
+        "type_dogma_attributes",
+        "type_dogma_effects"
+    )
+)]
+async fn an_answer_that_is_not_a_type_keeps_the_rows(pool: PgPool) {
+    seed(&pool).await;
+    esi_says(&pool, rifter()).await;
+
+    let response = ResponseTemplate::new(200).set_body_json(json!({}));
+    assert!(handle(&pool, ID, response, 1).await.is_err());
+
+    assert_eq!(attributes(&pool, ID).await, [(9, 350.0), (37, 365.0)]);
+}
+
+/// Deliveries that disagree would each delete the row the other one writes.
+#[sqlx::test(
+    migrations = false,
+    fixtures(
+        "types",
+        "dogma_attributes",
+        "dogma_effects",
+        "type_dogma_attributes",
+        "type_dogma_effects"
+    )
+)]
+async fn concurrent_deliveries_do_not_deadlock(pool: PgPool) {
+    seed(&pool).await;
+    let only = |id: i32| -> TypeDogma {
+        serde_json::from_value(json!({
+            "type_id": ID,
+            "dogma_attributes": [{ "attribute_id": id, "value": 1.0 }]
+        }))
+        .unwrap()
+    };
+    let both: TypeDogma = serde_json::from_value(rifter()).unwrap();
+    let (nine, thirty_seven) = (only(9), only(37));
+
+    for _ in 0..50 {
+        sync(&pool, ID, &both).await.unwrap();
+        let (a, b) = futures_util::join!(sync(&pool, ID, &nine), sync(&pool, ID, &thirty_seven));
+        a.unwrap();
+        b.unwrap();
+        assert_eq!(attributes(&pool, ID).await.len(), 1);
+    }
 }

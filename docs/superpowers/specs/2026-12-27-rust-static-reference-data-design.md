@@ -110,8 +110,10 @@ ESI'deki listeyle eşitler.
 4. `dogma_attributes` / `dogma_effects` tablosunda olmayan ID'ler Node'daki
    gibi atlanır ve bir uyarı satırında listelenir.
 
-Hiçbir satır değişmediyse `Unchanged`, değiştiyse `Updated`. ID'ler
-sıralı ve tekrarsız yazılır; aynı eşya iki kez kuyruktaysa kilitlenme olmaz.
+Hiçbir satır değişmediyse `Unchanged`, değiştiyse `Updated`. Transaction önce eşyanın
+`types` satırını kilitler; aynı eşya iki kez kuyruktaysa sırayla işlenir,
+kilitlenme olmaz. Tekrarlanan ID bir kez yazılır. `type_id` taşımayan yanıt
+hatadır, satırlar silinmez.
 ESI hatasında hiçbir satır silinmez, çünkü silme başarılı yanıttan sonradır.
 
 ### Tek seferlik işler
