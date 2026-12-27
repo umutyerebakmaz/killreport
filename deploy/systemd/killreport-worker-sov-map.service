@@ -8,12 +8,9 @@ PartOf=killreport.target
 Type=oneshot
 User=killreport
 WorkingDirectory=/var/www/killreport/backend
-Environment=NODE_ENV=production
-Environment=LOG_LEVEL=info
+Environment=NO_COLOR=1
 Environment=USE_REDIS_PUBSUB=true
-ExecStart=/usr/bin/yarn worker:sov:map
-KillSignal=SIGINT
-SuccessExitStatus=130
+ExecStart=/var/www/killreport/backend-rs/bin/killreport-rs worker-sovereignty-map
 TimeoutStopSec=30
 NoNewPrivileges=true
 PrivateTmp=true

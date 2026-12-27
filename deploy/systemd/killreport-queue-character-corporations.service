@@ -8,11 +8,8 @@ PartOf=killreport.target
 Type=oneshot
 User=killreport
 WorkingDirectory=/var/www/killreport/backend
-Environment=NODE_ENV=production
-Environment=LOG_LEVEL=info
-ExecStart=/usr/bin/yarn queue:character-corporations
-KillSignal=SIGINT
-SuccessExitStatus=130
+Environment=NO_COLOR=1
+ExecStart=/var/www/killreport/backend-rs/bin/killreport-rs queue-character-corporations
 TimeoutStopSec=30
 NoNewPrivileges=true
 PrivateTmp=true
