@@ -127,7 +127,7 @@ farklı okur:
 ### Dokümanlar
 
 - `systemd.md`: envanter tabloları, _Enable_ satırı, kapanış ve bellek
-  bölümü ile timer sayısı (18) güncellenir. _Moving a unit to Rust_ bölümü,
+  bölümü ile timer sayısı (yedekle birlikte 19) güncellenir. _Moving a unit to Rust_ bölümü,
   binary kurulumu ve Node'a dönüş yolu olarak yeniden yazılır.
 - İlk kurulumda binary, birimler başlatılmadan **önce** kurulur. Ardından
   `killreport-rs doctor-topology` çalıştırılır: salt okunurdur, `.env`,
