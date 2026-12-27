@@ -1374,12 +1374,14 @@ dependencies = [
  "queue-alliance-corporation-characters",
  "queue-alliance-corporations",
  "queue-alliances",
+ "queue-asteroid-belts",
  "queue-backfill-values",
  "queue-categories",
  "queue-character-corporation-history",
  "queue-character-corporations",
  "queue-character-killmails",
  "queue-characters",
+ "queue-constellations",
  "queue-corporations",
  "queue-dogma-attributes",
  "queue-dogma-effects",
@@ -1392,16 +1394,25 @@ dependencies = [
  "queue-killmail-types",
  "queue-market-history",
  "queue-missing-groups",
+ "queue-moons",
+ "queue-planets",
  "queue-prices",
+ "queue-regions",
+ "queue-solar-systems",
+ "queue-stargates",
+ "queue-stars",
+ "queue-stations",
  "queue-type-dogma",
  "queue-types",
  "queue-zkillboard",
  "update-alliance-counts",
  "worker-alliance-corporations",
  "worker-alliance-snapshots",
+ "worker-asteroid-belts",
  "worker-backfill-values",
  "worker-bloodlines",
  "worker-character-corporation-history",
+ "worker-constellations",
  "worker-corporation-killmails",
  "worker-corporation-snapshots",
  "worker-discord-webhook",
@@ -1417,14 +1428,21 @@ dependencies = [
  "worker-killmail-detail",
  "worker-killmail-items",
  "worker-market-history",
+ "worker-moons",
+ "worker-planets",
  "worker-prices",
  "worker-races",
  "worker-redisq",
+ "worker-regions",
+ "worker-solar-systems",
  "worker-sovereignty-campaigns",
  "worker-sovereignty-correlate",
  "worker-sovereignty-map",
  "worker-sovereignty-snapshot",
  "worker-sovereignty-structures",
+ "worker-stargates",
+ "worker-stars",
+ "worker-stations",
  "worker-system-activity",
  "worker-type-dogma",
  "worker-user-killmails",
@@ -1908,6 +1926,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "queue-asteroid-belts"
+version = "0.1.0"
+dependencies = [
+ "runner",
+ "sqlx",
+ "tokio",
+ "universe-topology",
+]
+
+[[package]]
 name = "queue-backfill-values"
 version = "0.1.0"
 dependencies = [
@@ -1984,6 +2012,18 @@ dependencies = [
  "sqlx",
  "tokio",
  "tracing",
+]
+
+[[package]]
+name = "queue-constellations"
+version = "0.1.0"
+dependencies = [
+ "esi",
+ "runner",
+ "serde_json",
+ "tokio",
+ "universe-topology",
+ "wiremock",
 ]
 
 [[package]]
@@ -2153,6 +2193,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "queue-moons"
+version = "0.1.0"
+dependencies = [
+ "runner",
+ "sqlx",
+ "tokio",
+ "universe-topology",
+]
+
+[[package]]
+name = "queue-planets"
+version = "0.1.0"
+dependencies = [
+ "runner",
+ "sqlx",
+ "tokio",
+ "universe-topology",
+]
+
+[[package]]
 name = "queue-prices"
 version = "0.1.0"
 dependencies = [
@@ -2163,6 +2223,60 @@ dependencies = [
  "sqlx",
  "tokio",
  "tracing",
+]
+
+[[package]]
+name = "queue-regions"
+version = "0.1.0"
+dependencies = [
+ "esi",
+ "runner",
+ "serde_json",
+ "tokio",
+ "universe-topology",
+ "wiremock",
+]
+
+[[package]]
+name = "queue-solar-systems"
+version = "0.1.0"
+dependencies = [
+ "esi",
+ "runner",
+ "serde_json",
+ "tokio",
+ "universe-topology",
+ "wiremock",
+]
+
+[[package]]
+name = "queue-stargates"
+version = "0.1.0"
+dependencies = [
+ "runner",
+ "sqlx",
+ "tokio",
+ "universe-topology",
+]
+
+[[package]]
+name = "queue-stars"
+version = "0.1.0"
+dependencies = [
+ "runner",
+ "sqlx",
+ "tokio",
+ "universe-topology",
+]
+
+[[package]]
+name = "queue-stations"
+version = "0.1.0"
+dependencies = [
+ "runner",
+ "sqlx",
+ "tokio",
+ "universe-topology",
 ]
 
 [[package]]
@@ -3823,6 +3937,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "worker-asteroid-belts"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "esi",
+ "futures-util",
+ "mq",
+ "runner",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "tokio",
+ "tracing",
+ "universe-topology",
+ "wiremock",
+]
+
+[[package]]
 name = "worker-backfill-values"
 version = "0.1.0"
 dependencies = [
@@ -3865,6 +3997,23 @@ dependencies = [
  "serde_json",
  "sqlx",
  "tokio",
+ "wiremock",
+]
+
+[[package]]
+name = "worker-constellations"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "esi",
+ "futures-util",
+ "mq",
+ "runner",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "tokio",
+ "universe-topology",
  "wiremock",
 ]
 
@@ -4109,6 +4258,42 @@ dependencies = [
 ]
 
 [[package]]
+name = "worker-moons"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "esi",
+ "futures-util",
+ "mq",
+ "runner",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "tokio",
+ "tracing",
+ "universe-topology",
+ "wiremock",
+]
+
+[[package]]
+name = "worker-planets"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "esi",
+ "futures-util",
+ "mq",
+ "runner",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "tokio",
+ "tracing",
+ "universe-topology",
+ "wiremock",
+]
+
+[[package]]
 name = "worker-prices"
 version = "0.1.0"
 dependencies = [
@@ -4165,6 +4350,39 @@ dependencies = [
  "sqlx",
  "tokio",
  "tracing",
+ "wiremock",
+]
+
+[[package]]
+name = "worker-regions"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "esi",
+ "futures-util",
+ "mq",
+ "runner",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "tokio",
+ "wiremock",
+]
+
+[[package]]
+name = "worker-solar-systems"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "esi",
+ "futures-util",
+ "mq",
+ "runner",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "tokio",
+ "universe-topology",
  "wiremock",
 ]
 
@@ -4244,6 +4462,60 @@ dependencies = [
  "sqlx",
  "tokio",
  "tracing",
+ "wiremock",
+]
+
+[[package]]
+name = "worker-stargates"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "esi",
+ "futures-util",
+ "mq",
+ "runner",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "tokio",
+ "tracing",
+ "universe-topology",
+ "wiremock",
+]
+
+[[package]]
+name = "worker-stars"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "esi",
+ "futures-util",
+ "mq",
+ "runner",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "tokio",
+ "tracing",
+ "universe-topology",
+ "wiremock",
+]
+
+[[package]]
+name = "worker-stations"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "esi",
+ "futures-util",
+ "mq",
+ "runner",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "tokio",
+ "tracing",
+ "universe-topology",
  "wiremock",
 ]
 

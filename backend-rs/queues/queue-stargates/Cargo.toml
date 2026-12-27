@@ -1,0 +1,22 @@
+[package]
+name = "queue-stargates"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+# The tests are modules of tests/all.rs, listed below.
+autotests = false
+
+[dependencies]
+runner.workspace = true
+sqlx.workspace = true
+tokio.workspace = true
+universe-topology.workspace = true
+
+[dev-dependencies]
+# `#[sqlx::test]` needs the feature even with `migrations = false`; it
+# creates the throwaway databases, it runs no migration.
+sqlx = { workspace = true, features = ["migrate"] }
+
+[[test]]
+name = "all"
+path = "tests/all.rs"

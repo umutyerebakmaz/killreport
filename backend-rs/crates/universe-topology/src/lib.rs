@@ -8,8 +8,10 @@
 
 pub mod cli;
 mod messages;
+mod shared;
 
 pub use messages::{
     bodies, parse, AsteroidBeltMessage, Envelope, MoonMessage, PlanetMessage, StarMessage,
     StargateMessage, StationMessage, TopologyMessage,
 };
+pub use shared::{chain_summary, Position};
