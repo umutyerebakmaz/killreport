@@ -29,6 +29,7 @@ const COMMANDS: &[(&str, Main)] = &[
     ("queue-backfill-values", || {
         report(queue_backfill_values::cli::main)
     }),
+    ("queue-categories", || report(queue_categories::cli::main)),
     ("queue-character-corporation-history", || {
         report(queue_character_corporation_history::cli::main)
     }),
@@ -42,6 +43,13 @@ const COMMANDS: &[(&str, Main)] = &[
     ("queue-corporations", || {
         report(queue_corporations::cli::main)
     }),
+    ("queue-dogma-attributes", || {
+        report(queue_dogma_attributes::cli::main)
+    }),
+    ("queue-dogma-effects", || {
+        report(queue_dogma_effects::cli::main)
+    }),
+    ("queue-item-groups", || report(queue_item_groups::cli::main)),
     ("queue-killmail-alliances", || {
         report(queue_killmail_alliances::cli::main)
     }),
@@ -63,7 +71,11 @@ const COMMANDS: &[(&str, Main)] = &[
     ("queue-market-history", || {
         report(queue_market_history::cli::main)
     }),
+    ("queue-missing-groups", || {
+        report(queue_missing_groups::cli::main)
+    }),
     ("queue-prices", || report(queue_prices::cli::main)),
+    ("queue-type-dogma", || report(queue_type_dogma::cli::main)),
     ("queue-types", || report(queue_types::cli::main)),
     ("queue-zkillboard", || report(queue_zkillboard::cli::main)),
     ("update-alliance-counts", || {
@@ -78,6 +90,7 @@ const COMMANDS: &[(&str, Main)] = &[
     ("worker-backfill-values", || {
         report(worker_backfill_values::cli::main)
     }),
+    ("worker-bloodlines", || report(worker_bloodlines::cli::main)),
     ("worker-character-corporation-history", || {
         report(worker_character_corporation_history::cli::main)
     }),
@@ -90,14 +103,27 @@ const COMMANDS: &[(&str, Main)] = &[
     ("worker-discord-webhook", || {
         report(worker_discord_webhook::cli::main)
     }),
+    ("worker-factions", || report(worker_factions::cli::main)),
     ("worker-info-alliances", || {
         report(worker_info_alliances::cli::main)
+    }),
+    ("worker-info-categories", || {
+        report(worker_info_categories::cli::main)
     }),
     ("worker-info-characters", || {
         report(worker_info_characters::cli::main)
     }),
     ("worker-info-corporations", || {
         report(worker_info_corporations::cli::main)
+    }),
+    ("worker-info-dogma-attributes", || {
+        report(worker_info_dogma_attributes::cli::main)
+    }),
+    ("worker-info-dogma-effects", || {
+        report(worker_info_dogma_effects::cli::main)
+    }),
+    ("worker-info-item-groups", || {
+        report(worker_info_item_groups::cli::main)
     }),
     ("worker-info-types", || report(worker_info_types::cli::main)),
     ("worker-killmail-detail", || {
@@ -110,6 +136,7 @@ const COMMANDS: &[(&str, Main)] = &[
         report(worker_market_history::cli::main)
     }),
     ("worker-prices", || report(worker_prices::cli::main)),
+    ("worker-races", || report(worker_races::cli::main)),
     ("worker-redisq", || report(worker_redisq::cli::main)),
     ("worker-sovereignty-campaigns", || {
         report(worker_sovereignty_campaigns::cli::main)
@@ -129,6 +156,7 @@ const COMMANDS: &[(&str, Main)] = &[
     ("worker-system-activity", || {
         report(worker_system_activity::cli::main)
     }),
+    ("worker-type-dogma", || report(worker_type_dogma::cli::main)),
     ("worker-user-killmails", || {
         report(worker_user_killmails::cli::main)
     }),
