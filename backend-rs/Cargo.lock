@@ -1375,11 +1375,15 @@ dependencies = [
  "queue-alliance-corporations",
  "queue-alliances",
  "queue-backfill-values",
+ "queue-categories",
  "queue-character-corporation-history",
  "queue-character-corporations",
  "queue-character-killmails",
  "queue-characters",
  "queue-corporations",
+ "queue-dogma-attributes",
+ "queue-dogma-effects",
+ "queue-item-groups",
  "queue-killmail-alliances",
  "queue-killmail-characters",
  "queue-killmail-corporations",
@@ -1387,25 +1391,34 @@ dependencies = [
  "queue-killmail-refs",
  "queue-killmail-types",
  "queue-market-history",
+ "queue-missing-groups",
  "queue-prices",
+ "queue-type-dogma",
  "queue-types",
  "queue-zkillboard",
  "update-alliance-counts",
  "worker-alliance-corporations",
  "worker-alliance-snapshots",
  "worker-backfill-values",
+ "worker-bloodlines",
  "worker-character-corporation-history",
  "worker-corporation-killmails",
  "worker-corporation-snapshots",
  "worker-discord-webhook",
+ "worker-factions",
  "worker-info-alliances",
+ "worker-info-categories",
  "worker-info-characters",
  "worker-info-corporations",
+ "worker-info-dogma-attributes",
+ "worker-info-dogma-effects",
+ "worker-info-item-groups",
  "worker-info-types",
  "worker-killmail-detail",
  "worker-killmail-items",
  "worker-market-history",
  "worker-prices",
+ "worker-races",
  "worker-redisq",
  "worker-sovereignty-campaigns",
  "worker-sovereignty-correlate",
@@ -1413,6 +1426,7 @@ dependencies = [
  "worker-sovereignty-snapshot",
  "worker-sovereignty-structures",
  "worker-system-activity",
+ "worker-type-dogma",
  "worker-user-killmails",
  "worker-zkillboard",
 ]
@@ -1909,6 +1923,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "queue-categories"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "esi",
+ "mq",
+ "runner",
+ "serde_json",
+ "tokio",
+ "tracing",
+ "wiremock",
+]
+
+[[package]]
 name = "queue-character-corporation-history"
 version = "0.1.0"
 dependencies = [
@@ -1969,6 +1997,48 @@ dependencies = [
  "sqlx",
  "tokio",
  "tracing",
+]
+
+[[package]]
+name = "queue-dogma-attributes"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "esi",
+ "mq",
+ "runner",
+ "serde_json",
+ "tokio",
+ "tracing",
+ "wiremock",
+]
+
+[[package]]
+name = "queue-dogma-effects"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "esi",
+ "mq",
+ "runner",
+ "serde_json",
+ "tokio",
+ "tracing",
+ "wiremock",
+]
+
+[[package]]
+name = "queue-item-groups"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "esi",
+ "mq",
+ "runner",
+ "serde_json",
+ "tokio",
+ "tracing",
+ "wiremock",
 ]
 
 [[package]]
@@ -2070,7 +2140,33 @@ dependencies = [
 ]
 
 [[package]]
+name = "queue-missing-groups"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "db",
+ "mq",
+ "runner",
+ "sqlx",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "queue-prices"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "db",
+ "mq",
+ "runner",
+ "sqlx",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "queue-type-dogma"
 version = "0.1.0"
 dependencies = [
  "anyhow",
@@ -3722,6 +3818,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "worker-bloodlines"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "chrono",
+ "db",
+ "esi",
+ "runner",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "tokio",
+ "tracing",
+ "wiremock",
+]
+
+[[package]]
 name = "worker-character-corporation-history"
 version = "0.1.0"
 dependencies = [
@@ -3790,6 +3903,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "worker-factions"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "chrono",
+ "db",
+ "esi",
+ "runner",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "tokio",
+ "tracing",
+ "wiremock",
+]
+
+[[package]]
 name = "worker-info-alliances"
 version = "0.1.0"
 dependencies = [
@@ -3799,6 +3929,23 @@ dependencies = [
  "runner",
  "sqlx",
  "tokio",
+]
+
+[[package]]
+name = "worker-info-categories"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "chrono",
+ "esi",
+ "futures-util",
+ "mq",
+ "runner",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "tokio",
+ "wiremock",
 ]
 
 [[package]]
@@ -3823,6 +3970,57 @@ dependencies = [
  "runner",
  "sqlx",
  "tokio",
+]
+
+[[package]]
+name = "worker-info-dogma-attributes"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "chrono",
+ "esi",
+ "futures-util",
+ "mq",
+ "runner",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "tokio",
+ "wiremock",
+]
+
+[[package]]
+name = "worker-info-dogma-effects"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "chrono",
+ "esi",
+ "futures-util",
+ "mq",
+ "runner",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "tokio",
+ "wiremock",
+]
+
+[[package]]
+name = "worker-info-item-groups"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "chrono",
+ "esi",
+ "futures-util",
+ "mq",
+ "runner",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "tokio",
+ "wiremock",
 ]
 
 [[package]]
@@ -3907,6 +4105,23 @@ dependencies = [
  "serde_json",
  "sqlx",
  "tokio",
+ "wiremock",
+]
+
+[[package]]
+name = "worker-races"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "chrono",
+ "db",
+ "esi",
+ "runner",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "tokio",
+ "tracing",
  "wiremock",
 ]
 
@@ -4023,6 +4238,24 @@ dependencies = [
  "chrono",
  "db",
  "esi",
+ "runner",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "tokio",
+ "tracing",
+ "wiremock",
+]
+
+[[package]]
+name = "worker-type-dogma"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "chrono",
+ "esi",
+ "futures-util",
+ "mq",
  "runner",
  "serde",
  "serde_json",
