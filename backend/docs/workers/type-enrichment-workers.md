@@ -8,8 +8,8 @@ This documentation explains the process of enriching EVE Online Types with Dogma
 
 ### Main Tables
 
-- **`dogma_attributes`**: All dogma attribute definitions (~2000 records)
-- **`dogma_effects`**: All dogma effect definitions (~500 records)
+- **`dogma_attributes`**: All dogma attribute definitions (2,938 on 2026-12-27)
+- **`dogma_effects`**: All dogma effect definitions (3,515 on 2026-12-27)
 
 ### Junction Tables
 
@@ -33,6 +33,30 @@ Type: Rifter (Ship)
    └─ { effect_id: 7018, is_default: false }
 ```
 
+## Item Categories, Groups, Races and Factions
+
+The other static item data loads the same way. Categories and groups are a
+queue and a worker; races, bloodlines and factions are one-shot jobs that
+fetch one list, save it and exit.
+
+```bash
+yarn queue:categories:rs && yarn worker:info:categories:rs
+yarn queue:item-groups:rs && yarn worker:info:item-groups:rs   # both list pages
+yarn queue:missing-groups:rs                                   # groups `types` names but we lack
+yarn worker:races:rs
+yarn worker:bloodlines:rs
+yarn worker:factions:rs
+```
+
+A worker keeps running after its queue is empty; stop it with Ctrl+C.
+
+Every command on this page has a Rust version with an `:rs` suffix: same
+queue, same messages, same tables. Both versions update a dogma row that
+already exists, so a re-run picks up what CCP changed.
+
+ESI's dogma routes send a boolean only when it is `true`. An absent
+`published` is stored as `false`, and a `0` is stored as `0`.
+
 ## 🎯 Enrichment Process (Correct Order)
 
 To enrich Type Dogma data, a **3-step process** must be followed. This order is critical due to foreign key constraints.
@@ -44,7 +68,7 @@ Fetches main attribute definitions from ESI and saves them to the `dogma_attribu
 ```bash
 cd backend
 
-# Queue all dogma attributes (~2000 attributes)
+# Queue all dogma attributes
 yarn queue:dogma-attributes
 
 # Separate terminal - start worker
@@ -52,7 +76,7 @@ yarn worker:info:dogma-attributes
 ```
 
 **Duration**: 5-10 minutes
-**Operation**: ~2000 attribute definitions fetched from ESI
+**Operation**: every attribute definitions fetched from ESI
 
 ---
 
@@ -69,7 +93,7 @@ yarn worker:info:dogma-effects
 ```
 
 **Duration**: 5-10 minutes
-**Operation**: ~500 effect definitions fetched from ESI
+**Operation**: every effect definitions fetched from ESI
 
 ---
 
@@ -121,8 +145,8 @@ yarn worker:type-dogma
 // ESI Response: { dogma_attributes: [], dogma_effects: [] }
 ```
 
-**Behavior**: ✅ Skip - transaction not opened
-**Log**: `(skipped)`
+**Behavior**: ✅ The type's old rows, if any, are deleted
+**Log**: `✓ [123] Rifter: 0/0 attrs, 0/0 effects`
 
 ---
 
@@ -177,22 +201,20 @@ yarn worker:type-dogma
 
 - ✅ Atomicity with transactions (all or nothing)
 - ✅ Foreign key validation (warning for missing attributes/effects)
-- ✅ Batch logging (progress every 100 operations)
-- ✅ Delete + Insert strategy (safe for re-sync)
+- ✅ Safe to re-run: every type is refreshed, none is skipped
+- ✅ Node deletes and re-inserts; Rust writes only the rows that changed
 
 **Code Flow**:
 
 ```typescript
 1. Check if Type exists in DB
-2. Check if already synced (skip)
-3. Fetch Type details from ESI (including dogma info)
-4. Skip if no attributes/effects
-5. Start transaction:
+2. Fetch Type details from ESI (including dogma info)
+3. Start transaction:
    a. Delete old records (for re-sync)
    b. Attribute validation (exists in DB?)
    c. Effect validation (exists in DB?)
    d. Insert valid ones
-6. Success log
+4. Success log
 ```
 
 ---
@@ -419,5 +441,5 @@ sudo rabbitmqctl list_queues
 
 ---
 
-**Last Updated**: January 7, 2026
+**Last Updated**: December 27, 2026
 **Version**: 1.0.0

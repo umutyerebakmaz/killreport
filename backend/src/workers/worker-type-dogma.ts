@@ -81,26 +81,6 @@ async function typeDogmaWorker() {
 
           const typeName = typeInfo.name;
 
-          // Check if dogma data already exists for this type
-          const existingDogma = await prismaWorker.typeDogmaAttribute.findFirst(
-            {
-              where: { type_id: typeId },
-            },
-          );
-
-          if (existingDogma) {
-            // Already synced, skip
-            channel.ack(msg);
-            totalSkipped++;
-            totalProcessed++;
-            if (totalProcessed % 100 === 0) {
-              logger.info(
-                `  📊 progress: ${totalProcessed} processed (${totalAdded} synced, ${totalSkipped} skipped)`,
-              );
-            }
-            return;
-          }
-
           // Fetch type details from ESI (includes dogma data)
           const typeData = await TypeService.getTypeInfo(typeId);
 
@@ -108,23 +88,10 @@ async function typeDogmaWorker() {
           const dogmaAttributes = typeData.dogma_attributes || [];
           const dogmaEffects = typeData.dogma_effects || [];
 
-          if (dogmaAttributes.length === 0 && dogmaEffects.length === 0) {
-            // Type has no dogma data, skip
-            channel.ack(msg);
-            totalSkipped++;
-            totalProcessed++;
-            if (totalProcessed % 100 === 0) {
-              logger.info(
-                `  📊 progress: ${totalProcessed} processed (${totalAdded} synced, ${totalSkipped} skipped)`,
-              );
-            }
-            return;
-          }
-
           // Use transaction for atomicity - both succeed or both fail
           const { insertedAttributeCount, insertedEffectCount } =
             await prismaWorker.$transaction(async (tx: any) => {
-              // Delete existing data first
+              // Delete existing data first, also when ESI lists no dogma
               await tx.typeDogmaAttribute.deleteMany({
                 where: { type_id: typeId },
               });

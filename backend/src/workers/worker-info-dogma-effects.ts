@@ -4,7 +4,7 @@
  */
 
 import { config } from '@config/config';
-import { DogmaEffectService } from '@services/dogma';
+import { dogmaEffectRow, DogmaEffectService } from '@services/dogma';
 import logger from '@services/logger';
 import prismaWorker from '@services/prisma-worker';
 import { ensureAllQueuesExist, getRabbitMQChannel } from '@services/rabbitmq';
@@ -61,8 +61,7 @@ async function dogmaEffectInfoWorker() {
       logger.info('⏳ waiting for dogma effects...\n');
 
       let totalProcessed = 0;
-      let totalAdded = 0;
-      let totalSkipped = 0;
+      let totalSaved = 0;
       let totalErrors = 0;
       let lastMessageTime = Date.now();
 
@@ -78,7 +77,7 @@ async function dogmaEffectInfoWorker() {
           logger.info('\n' + '━'.repeat(60));
           logger.info('✅ queue completed!');
           logger.info(
-            `📊 final: ${totalProcessed} processed (${totalAdded} added, ${totalSkipped} skipped, ${totalErrors} errors)`,
+            `📊 final: ${totalProcessed} processed (${totalSaved} saved, ${totalErrors} errors)`,
           );
           logger.info('━'.repeat(60) + '\n');
           logger.info('⏳ waiting for new messages...\n');
@@ -97,47 +96,18 @@ async function dogmaEffectInfoWorker() {
           const effectId = message.entityId;
 
           try {
-            // Check if already exists
-            const existing = await prismaWorker.dogmaEffect.findUnique({
-              where: { id: effectId },
-            });
-
-            // Dogma effects are static data, but we'll fetch to ensure completeness
-            if (existing) {
-              // Effect already exists, skip (dogma effects are static data)
-              channel.ack(msg);
-              totalSkipped++;
-              totalProcessed++;
-              logger.info(
-                `  - [${totalProcessed}] effect ${effectId} (exists)`,
-              );
-              return;
-            }
-
             // Fetch from ESI
             const effectInfo = await DogmaEffectService.getEffectInfo(effectId);
 
-            // Save to database (upsert to prevent race condition)
-            const result = await prismaWorker.dogmaEffect.upsert({
+            // Insert or update: CCP changes these, so a re-run refreshes them
+            const row = dogmaEffectRow(effectInfo);
+            await prismaWorker.dogmaEffect.upsert({
               where: { id: effectId },
-              create: {
-                id: effectId,
-                name: effectInfo.name,
-                display_name: effectInfo.display_name || null,
-                description: effectInfo.description || null,
-                effect_category: effectInfo.effect_category || null,
-                pre_expression: effectInfo.pre_expression || null,
-                post_expression: effectInfo.post_expression || null,
-                icon_id: effectInfo.icon_id || null,
-                published: effectInfo.published ?? true,
-                is_offensive: effectInfo.is_offensive ?? false,
-                is_assistance: effectInfo.is_assistance ?? false,
-                disallow_auto_repeat: effectInfo.disallow_auto_repeat ?? false,
-              },
-              update: {}, // Dogma effects are static data, no updates needed
+              create: { id: effectId, ...row },
+              update: row,
             });
 
-            totalAdded++;
+            totalSaved++;
             channel.ack(msg);
             totalProcessed++;
             logger.info(
@@ -146,7 +116,7 @@ async function dogmaEffectInfoWorker() {
 
             if (totalProcessed % 100 === 0) {
               logger.info(
-                `📊 summary: ${totalProcessed} processed (${totalAdded} added, ${totalSkipped} skipped, ${totalErrors} errors)`,
+                `📊 summary: ${totalProcessed} processed (${totalSaved} saved, ${totalErrors} errors)`,
               );
             }
           } catch (error) {
@@ -161,7 +131,7 @@ async function dogmaEffectInfoWorker() {
 
             if (totalProcessed % 100 === 0) {
               logger.info(
-                `📊 summary: ${totalProcessed} processed (${totalAdded} added, ${totalSkipped} skipped, ${totalErrors} errors)`,
+                `📊 summary: ${totalProcessed} processed (${totalSaved} saved, ${totalErrors} errors)`,
               );
             }
           }
