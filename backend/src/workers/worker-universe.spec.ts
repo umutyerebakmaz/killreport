@@ -16,8 +16,11 @@ const m = vi.hoisted(() => {
   };
   type Confirm = (err: Error | null) => void;
   const sent: { queue: string; body: any; confirm: Confirm }[] = [];
+  const confirmClosers: (() => void)[] = [];
   const confirmChannel = {
-    on: vi.fn(),
+    on: vi.fn((event: string, listener: () => void) => {
+      if (event === 'close') confirmClosers.push(listener);
+    }),
     setMaxListeners: vi.fn(),
     once: vi.fn(),
     removeListener: vi.fn(),
@@ -38,6 +41,7 @@ const m = vi.hoisted(() => {
     consumers,
     channel,
     confirmChannel,
+    confirmClosers,
     sent,
     prisma: {
       region: table(),
@@ -123,6 +127,14 @@ describe('region and constellation workers', () => {
 });
 
 describe('chain workers', () => {
+  it('stops the process when the confirm channel closes', async () => {
+    const exit = vi.spyOn(process, 'exit').mockReturnValue(undefined as never);
+    expect(m.confirmClosers).toHaveLength(2);
+    m.confirmClosers.forEach((close) => close());
+    expect(exit.mock.calls).toEqual([[1], [1]]);
+    exit.mockRestore();
+  });
+
   const system = () => {
     m.getSystemInfo.mockResolvedValue({
       name: 'Jita',

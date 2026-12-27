@@ -92,8 +92,16 @@ async fn writes_publishes_and_enriches(pool: PgPool) {
         handle(&pool, &esi, &publisher).await.unwrap(),
         chained(Row::Unchanged)
     );
-    // One column from the message, then one from ESI.
-    for change in ["orbit_index = 9", "type_id = 1"] {
+    // One column at a time: each has to be enough to trigger the write.
+    for change in [
+        "solar_system_id = 30000140",
+        "orbit_index = 9",
+        "name = NULL",
+        "type_id = NULL",
+        "position_x = NULL",
+        "position_y = NULL",
+        "position_z = NULL",
+    ] {
         execute(&pool, &format!("UPDATE planets SET {change}")).await;
         assert_eq!(
             handle(&pool, &esi, &publisher).await.unwrap(),

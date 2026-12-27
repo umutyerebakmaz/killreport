@@ -88,10 +88,22 @@ async fn inserts_updates_and_leaves_alone(pool: PgPool) {
     let again = handle(&pool, Esi::finds(PATH, &sample()).await).await;
     assert_eq!(again.unwrap(), Outcome::Unchanged);
 
-    execute(&pool, "UPDATE stars SET temperature = 1").await;
-    let updated = handle(&pool, Esi::finds(PATH, &sample()).await).await;
-    assert_eq!(updated.unwrap(), Outcome::Updated);
-    assert_eq!(rows(&pool, "stars").await, [full_row()]);
+    // One column at a time: each has to be enough to trigger the write.
+    for change in [
+        "solar_system_id = 30000140",
+        "name = NULL",
+        "type_id = NULL",
+        "spectral_class = NULL",
+        "temperature = NULL",
+        "radius = NULL",
+        "age = NULL",
+        "luminosity = NULL",
+    ] {
+        execute(&pool, &format!("UPDATE stars SET {change}")).await;
+        let updated = handle(&pool, Esi::finds(PATH, &sample()).await).await;
+        assert_eq!(updated.unwrap(), Outcome::Updated, "{change}");
+        assert_eq!(rows(&pool, "stars").await, [full_row()], "{change}");
+    }
 }
 
 #[sqlx::test(

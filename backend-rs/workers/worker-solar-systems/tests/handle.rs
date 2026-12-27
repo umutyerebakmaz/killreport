@@ -184,6 +184,40 @@ async fn an_unchanged_system_still_publishes(pool: PgPool) {
     assert_eq!(publisher.count(), 12);
 }
 
+#[sqlx::test(
+    migrations = false,
+    fixtures(
+        path = "../../../crates/universe-topology/tests/fixtures",
+        scripts("universe")
+    )
+)]
+async fn any_changed_column_is_refreshed(pool: PgPool) {
+    execute(&pool, SEED).await;
+    let publisher = Recorder::default();
+    let esi = Esi::finds(PATH, &jita()).await;
+    handle(&pool, esi, &publisher).await.unwrap();
+    for change in [
+        "name = 'Old'",
+        "constellation_id = NULL",
+        "security_status = NULL",
+        "security_class = NULL",
+        "star_id = NULL",
+        "position_x = NULL",
+        "position_y = NULL",
+        "position_z = NULL",
+    ] {
+        execute(&pool, &format!("UPDATE solar_systems SET {change}")).await;
+        let esi = Esi::finds(PATH, &jita()).await;
+        let row = Row::Updated;
+        assert_eq!(
+            handle(&pool, esi, &publisher).await.unwrap(),
+            Outcome::Chained { row, queued: 6 },
+            "{change}"
+        );
+        assert_eq!(rows(&pool, "solar_systems").await, [jita_row()]);
+    }
+}
+
 /// `PublisherLost` is what leaves the message unacked for redelivery.
 #[sqlx::test(
     migrations = false,

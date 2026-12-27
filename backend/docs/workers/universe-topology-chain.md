@@ -51,14 +51,16 @@ and a `:rs` command (`yarn worker:planets:rs`). They use the same queues and the
 same messages, so a queue filled by one side can be drained by the other. The
 message types live in
 [`universe-topology`](../../../backend-rs/crates/universe-topology/src/messages.rs).
-Three things differ:
+Four things differ:
 
 - **A row is written only when a value differs.** Otherwise the worker logs it as
   `unchanged`, so the summary line says what CCP really changed.
 - **A name is required.** An answer without one is an error, where the Node
   workers would store NULL over the name.
-- **The workers do not exit.** They print `📊 final` when the queue is drained and
-  wait for more; stop them with Ctrl+C.
+- **A malformed message is parked.** It is retried and then moved to
+  `killreport.parking`, where the Node workers log it and drop it.
+- **The workers do not exit.** They print `📊 final` after five quiet seconds and
+  wait for more; check that the queue is at 0, then stop them with Ctrl+C.
 
 ## Why the chain is hierarchical, not a flat fan-out
 

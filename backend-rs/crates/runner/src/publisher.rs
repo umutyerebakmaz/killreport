@@ -230,6 +230,11 @@ mod tests {
             .await
             .unwrap_err();
         assert!(error.downcast_ref::<PublisherLost>().is_some(), "{error:#}");
+        let error = publisher
+            .publish_bodies(&queue, &[b"1".to_vec()])
+            .await
+            .unwrap_err();
+        assert!(error.downcast_ref::<PublisherLost>().is_some(), "{error:#}");
         let _ = connection.close(200, "test done").await;
     }
 }

@@ -132,7 +132,11 @@ yarn worker:stargates
 
 Every command also exists in Rust: add `:rs` (`yarn worker:solar-systems:rs`).
 The order is the same and the two can be mixed. A Rust worker does **not** end by
-itself: when it prints `📊 final`, stop it with Ctrl+C and start the next one.
+itself. `📊 final` means five quiet seconds, not an empty queue: an ESI brake or a
+message waiting out its 30-second retry prints it too. Stop the worker with
+Ctrl+C once the line is there **and** `workerStatus` shows its queue at 0; if the
+line counts errors, give the retries a minute first. Stopping early loses
+nothing: start the same worker again.
 Re-running the chain over complete data is cheap on the database, because rows
 that did not change are not written.
 
