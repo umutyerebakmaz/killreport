@@ -2,7 +2,10 @@
  * GraphQL Response Cache Plugin Configuration
  */
 
-import { useResponseCache } from '@envelop/response-cache';
+import {
+  defaultBuildResponseCacheKey,
+  useResponseCache,
+} from '@envelop/response-cache';
 import logger from '@services/logger';
 import { redisCache } from '@services/redis-cache';
 import {
@@ -53,6 +56,13 @@ export function createResponseCachePlugin() {
       }
 
       return 'anonymous';
+    },
+
+    // The library's own key is a bare hash, which no pattern can find.
+    // CacheManager clears by this prefix, session and operation name.
+    buildResponseCacheKey: async (params) => {
+      const hash = await defaultBuildResponseCacheKey(params);
+      return `response-cache:${params.sessionId}:${params.operationName || 'anonymous'}:${hash}`;
     },
 
     // Default TTL

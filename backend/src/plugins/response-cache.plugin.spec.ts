@@ -7,7 +7,11 @@ const { useResponseCache, redisCache, logger } = vi.hoisted(() => ({
   logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
 
-vi.mock('@envelop/response-cache', () => ({ useResponseCache }));
+// Only the plugin itself is faked: the key test needs the library's real hash.
+vi.mock('@envelop/response-cache', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@envelop/response-cache')>()),
+  useResponseCache,
+}));
 vi.mock('@services/redis-cache', () => ({ redisCache, default: redisCache }));
 vi.mock('@services/logger', () => ({ default: logger }));
 vi.mock('@config/cache', () => ({
@@ -17,6 +21,7 @@ vi.mock('@config/cache', () => ({
   TTL_PER_SCHEMA_COORDINATE: { 'Query.killmails': 60_000 },
 }));
 
+import type { BuildResponseCacheKeyFunction } from '@envelop/response-cache';
 import { createResponseCachePlugin } from './response-cache.plugin';
 
 type Options = {
@@ -24,6 +29,7 @@ type Options = {
   ttl: number;
   ttlPerSchemaCoordinate: Record<string, number>;
   includeExtensionMetadata: boolean;
+  buildResponseCacheKey: BuildResponseCacheKeyFunction;
   cache: {
     get: (key: string) => Promise<unknown>;
     set: (
@@ -123,6 +129,45 @@ describe('session', () => {
     );
     expect(session(request(undefined))).toBe('anonymous');
     expect(session({})).toBe('anonymous');
+  });
+});
+
+describe('buildResponseCacheKey', () => {
+  const params = {
+    documentString: 'query Killmail($id: ID!) { killmail(id: $id) { id } }',
+    operationName: 'Killmail' as string | undefined,
+    variableValues: { id: '1' },
+    sessionId: 'public',
+    context: {},
+  };
+
+  it('names the session and the operation in front of the hash', async () => {
+    const { buildResponseCacheKey } = pluginOptions();
+
+    expect(await buildResponseCacheKey(params)).toMatch(
+      /^response-cache:public:Killmail:[0-9a-f]{64}$/,
+    );
+  });
+
+  it('gives other variables and other sessions their own key', async () => {
+    const { buildResponseCacheKey } = pluginOptions();
+
+    const keys = await Promise.all([
+      buildResponseCacheKey(params),
+      buildResponseCacheKey({ ...params, variableValues: { id: '2' } }),
+      buildResponseCacheKey({ ...params, sessionId: 'user-a' }),
+      buildResponseCacheKey({ ...params, sessionId: 'user-b' }),
+    ]);
+
+    expect(new Set(keys).size).toBe(4);
+  });
+
+  it('says anonymous when the request names no operation', async () => {
+    const { buildResponseCacheKey } = pluginOptions();
+
+    expect(
+      await buildResponseCacheKey({ ...params, operationName: undefined }),
+    ).toMatch(/^response-cache:public:anonymous:[0-9a-f]{64}$/);
   });
 });
 
