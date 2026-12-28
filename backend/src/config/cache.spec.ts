@@ -20,7 +20,7 @@ describe('TTL_PER_SCHEMA_COORDINATE', () => {
     expect(TTL_PER_SCHEMA_COORDINATE['Query.characterFlags']).toBe(0);
   });
 
-  // The list and the page must agree on a value the backfill has just settled.
+  // The backfill settles a kill's value days after it is saved.
   it('holds a killmail page for five minutes, like the killmail list', () => {
     expect(TTL_PER_SCHEMA_COORDINATE['Query.killmail']).toBe(300_000);
   });

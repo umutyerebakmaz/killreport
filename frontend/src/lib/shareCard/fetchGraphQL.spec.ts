@@ -36,6 +36,7 @@ describe('fetchGraphQL', () => {
     expect(init.method).toBe('POST');
     expect(JSON.parse(init.body)).toEqual({
       query: print(doc),
+      operationName: 'Ping',
       variables: { id: 7 },
     });
     expect(init.next).toEqual({ revalidate: 60 });

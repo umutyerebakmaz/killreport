@@ -1,5 +1,5 @@
 import type { DocumentNode } from 'graphql';
-import { print } from 'graphql';
+import { getOperationAST, print } from 'graphql';
 
 const GRAPHQL_URL =
   process.env.NEXT_PUBLIC_GRAPHQL_URL ?? 'http://localhost:4000/graphql';
@@ -30,7 +30,12 @@ export async function fetchGraphQL<TData, TVars>(
   const res = await fetch(GRAPHQL_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ query: print(doc), variables }),
+    body: JSON.stringify({
+      query: print(doc),
+      // Names the entry in the backend's response cache, so it can be cleared.
+      operationName: getOperationAST(doc)?.name?.value,
+      variables,
+    }),
     next: { revalidate },
     signal: AbortSignal.timeout(SHARE_FETCH_TIMEOUT_MS),
   });

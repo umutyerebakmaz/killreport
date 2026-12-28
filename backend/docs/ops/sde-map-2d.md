@@ -76,30 +76,24 @@ already served the map leaves the old responses in place for up to a year.
 
 The response cache's own `invalidate` hook in
 `backend/src/plugins/response-cache.plugin.ts` cannot help: it looks for keys
-containing `<typename>:<id>`, and the response-cache keys are bare SHA-256
-hashes of the document, variables and session, which contain neither. Nor can
-the keys be recomputed by hand, because they hash the exact document text the
-client sent.
-
-What does identify an entry is its body: every cached map response starts with
-`{"data":{"mapGeometry":` or `{"data":{"mapLabels":`. So walk the keyspace with
-`SCAN` — cursor-based, never blocking the server the way `KEYS` does — and delete
-only the hash-named keys whose body starts that way. Nothing belonging to another
-application, or to another query of this one, is touched. From `backend/`:
+containing `<typename>:<id>`, and a map response's key contains neither. Its key
+is `response-cache:{session}:{operationName}:{hash}`, so the operation name
+identifies it. Walk the keyspace with `SCAN` — cursor-based, never blocking the
+server the way `KEYS` does — and delete only those two operations. From
+`backend/`:
 
 ```bash
 REDIS_URL=$(grep -m1 '^REDIS_URL' .env | cut -d= -f2- | tr -d '"' | tr -d "'")
 
-redis-cli -u "$REDIS_URL" --scan | grep -E '^[0-9a-f]{64}$' | while read -r k; do
-  case "$(redis-cli -u "$REDIS_URL" getrange "$k" 0 22)" in
-    '{"data":{"mapGeometry":'* | '{"data":{"mapLabels":'*)
-      redis-cli -u "$REDIS_URL" del "$k" ;;
-  esac
+for op in MapGeometry MapLabels; do
+  redis-cli -u "$REDIS_URL" --scan --pattern "response-cache:*:$op:*" |
+    while read -r k; do
+      redis-cli -u "$REDIS_URL" del "$k"
+    done
 done
 ```
 
-Replace `del "$k"` with `echo "$k"` first to see what it would remove; locally
-on 2026-10-14 that listed eight keys, all of them map responses. The URL carries
+Replace `del "$k"` with `echo "$k"` first to see what it would remove. The URL carries
 the logical database (`redis://…/1`), so the walk stays inside this checkout's
 database.
 
