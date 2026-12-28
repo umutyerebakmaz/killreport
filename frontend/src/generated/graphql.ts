@@ -509,7 +509,6 @@ export type CacheStats = {
   characterDetailKeys: Scalars['Int']['output'];
   corporationDetailKeys: Scalars['Int']['output'];
   isHealthy: Scalars['Boolean']['output'];
-  killmailDetailKeys: Scalars['Int']['output'];
   memoryUsage: Scalars['String']['output'];
   responseCacheKeys: Scalars['Int']['output'];
   totalKeys: Scalars['Int']['output'];

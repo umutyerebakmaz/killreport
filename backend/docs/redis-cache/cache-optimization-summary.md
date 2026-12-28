@@ -2,19 +2,20 @@
 
 ## Changes Made
 
-### 1. Entity-Level Redis Caching (7 Resolvers)
+### 1. Entity-Level Redis Caching (6 Resolvers)
 
 Added Redis cache to all detail query resolvers with appropriate TTL values:
 
 | Entity      | File                      | Cache TTL  | Reasoning            |
 | ----------- | ------------------------- | ---------- | -------------------- |
-| Killmail    | `killmail.resolver.ts`    | 1 hour     | Immutable data       |
 | Character   | `character.resolver.ts`   | 30 minutes | Updates occasionally |
 | Corporation | `corporation.resolver.ts` | 30 minutes | Updates occasionally |
 | Alliance    | `alliance.resolver.ts`    | 30 minutes | Updates occasionally |
 | Type/Ship   | `type.resolver.ts`        | 24 hours   | Static game data     |
 | Category    | `category.resolver.ts`    | 24 hours   | Static game data     |
 | ItemGroup   | `item-group.resolver.ts`  | 24 hours   | Static game data     |
+
+The killmail page is cached only by the response cache.
 
 **Cache Key Pattern:**
 
@@ -34,7 +35,7 @@ Updated `server.ts` to cache more query types:
 
 **Optimized TTL Values:**
 
-- Killmail details: 1 hour (was 5 minutes)
+- Killmail details: 5 minutes, like the killmails list: the value settles and names arrive after a kill is saved
 - Type/Category/ItemGroup: 1 hour (new)
 - Character/Corp/Alliance details: 30 minutes (new)
 - Killmails list: 5 minutes (unchanged)
@@ -118,7 +119,6 @@ Complete guide covering:
 query {
   cacheStats {
     totalKeys
-    killmailDetailKeys
     characterDetailKeys
     responseCacheKeys
     memoryUsage

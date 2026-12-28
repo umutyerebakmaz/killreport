@@ -515,7 +515,6 @@ export type CacheStats = {
   characterDetailKeys: Scalars['Int']['output'];
   corporationDetailKeys: Scalars['Int']['output'];
   isHealthy: Scalars['Boolean']['output'];
-  killmailDetailKeys: Scalars['Int']['output'];
   memoryUsage: Scalars['String']['output'];
   responseCacheKeys: Scalars['Int']['output'];
   totalKeys: Scalars['Int']['output'];
@@ -4049,7 +4048,6 @@ export type CacheStatsResolvers<ContextType = any, ParentType extends ResolversP
   characterDetailKeys?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   corporationDetailKeys?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   isHealthy?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
-  killmailDetailKeys?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   memoryUsage?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   responseCacheKeys?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   totalKeys?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;

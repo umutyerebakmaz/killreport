@@ -20,6 +20,11 @@ describe('TTL_PER_SCHEMA_COORDINATE', () => {
     expect(TTL_PER_SCHEMA_COORDINATE['Query.characterFlags']).toBe(0);
   });
 
+  // The list and the page must agree on a value the backfill has just settled.
+  it('holds a killmail page for five minutes, like the killmail list', () => {
+    expect(TTL_PER_SCHEMA_COORDINATE['Query.killmail']).toBe(300_000);
+  });
+
   // Login required; the raw battle data cache already holds what it reads.
   it('never caches a battle report preview in the response cache', () => {
     expect(TTL_PER_SCHEMA_COORDINATE['Query.battleReportPreview']).toBe(0);
