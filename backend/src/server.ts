@@ -8,7 +8,6 @@ import path from 'path';
 import { WebSocketServer } from 'ws';
 
 import { VerifiedCharacter } from '@app-types/context';
-import { REDIS_CONFIG } from '@config/cache';
 import { config } from '@config/config';
 import { createCookiesPlugin } from '@plugins/cookies.plugin';
 import { createDepthLimitPlugin } from '@plugins/depth-limit.plugin';
@@ -288,7 +287,7 @@ server.listen(port, async () => {
   logger.info(`❤️  Health Check:       http://localhost:${port}/health`);
   logger.info('─'.repeat(80));
   logger.info(
-    `📡 Subscriptions:      ${USE_REDIS ? `Redis PubSub (${REDIS_CONFIG.url})` : 'In-memory (single instance)'}`,
+    `📡 Subscriptions:      ${USE_REDIS ? 'Redis PubSub' : 'In-memory (single instance)'}`,
   );
   logger.info(`💾 Response Cache:     Enabled (Redis storage)`);
   logger.info(
