@@ -8439,7 +8439,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"mysql2@npm:^3.24.3":
+"mysql2@npm:^3.27.0":
   version: 3.27.0
   resolution: "mysql2@npm:3.27.0"
   dependencies:

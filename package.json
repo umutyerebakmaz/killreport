@@ -30,7 +30,7 @@
     "@typescript-eslint/typescript-estree/minimatch": "^11.0.8",
     "deepmerge-ts": "^8.0.3",
     "effect": "^3.22.1",
-    "mysql2": "^3.24.3"
+    "mysql2": "^3.27.0"
   },
   "lint-staged": {
     "*.{ts,tsx,js,jsx,mjs,cjs,json,md,graphql,yml,yaml,css}": "prettier --write"
