@@ -45,14 +45,3 @@ extend type Query {
   character(id: Int!): Character
   characters(filter: CharacterFilter): CharactersResponse!
 }
-
-extend type Mutation {
-  refreshCharacter(characterId: Int!): RefreshCharacterResult!
-}
-
-type RefreshCharacterResult {
-  success: Boolean!
-  message: String!
-  characterId: Int!
-  queued: Boolean!
-}

@@ -216,20 +216,9 @@ Cache Hit Rate: 70-85%
 
 ### Monitor Cache Statistics
 
-```typescript
-// backend/src/resolvers/cache.resolver.ts
-export const cacheQueries: QueryResolvers = {
-  cacheStats: async () => {
-    const info = await redis.info('stats');
-    const keyspace = await redis.info('keyspace');
-
-    return {
-      hitRate: calculateHitRate(info),
-      memoryUsage: await redis.info('memory'),
-      totalKeys: parseKeyspace(keyspace),
-    };
-  },
-};
+```bash
+redis-cli -u "$REDIS_URL" info stats   # keyspace_hits, keyspace_misses
+redis-cli -u "$REDIS_URL" info memory
 ```
 
 ### PostgreSQL Slow Query Monitoring

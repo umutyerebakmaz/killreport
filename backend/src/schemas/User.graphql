@@ -4,36 +4,3 @@ type User {
   email: String!
   createdAt: String!
 }
-
-input CreateUserInput {
-  name: String!
-  email: String!
-  clientMutationId: String
-}
-
-input UpdateUserInput {
-  id: ID!
-  name: String
-  email: String
-  clientMutationId: String
-}
-
-type CreateUserPayload {
-  user: User
-  clientMutationId: String
-}
-
-type UpdateUserPayload {
-  user: User
-  clientMutationId: String
-}
-
-extend type Query {
-  user(id: ID!): User
-  users: [User!]!
-}
-
-extend type Mutation {
-  createUser(input: CreateUserInput!): CreateUserPayload!
-  updateUser(input: UpdateUserInput!): UpdateUserPayload!
-}

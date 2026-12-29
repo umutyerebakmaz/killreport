@@ -31,23 +31,7 @@ input ConstellationFilter {
   orderBy: ConstellationOrderBy
 }
 
-input StartConstellationSyncInput {
-  clientMutationId: String
-}
-
-type StartConstellationSyncPayload {
-  success: Boolean!
-  message: String
-  clientMutationId: String
-}
-
 extend type Query {
   constellation(id: Int!): Constellation
   constellations(filter: ConstellationFilter): ConstellationsResponse!
-}
-
-extend type Mutation {
-  startConstellationSync(
-    input: StartConstellationSyncInput!
-  ): StartConstellationSyncPayload!
 }

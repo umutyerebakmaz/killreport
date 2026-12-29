@@ -19,21 +19,7 @@ input CategoryFilter {
   published: Boolean
 }
 
-input StartCategorySyncInput {
-  clientMutationId: String
-}
-
-type StartCategorySyncPayload {
-  success: Boolean!
-  message: String
-  clientMutationId: String
-}
-
 extend type Query {
   category(id: Int!): Category
   categories(filter: CategoryFilter): CategoriesResponse!
-}
-
-extend type Mutation {
-  startCategorySync(input: StartCategorySyncInput!): StartCategorySyncPayload!
 }

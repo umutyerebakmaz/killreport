@@ -562,22 +562,6 @@ type Bloodline {
   race: Race!
 }
 
-type CacheOperation {
-  deletedKeys: Int
-  message: String!
-  success: Boolean!
-}
-
-type CacheStats {
-  allianceDetailKeys: Int!
-  characterDetailKeys: Int!
-  corporationDetailKeys: Int!
-  isHealthy: Boolean!
-  memoryUsage: String!
-  responseCacheKeys: Int!
-  totalKeys: Int!
-}
-
 """
 An alliance participating in a sovereignty campaign, with its contest score.
 """
@@ -807,17 +791,6 @@ type CorporationTopTarget {
 type CorporationsResponse {
   items: [Corporation!]!
   pageInfo: PageInfo!
-}
-
-input CreateUserInput {
-  clientMutationId: String
-  email: String!
-  name: String!
-}
-
-type CreateUserPayload {
-  clientMutationId: String
-  user: User
 }
 
 type DiscordWebhook {
@@ -1649,21 +1622,6 @@ enum MostValuableScope {
 type Mutation {
   _empty: String
 
-  """Clear all killmail caches (use after large data updates)"""
-  clearAllKillmailCaches: CacheOperation!
-
-  """Clear cache for a specific alliance"""
-  clearAllianceCache(allianceId: Int!): CacheOperation!
-
-  """Clear cache for a specific character"""
-  clearCharacterCache(characterId: Int!): CacheOperation!
-
-  """Clear cache for a specific corporation"""
-  clearCorporationCache(corporationId: Int!): CacheOperation!
-
-  """Clear cache for a specific killmail"""
-  clearKillmailCache(killmailId: Int!): CacheOperation!
-
   """
   Saves a Battle Report for one to ten time ranges (UTC, all within one
   24-hour window from the earliest start to the latest end, 1 to 5000
@@ -1674,7 +1632,6 @@ type Mutation {
   ranges, an unknown solar system or a kill count outside the limits.
   """
   createBattleReport(ranges: [BattleReportRangeInput!]!): BattleReport!
-  createUser(input: CreateUserInput!): CreateUserPayload!
 
   """
   Deletes a report for good; the killmails it was computed from stay. Only the
@@ -1701,7 +1658,6 @@ type Mutation {
   the ID.
   """
   recordBattleReportView(id: ID!): Boolean!
-  refreshCharacter(characterId: Int!): RefreshCharacterResult!
 
   """Gets a fresh EVE access token using the session cookie"""
   refreshSession: AuthPayload!
@@ -1716,15 +1672,6 @@ type Mutation {
   the chosen time.
   """
   shareIntelReport(text: String!, ttl: IntelReportTtl = ONE_DAY): IntelReport!
-  startAllianceSync(input: StartAllianceSyncInput!): StartAllianceSyncPayload!
-  startCategorySync(input: StartCategorySyncInput!): StartCategorySyncPayload!
-  startConstellationSync(input: StartConstellationSyncInput!): StartConstellationSyncPayload!
-  startDogmaAttributeSync(input: StartDogmaAttributeSyncInput!): StartDogmaAttributeSyncPayload!
-  startDogmaEffectSync(input: StartDogmaEffectSyncInput!): StartDogmaEffectSyncPayload!
-  startItemGroupSync(input: StartItemGroupSyncInput!): StartItemGroupSyncPayload!
-  startRegionSync(input: StartRegionSyncInput!): StartRegionSyncPayload!
-  startTypeDogmaSync(input: StartTypeDogmaSyncInput!): StartTypeDogmaSyncPayload!
-  startTypeSync(input: StartTypeSyncInput!): StartTypeSyncPayload!
 
   """
   Fetches user's killmails from ESI and saves to database
@@ -1747,7 +1694,6 @@ type Mutation {
   report and BAD_USER_INPUT for invalid ranges or teams.
   """
   updateBattleReport(id: ID!, ranges: [BattleReportRangeInput!]!, teams: [[String!]!]): BattleReport!
-  updateUser(input: UpdateUserInput!): UpdateUserPayload!
 }
 
 """Offset-based pagination info (page number + limit)"""
@@ -1823,9 +1769,6 @@ type Query {
   battleReports(page: Int): BattleReportList!
   bloodline(id: Int!): Bloodline
   bloodlines: [Bloodline!]!
-
-  """Cache statistics and memory usage"""
-  cacheStats: CacheStats!
   categories(filter: CategoryFilter): CategoriesResponse!
   category(id: Int!): Category
   character(id: Int!): Character
@@ -2035,8 +1978,6 @@ type Query {
   topSystems(filter: TopFilter): [TopSystem!]!
   type(id: Int!): Type
   types(filter: TypeFilter): TypesResponse!
-  user(id: ID!): User
-  users: [User!]!
 
   """Get current status of all workers and queues"""
   workerStatus: WorkerStatus!
@@ -2104,13 +2045,6 @@ type RedisMetrics {
 
   """Redis uptime in seconds"""
   uptimeInSeconds: Int!
-}
-
-type RefreshCharacterResult {
-  characterId: Int!
-  message: String!
-  queued: Boolean!
-  success: Boolean!
 }
 
 type Region {
@@ -2488,98 +2422,6 @@ type StargateDestination {
   system: SolarSystem
 }
 
-input StartAllianceSyncInput {
-  clientMutationId: String
-}
-
-type StartAllianceSyncPayload {
-  clientMutationId: String
-  message: String
-  success: Boolean!
-}
-
-input StartCategorySyncInput {
-  clientMutationId: String
-}
-
-type StartCategorySyncPayload {
-  clientMutationId: String
-  message: String
-  success: Boolean!
-}
-
-input StartConstellationSyncInput {
-  clientMutationId: String
-}
-
-type StartConstellationSyncPayload {
-  clientMutationId: String
-  message: String
-  success: Boolean!
-}
-
-input StartDogmaAttributeSyncInput {
-  clientMutationId: String
-}
-
-type StartDogmaAttributeSyncPayload {
-  clientMutationId: String
-  message: String
-  success: Boolean!
-}
-
-input StartDogmaEffectSyncInput {
-  clientMutationId: String
-}
-
-type StartDogmaEffectSyncPayload {
-  clientMutationId: String
-  message: String
-  success: Boolean!
-}
-
-input StartItemGroupSyncInput {
-  clientMutationId: String
-}
-
-type StartItemGroupSyncPayload {
-  clientMutationId: String
-  message: String
-  success: Boolean!
-}
-
-input StartRegionSyncInput {
-  clientMutationId: String
-}
-
-type StartRegionSyncPayload {
-  clientMutationId: String
-  message: String
-  success: Boolean!
-}
-
-input StartTypeDogmaSyncInput {
-  clientMutationId: String
-  typeIds: [Int!]
-}
-
-type StartTypeDogmaSyncPayload {
-  clientMutationId: String
-  message: String
-  queuedCount: Int
-  success: Boolean!
-}
-
-input StartTypeSyncInput {
-  clientMutationId: String
-}
-
-type StartTypeSyncPayload {
-  clientMutationId: String
-  message: String
-  success: Boolean!
-}
-
 type Station {
   id: Int!
   maxDockableShipVolume: Float
@@ -2819,18 +2661,6 @@ input TypeFilter {
 type TypesResponse {
   items: [Type!]!
   pageInfo: PageInfo!
-}
-
-input UpdateUserInput {
-  clientMutationId: String
-  email: String
-  id: ID!
-  name: String
-}
-
-type UpdateUserPayload {
-  clientMutationId: String
-  user: User
 }
 
 type User {

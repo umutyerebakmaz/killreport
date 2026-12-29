@@ -67,7 +67,7 @@ yerine geçer:
 
 ```bash
 redis-cli -u "$REDIS_URL" --scan --pattern 'response-cache:*:Killmail:*' \
-  | xargs -r redis-cli -u "$REDIS_URL" del
+  | tr -d '\r' | xargs -r redis-cli -u "$REDIS_URL" del
 ```
 
 **Geri dönmesin diye test.** Şemadaki mutation listesini sabitleyen bir test

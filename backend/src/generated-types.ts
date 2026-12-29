@@ -502,24 +502,6 @@ export type Bloodline = {
   race: Race;
 };
 
-export type CacheOperation = {
-  __typename?: 'CacheOperation';
-  deletedKeys?: Maybe<Scalars['Int']['output']>;
-  message: Scalars['String']['output'];
-  success: Scalars['Boolean']['output'];
-};
-
-export type CacheStats = {
-  __typename?: 'CacheStats';
-  allianceDetailKeys: Scalars['Int']['output'];
-  characterDetailKeys: Scalars['Int']['output'];
-  corporationDetailKeys: Scalars['Int']['output'];
-  isHealthy: Scalars['Boolean']['output'];
-  memoryUsage: Scalars['String']['output'];
-  responseCacheKeys: Scalars['Int']['output'];
-  totalKeys: Scalars['Int']['output'];
-};
-
 /** An alliance participating in a sovereignty campaign, with its contest score. */
 export type CampaignParticipant = {
   __typename?: 'CampaignParticipant';
@@ -771,18 +753,6 @@ export type CorporationsResponse = {
   __typename?: 'CorporationsResponse';
   items: Array<Corporation>;
   pageInfo: PageInfo;
-};
-
-export type CreateUserInput = {
-  clientMutationId?: InputMaybe<Scalars['String']['input']>;
-  email: Scalars['String']['input'];
-  name: Scalars['String']['input'];
-};
-
-export type CreateUserPayload = {
-  __typename?: 'CreateUserPayload';
-  clientMutationId?: Maybe<Scalars['String']['output']>;
-  user?: Maybe<User>;
 };
 
 export type DiscordWebhook = {
@@ -1536,16 +1506,6 @@ export enum MostValuableScope {
 export type Mutation = {
   __typename?: 'Mutation';
   _empty?: Maybe<Scalars['String']['output']>;
-  /** Clear all killmail caches (use after large data updates) */
-  clearAllKillmailCaches: CacheOperation;
-  /** Clear cache for a specific alliance */
-  clearAllianceCache: CacheOperation;
-  /** Clear cache for a specific character */
-  clearCharacterCache: CacheOperation;
-  /** Clear cache for a specific corporation */
-  clearCorporationCache: CacheOperation;
-  /** Clear cache for a specific killmail */
-  clearKillmailCache: CacheOperation;
   /**
    * Saves a Battle Report for one to ten time ranges (UTC, all within one
    * 24-hour window from the earliest start to the latest end, 1 to 5000
@@ -1556,7 +1516,6 @@ export type Mutation = {
    * ranges, an unknown solar system or a kill count outside the limits.
    */
   createBattleReport: BattleReport;
-  createUser: CreateUserPayload;
   /**
    * Deletes a report for good; the killmails it was computed from stay. Only the
    * report's creator may: fails with UNAUTHENTICATED without login, FORBIDDEN
@@ -1579,7 +1538,6 @@ export type Mutation = {
    * the ID.
    */
   recordBattleReportView: Scalars['Boolean']['output'];
-  refreshCharacter: RefreshCharacterResult;
   /** Gets a fresh EVE access token using the session cookie */
   refreshSession: AuthPayload;
   removeDiscordWebhook: Scalars['Boolean']['output'];
@@ -1591,15 +1549,6 @@ export type Mutation = {
    * the chosen time.
    */
   shareIntelReport: IntelReport;
-  startAllianceSync: StartAllianceSyncPayload;
-  startCategorySync: StartCategorySyncPayload;
-  startConstellationSync: StartConstellationSyncPayload;
-  startDogmaAttributeSync: StartDogmaAttributeSyncPayload;
-  startDogmaEffectSync: StartDogmaEffectSyncPayload;
-  startItemGroupSync: StartItemGroupSyncPayload;
-  startRegionSync: StartRegionSyncPayload;
-  startTypeDogmaSync: StartTypeDogmaSyncPayload;
-  startTypeSync: StartTypeSyncPayload;
   /**
    * Fetches user's killmails from ESI and saves to database
    * Requires: Authentication
@@ -1620,37 +1569,11 @@ export type Mutation = {
    * report and BAD_USER_INPUT for invalid ranges or teams.
    */
   updateBattleReport: BattleReport;
-  updateUser: UpdateUserPayload;
-};
-
-
-export type MutationClearAllianceCacheArgs = {
-  allianceId: Scalars['Int']['input'];
-};
-
-
-export type MutationClearCharacterCacheArgs = {
-  characterId: Scalars['Int']['input'];
-};
-
-
-export type MutationClearCorporationCacheArgs = {
-  corporationId: Scalars['Int']['input'];
-};
-
-
-export type MutationClearKillmailCacheArgs = {
-  killmailId: Scalars['Int']['input'];
 };
 
 
 export type MutationCreateBattleReportArgs = {
   ranges: Array<BattleReportRangeInput>;
-};
-
-
-export type MutationCreateUserArgs = {
-  input: CreateUserInput;
 };
 
 
@@ -1666,11 +1589,6 @@ export type MutationLoginArgs = {
 
 export type MutationRecordBattleReportViewArgs = {
   id: Scalars['ID']['input'];
-};
-
-
-export type MutationRefreshCharacterArgs = {
-  characterId: Scalars['Int']['input'];
 };
 
 
@@ -1698,51 +1616,6 @@ export type MutationShareIntelReportArgs = {
 };
 
 
-export type MutationStartAllianceSyncArgs = {
-  input: StartAllianceSyncInput;
-};
-
-
-export type MutationStartCategorySyncArgs = {
-  input: StartCategorySyncInput;
-};
-
-
-export type MutationStartConstellationSyncArgs = {
-  input: StartConstellationSyncInput;
-};
-
-
-export type MutationStartDogmaAttributeSyncArgs = {
-  input: StartDogmaAttributeSyncInput;
-};
-
-
-export type MutationStartDogmaEffectSyncArgs = {
-  input: StartDogmaEffectSyncInput;
-};
-
-
-export type MutationStartItemGroupSyncArgs = {
-  input: StartItemGroupSyncInput;
-};
-
-
-export type MutationStartRegionSyncArgs = {
-  input: StartRegionSyncInput;
-};
-
-
-export type MutationStartTypeDogmaSyncArgs = {
-  input: StartTypeDogmaSyncInput;
-};
-
-
-export type MutationStartTypeSyncArgs = {
-  input: StartTypeSyncInput;
-};
-
-
 export type MutationSyncMyKillmailsArgs = {
   input: SyncMyKillmailsInput;
 };
@@ -1764,11 +1637,6 @@ export type MutationUpdateBattleReportArgs = {
   id: Scalars['ID']['input'];
   ranges: Array<BattleReportRangeInput>;
   teams?: InputMaybe<Array<Array<Scalars['String']['input']>>>;
-};
-
-
-export type MutationUpdateUserArgs = {
-  input: UpdateUserInput;
 };
 
 /** Offset-based pagination info (page number + limit) */
@@ -1841,8 +1709,6 @@ export type Query = {
   battleReports: BattleReportList;
   bloodline?: Maybe<Bloodline>;
   bloodlines: Array<Bloodline>;
-  /** Cache statistics and memory usage */
-  cacheStats: CacheStats;
   categories: CategoriesResponse;
   category?: Maybe<Category>;
   character?: Maybe<Character>;
@@ -1996,8 +1862,6 @@ export type Query = {
   topSystems: Array<TopSystem>;
   type?: Maybe<Type>;
   types: TypesResponse;
-  user?: Maybe<User>;
-  users: Array<User>;
   /** Get current status of all workers and queues */
   workerStatus: WorkerStatus;
 };
@@ -2462,11 +2326,6 @@ export type QueryTypesArgs = {
   filter?: InputMaybe<TypeFilter>;
 };
 
-
-export type QueryUserArgs = {
-  id: Scalars['ID']['input'];
-};
-
 /** A queue's health as read from its counts. */
 export enum QueueHealth {
   Ok = 'OK',
@@ -2519,14 +2378,6 @@ export type RedisMetrics = {
   totalKeys: Scalars['Int']['output'];
   /** Redis uptime in seconds */
   uptimeInSeconds: Scalars['Int']['output'];
-};
-
-export type RefreshCharacterResult = {
-  __typename?: 'RefreshCharacterResult';
-  characterId: Scalars['Int']['output'];
-  message: Scalars['String']['output'];
-  queued: Scalars['Boolean']['output'];
-  success: Scalars['Boolean']['output'];
 };
 
 export type Region = {
@@ -2876,107 +2727,6 @@ export type StargateDestination = {
   system?: Maybe<SolarSystem>;
 };
 
-export type StartAllianceSyncInput = {
-  clientMutationId?: InputMaybe<Scalars['String']['input']>;
-};
-
-export type StartAllianceSyncPayload = {
-  __typename?: 'StartAllianceSyncPayload';
-  clientMutationId?: Maybe<Scalars['String']['output']>;
-  message?: Maybe<Scalars['String']['output']>;
-  success: Scalars['Boolean']['output'];
-};
-
-export type StartCategorySyncInput = {
-  clientMutationId?: InputMaybe<Scalars['String']['input']>;
-};
-
-export type StartCategorySyncPayload = {
-  __typename?: 'StartCategorySyncPayload';
-  clientMutationId?: Maybe<Scalars['String']['output']>;
-  message?: Maybe<Scalars['String']['output']>;
-  success: Scalars['Boolean']['output'];
-};
-
-export type StartConstellationSyncInput = {
-  clientMutationId?: InputMaybe<Scalars['String']['input']>;
-};
-
-export type StartConstellationSyncPayload = {
-  __typename?: 'StartConstellationSyncPayload';
-  clientMutationId?: Maybe<Scalars['String']['output']>;
-  message?: Maybe<Scalars['String']['output']>;
-  success: Scalars['Boolean']['output'];
-};
-
-export type StartDogmaAttributeSyncInput = {
-  clientMutationId?: InputMaybe<Scalars['String']['input']>;
-};
-
-export type StartDogmaAttributeSyncPayload = {
-  __typename?: 'StartDogmaAttributeSyncPayload';
-  clientMutationId?: Maybe<Scalars['String']['output']>;
-  message?: Maybe<Scalars['String']['output']>;
-  success: Scalars['Boolean']['output'];
-};
-
-export type StartDogmaEffectSyncInput = {
-  clientMutationId?: InputMaybe<Scalars['String']['input']>;
-};
-
-export type StartDogmaEffectSyncPayload = {
-  __typename?: 'StartDogmaEffectSyncPayload';
-  clientMutationId?: Maybe<Scalars['String']['output']>;
-  message?: Maybe<Scalars['String']['output']>;
-  success: Scalars['Boolean']['output'];
-};
-
-export type StartItemGroupSyncInput = {
-  clientMutationId?: InputMaybe<Scalars['String']['input']>;
-};
-
-export type StartItemGroupSyncPayload = {
-  __typename?: 'StartItemGroupSyncPayload';
-  clientMutationId?: Maybe<Scalars['String']['output']>;
-  message?: Maybe<Scalars['String']['output']>;
-  success: Scalars['Boolean']['output'];
-};
-
-export type StartRegionSyncInput = {
-  clientMutationId?: InputMaybe<Scalars['String']['input']>;
-};
-
-export type StartRegionSyncPayload = {
-  __typename?: 'StartRegionSyncPayload';
-  clientMutationId?: Maybe<Scalars['String']['output']>;
-  message?: Maybe<Scalars['String']['output']>;
-  success: Scalars['Boolean']['output'];
-};
-
-export type StartTypeDogmaSyncInput = {
-  clientMutationId?: InputMaybe<Scalars['String']['input']>;
-  typeIds?: InputMaybe<Array<Scalars['Int']['input']>>;
-};
-
-export type StartTypeDogmaSyncPayload = {
-  __typename?: 'StartTypeDogmaSyncPayload';
-  clientMutationId?: Maybe<Scalars['String']['output']>;
-  message?: Maybe<Scalars['String']['output']>;
-  queuedCount?: Maybe<Scalars['Int']['output']>;
-  success: Scalars['Boolean']['output'];
-};
-
-export type StartTypeSyncInput = {
-  clientMutationId?: InputMaybe<Scalars['String']['input']>;
-};
-
-export type StartTypeSyncPayload = {
-  __typename?: 'StartTypeSyncPayload';
-  clientMutationId?: Maybe<Scalars['String']['output']>;
-  message?: Maybe<Scalars['String']['output']>;
-  success: Scalars['Boolean']['output'];
-};
-
 export type Station = {
   __typename?: 'Station';
   id: Scalars['Int']['output'];
@@ -3240,19 +2990,6 @@ export type TypesResponse = {
   pageInfo: PageInfo;
 };
 
-export type UpdateUserInput = {
-  clientMutationId?: InputMaybe<Scalars['String']['input']>;
-  email?: InputMaybe<Scalars['String']['input']>;
-  id: Scalars['ID']['input'];
-  name?: InputMaybe<Scalars['String']['input']>;
-};
-
-export type UpdateUserPayload = {
-  __typename?: 'UpdateUserPayload';
-  clientMutationId?: Maybe<Scalars['String']['output']>;
-  user?: Maybe<User>;
-};
-
 export type User = {
   __typename?: 'User';
   createdAt: Scalars['String']['output'];
@@ -3399,8 +3136,6 @@ export type ResolversTypes = {
   BattleReportUnitShip: ResolverTypeWrapper<TeamUnitShipModel>;
   Bloodline: ResolverTypeWrapper<Bloodline>;
   Boolean: ResolverTypeWrapper<Scalars['Boolean']['output']>;
-  CacheOperation: ResolverTypeWrapper<CacheOperation>;
-  CacheStats: ResolverTypeWrapper<CacheStats>;
   CampaignParticipant: ResolverTypeWrapper<CampaignParticipant>;
   CategoriesResponse: ResolverTypeWrapper<CategoriesResponse>;
   Category: ResolverTypeWrapper<Category>;
@@ -3423,8 +3158,6 @@ export type ResolversTypes = {
   CorporationSnapshot: ResolverTypeWrapper<CorporationSnapshot>;
   CorporationTopTarget: ResolverTypeWrapper<CorporationTopTarget>;
   CorporationsResponse: ResolverTypeWrapper<CorporationsResponse>;
-  CreateUserInput: CreateUserInput;
-  CreateUserPayload: ResolverTypeWrapper<CreateUserPayload>;
   DiscordWebhook: ResolverTypeWrapper<DiscordWebhook>;
   DogmaAttribute: ResolverTypeWrapper<DogmaAttribute>;
   DogmaAttributeFilter: DogmaAttributeFilter;
@@ -3496,7 +3229,6 @@ export type ResolversTypes = {
   QueueStatus: ResolverTypeWrapper<QueueStatus>;
   Race: ResolverTypeWrapper<Race>;
   RedisMetrics: ResolverTypeWrapper<RedisMetrics>;
-  RefreshCharacterResult: ResolverTypeWrapper<RefreshCharacterResult>;
   Region: ResolverTypeWrapper<Region>;
   RegionCampaignCount: ResolverTypeWrapper<RegionCampaignCount>;
   RegionFilter: RegionFilter;
@@ -3524,24 +3256,6 @@ export type ResolversTypes = {
   Star: ResolverTypeWrapper<Star>;
   Stargate: ResolverTypeWrapper<Stargate>;
   StargateDestination: ResolverTypeWrapper<StargateDestination>;
-  StartAllianceSyncInput: StartAllianceSyncInput;
-  StartAllianceSyncPayload: ResolverTypeWrapper<StartAllianceSyncPayload>;
-  StartCategorySyncInput: StartCategorySyncInput;
-  StartCategorySyncPayload: ResolverTypeWrapper<StartCategorySyncPayload>;
-  StartConstellationSyncInput: StartConstellationSyncInput;
-  StartConstellationSyncPayload: ResolverTypeWrapper<StartConstellationSyncPayload>;
-  StartDogmaAttributeSyncInput: StartDogmaAttributeSyncInput;
-  StartDogmaAttributeSyncPayload: ResolverTypeWrapper<StartDogmaAttributeSyncPayload>;
-  StartDogmaEffectSyncInput: StartDogmaEffectSyncInput;
-  StartDogmaEffectSyncPayload: ResolverTypeWrapper<StartDogmaEffectSyncPayload>;
-  StartItemGroupSyncInput: StartItemGroupSyncInput;
-  StartItemGroupSyncPayload: ResolverTypeWrapper<StartItemGroupSyncPayload>;
-  StartRegionSyncInput: StartRegionSyncInput;
-  StartRegionSyncPayload: ResolverTypeWrapper<StartRegionSyncPayload>;
-  StartTypeDogmaSyncInput: StartTypeDogmaSyncInput;
-  StartTypeDogmaSyncPayload: ResolverTypeWrapper<StartTypeDogmaSyncPayload>;
-  StartTypeSyncInput: StartTypeSyncInput;
-  StartTypeSyncPayload: ResolverTypeWrapper<StartTypeSyncPayload>;
   Station: ResolverTypeWrapper<Station>;
   String: ResolverTypeWrapper<Scalars['String']['output']>;
   Subscription: ResolverTypeWrapper<Record<PropertyKey, never>>;
@@ -3570,8 +3284,6 @@ export type ResolversTypes = {
   TypeDogmaEffect: ResolverTypeWrapper<TypeDogmaEffect>;
   TypeFilter: TypeFilter;
   TypesResponse: ResolverTypeWrapper<TypesResponse>;
-  UpdateUserInput: UpdateUserInput;
-  UpdateUserPayload: ResolverTypeWrapper<UpdateUserPayload>;
   User: ResolverTypeWrapper<User>;
   Victim: ResolverTypeWrapper<Victim>;
   WorkerStatus: ResolverTypeWrapper<WorkerStatus>;
@@ -3611,8 +3323,6 @@ export type ResolversParentTypes = {
   BattleReportUnitShip: TeamUnitShipModel;
   Bloodline: Bloodline;
   Boolean: Scalars['Boolean']['output'];
-  CacheOperation: CacheOperation;
-  CacheStats: CacheStats;
   CampaignParticipant: CampaignParticipant;
   CategoriesResponse: CategoriesResponse;
   Category: Category;
@@ -3632,8 +3342,6 @@ export type ResolversParentTypes = {
   CorporationSnapshot: CorporationSnapshot;
   CorporationTopTarget: CorporationTopTarget;
   CorporationsResponse: CorporationsResponse;
-  CreateUserInput: CreateUserInput;
-  CreateUserPayload: CreateUserPayload;
   DiscordWebhook: DiscordWebhook;
   DogmaAttribute: DogmaAttribute;
   DogmaAttributeFilter: DogmaAttributeFilter;
@@ -3693,7 +3401,6 @@ export type ResolversParentTypes = {
   QueueStatus: QueueStatus;
   Race: Race;
   RedisMetrics: RedisMetrics;
-  RefreshCharacterResult: RefreshCharacterResult;
   Region: Region;
   RegionCampaignCount: RegionCampaignCount;
   RegionFilter: RegionFilter;
@@ -3717,24 +3424,6 @@ export type ResolversParentTypes = {
   Star: Star;
   Stargate: Stargate;
   StargateDestination: StargateDestination;
-  StartAllianceSyncInput: StartAllianceSyncInput;
-  StartAllianceSyncPayload: StartAllianceSyncPayload;
-  StartCategorySyncInput: StartCategorySyncInput;
-  StartCategorySyncPayload: StartCategorySyncPayload;
-  StartConstellationSyncInput: StartConstellationSyncInput;
-  StartConstellationSyncPayload: StartConstellationSyncPayload;
-  StartDogmaAttributeSyncInput: StartDogmaAttributeSyncInput;
-  StartDogmaAttributeSyncPayload: StartDogmaAttributeSyncPayload;
-  StartDogmaEffectSyncInput: StartDogmaEffectSyncInput;
-  StartDogmaEffectSyncPayload: StartDogmaEffectSyncPayload;
-  StartItemGroupSyncInput: StartItemGroupSyncInput;
-  StartItemGroupSyncPayload: StartItemGroupSyncPayload;
-  StartRegionSyncInput: StartRegionSyncInput;
-  StartRegionSyncPayload: StartRegionSyncPayload;
-  StartTypeDogmaSyncInput: StartTypeDogmaSyncInput;
-  StartTypeDogmaSyncPayload: StartTypeDogmaSyncPayload;
-  StartTypeSyncInput: StartTypeSyncInput;
-  StartTypeSyncPayload: StartTypeSyncPayload;
   Station: Station;
   String: Scalars['String']['output'];
   Subscription: Record<PropertyKey, never>;
@@ -3761,8 +3450,6 @@ export type ResolversParentTypes = {
   TypeDogmaEffect: TypeDogmaEffect;
   TypeFilter: TypeFilter;
   TypesResponse: TypesResponse;
-  UpdateUserInput: UpdateUserInput;
-  UpdateUserPayload: UpdateUserPayload;
   User: User;
   Victim: Victim;
   WorkerStatus: WorkerStatus;
@@ -4037,22 +3724,6 @@ export type BloodlineResolvers<ContextType = any, ParentType extends ResolversPa
   race?: Resolver<ResolversTypes['Race'], ParentType, ContextType>;
 };
 
-export type CacheOperationResolvers<ContextType = any, ParentType extends ResolversParentTypes['CacheOperation'] = ResolversParentTypes['CacheOperation']> = {
-  deletedKeys?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
-  message?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
-  success?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
-};
-
-export type CacheStatsResolvers<ContextType = any, ParentType extends ResolversParentTypes['CacheStats'] = ResolversParentTypes['CacheStats']> = {
-  allianceDetailKeys?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
-  characterDetailKeys?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
-  corporationDetailKeys?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
-  isHealthy?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
-  memoryUsage?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
-  responseCacheKeys?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
-  totalKeys?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
-};
-
 export type CampaignParticipantResolvers<ContextType = any, ParentType extends ResolversParentTypes['CampaignParticipant'] = ResolversParentTypes['CampaignParticipant']> = {
   allianceId?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   allianceName?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
@@ -4179,11 +3850,6 @@ export type CorporationTopTargetResolvers<ContextType = any, ParentType extends 
 export type CorporationsResponseResolvers<ContextType = any, ParentType extends ResolversParentTypes['CorporationsResponse'] = ResolversParentTypes['CorporationsResponse']> = {
   items?: Resolver<Array<ResolversTypes['Corporation']>, ParentType, ContextType>;
   pageInfo?: Resolver<ResolversTypes['PageInfo'], ParentType, ContextType>;
-};
-
-export type CreateUserPayloadResolvers<ContextType = any, ParentType extends ResolversParentTypes['CreateUserPayload'] = ResolversParentTypes['CreateUserPayload']> = {
-  clientMutationId?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
-  user?: Resolver<Maybe<ResolversTypes['User']>, ParentType, ContextType>;
 };
 
 export type DiscordWebhookResolvers<ContextType = any, ParentType extends ResolversParentTypes['DiscordWebhook'] = ResolversParentTypes['DiscordWebhook']> = {
@@ -4587,37 +4253,20 @@ export type MoonResolvers<ContextType = any, ParentType extends ResolversParentT
 
 export type MutationResolvers<ContextType = any, ParentType extends ResolversParentTypes['Mutation'] = ResolversParentTypes['Mutation']> = {
   _empty?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
-  clearAllKillmailCaches?: Resolver<ResolversTypes['CacheOperation'], ParentType, ContextType>;
-  clearAllianceCache?: Resolver<ResolversTypes['CacheOperation'], ParentType, ContextType, RequireFields<MutationClearAllianceCacheArgs, 'allianceId'>>;
-  clearCharacterCache?: Resolver<ResolversTypes['CacheOperation'], ParentType, ContextType, RequireFields<MutationClearCharacterCacheArgs, 'characterId'>>;
-  clearCorporationCache?: Resolver<ResolversTypes['CacheOperation'], ParentType, ContextType, RequireFields<MutationClearCorporationCacheArgs, 'corporationId'>>;
-  clearKillmailCache?: Resolver<ResolversTypes['CacheOperation'], ParentType, ContextType, RequireFields<MutationClearKillmailCacheArgs, 'killmailId'>>;
   createBattleReport?: Resolver<ResolversTypes['BattleReport'], ParentType, ContextType, RequireFields<MutationCreateBattleReportArgs, 'ranges'>>;
-  createUser?: Resolver<ResolversTypes['CreateUserPayload'], ParentType, ContextType, RequireFields<MutationCreateUserArgs, 'input'>>;
   deleteBattleReport?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType, RequireFields<MutationDeleteBattleReportArgs, 'id'>>;
   login?: Resolver<ResolversTypes['AuthUrl'], ParentType, ContextType, Partial<MutationLoginArgs>>;
   logout?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   recordBattleReportView?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType, RequireFields<MutationRecordBattleReportViewArgs, 'id'>>;
-  refreshCharacter?: Resolver<ResolversTypes['RefreshCharacterResult'], ParentType, ContextType, RequireFields<MutationRefreshCharacterArgs, 'characterId'>>;
   refreshSession?: Resolver<ResolversTypes['AuthPayload'], ParentType, ContextType>;
   removeDiscordWebhook?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType, RequireFields<MutationRemoveDiscordWebhookArgs, 'id' | 'type'>>;
   revokeSession?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType, RequireFields<MutationRevokeSessionArgs, 'id'>>;
   setDiscordWebhook?: Resolver<ResolversTypes['DiscordWebhook'], ParentType, ContextType, RequireFields<MutationSetDiscordWebhookArgs, 'id' | 'type' | 'url'>>;
   shareIntelReport?: Resolver<ResolversTypes['IntelReport'], ParentType, ContextType, RequireFields<MutationShareIntelReportArgs, 'text' | 'ttl'>>;
-  startAllianceSync?: Resolver<ResolversTypes['StartAllianceSyncPayload'], ParentType, ContextType, RequireFields<MutationStartAllianceSyncArgs, 'input'>>;
-  startCategorySync?: Resolver<ResolversTypes['StartCategorySyncPayload'], ParentType, ContextType, RequireFields<MutationStartCategorySyncArgs, 'input'>>;
-  startConstellationSync?: Resolver<ResolversTypes['StartConstellationSyncPayload'], ParentType, ContextType, RequireFields<MutationStartConstellationSyncArgs, 'input'>>;
-  startDogmaAttributeSync?: Resolver<ResolversTypes['StartDogmaAttributeSyncPayload'], ParentType, ContextType, RequireFields<MutationStartDogmaAttributeSyncArgs, 'input'>>;
-  startDogmaEffectSync?: Resolver<ResolversTypes['StartDogmaEffectSyncPayload'], ParentType, ContextType, RequireFields<MutationStartDogmaEffectSyncArgs, 'input'>>;
-  startItemGroupSync?: Resolver<ResolversTypes['StartItemGroupSyncPayload'], ParentType, ContextType, RequireFields<MutationStartItemGroupSyncArgs, 'input'>>;
-  startRegionSync?: Resolver<ResolversTypes['StartRegionSyncPayload'], ParentType, ContextType, RequireFields<MutationStartRegionSyncArgs, 'input'>>;
-  startTypeDogmaSync?: Resolver<ResolversTypes['StartTypeDogmaSyncPayload'], ParentType, ContextType, RequireFields<MutationStartTypeDogmaSyncArgs, 'input'>>;
-  startTypeSync?: Resolver<ResolversTypes['StartTypeSyncPayload'], ParentType, ContextType, RequireFields<MutationStartTypeSyncArgs, 'input'>>;
   syncMyKillmails?: Resolver<ResolversTypes['SyncMyKillmailsPayload'], ParentType, ContextType, RequireFields<MutationSyncMyKillmailsArgs, 'input'>>;
   track?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType, RequireFields<MutationTrackArgs, 'id' | 'type'>>;
   untrack?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType, RequireFields<MutationUntrackArgs, 'id' | 'type'>>;
   updateBattleReport?: Resolver<ResolversTypes['BattleReport'], ParentType, ContextType, RequireFields<MutationUpdateBattleReportArgs, 'id' | 'ranges'>>;
-  updateUser?: Resolver<ResolversTypes['UpdateUserPayload'], ParentType, ContextType, RequireFields<MutationUpdateUserArgs, 'input'>>;
 };
 
 export type PageInfoResolvers<ContextType = any, ParentType extends ResolversParentTypes['PageInfo'] = ResolversParentTypes['PageInfo']> = {
@@ -4664,7 +4313,6 @@ export type QueryResolvers<ContextType = any, ParentType extends ResolversParent
   battleReports?: Resolver<ResolversTypes['BattleReportList'], ParentType, ContextType, Partial<QueryBattleReportsArgs>>;
   bloodline?: Resolver<Maybe<ResolversTypes['Bloodline']>, ParentType, ContextType, RequireFields<QueryBloodlineArgs, 'id'>>;
   bloodlines?: Resolver<Array<ResolversTypes['Bloodline']>, ParentType, ContextType>;
-  cacheStats?: Resolver<ResolversTypes['CacheStats'], ParentType, ContextType>;
   categories?: Resolver<ResolversTypes['CategoriesResponse'], ParentType, ContextType, Partial<QueryCategoriesArgs>>;
   category?: Resolver<Maybe<ResolversTypes['Category']>, ParentType, ContextType, RequireFields<QueryCategoryArgs, 'id'>>;
   character?: Resolver<Maybe<ResolversTypes['Character']>, ParentType, ContextType, RequireFields<QueryCharacterArgs, 'id'>>;
@@ -4745,8 +4393,6 @@ export type QueryResolvers<ContextType = any, ParentType extends ResolversParent
   topSystems?: Resolver<Array<ResolversTypes['TopSystem']>, ParentType, ContextType, Partial<QueryTopSystemsArgs>>;
   type?: Resolver<Maybe<ResolversTypes['Type']>, ParentType, ContextType, RequireFields<QueryTypeArgs, 'id'>>;
   types?: Resolver<ResolversTypes['TypesResponse'], ParentType, ContextType, Partial<QueryTypesArgs>>;
-  user?: Resolver<Maybe<ResolversTypes['User']>, ParentType, ContextType, RequireFields<QueryUserArgs, 'id'>>;
-  users?: Resolver<Array<ResolversTypes['User']>, ParentType, ContextType>;
   workerStatus?: Resolver<ResolversTypes['WorkerStatus'], ParentType, ContextType>;
 };
 
@@ -4775,13 +4421,6 @@ export type RedisMetricsResolvers<ContextType = any, ParentType extends Resolver
   totalCommandsProcessed?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   totalKeys?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   uptimeInSeconds?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
-};
-
-export type RefreshCharacterResultResolvers<ContextType = any, ParentType extends ResolversParentTypes['RefreshCharacterResult'] = ResolversParentTypes['RefreshCharacterResult']> = {
-  characterId?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
-  message?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
-  queued?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
-  success?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
 };
 
 export type RegionResolvers<ContextType = any, ParentType extends ResolversParentTypes['Region'] = ResolversParentTypes['Region']> = {
@@ -4992,61 +4631,6 @@ export type StargateDestinationResolvers<ContextType = any, ParentType extends R
   system?: Resolver<Maybe<ResolversTypes['SolarSystem']>, ParentType, ContextType>;
 };
 
-export type StartAllianceSyncPayloadResolvers<ContextType = any, ParentType extends ResolversParentTypes['StartAllianceSyncPayload'] = ResolversParentTypes['StartAllianceSyncPayload']> = {
-  clientMutationId?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
-  message?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
-  success?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
-};
-
-export type StartCategorySyncPayloadResolvers<ContextType = any, ParentType extends ResolversParentTypes['StartCategorySyncPayload'] = ResolversParentTypes['StartCategorySyncPayload']> = {
-  clientMutationId?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
-  message?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
-  success?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
-};
-
-export type StartConstellationSyncPayloadResolvers<ContextType = any, ParentType extends ResolversParentTypes['StartConstellationSyncPayload'] = ResolversParentTypes['StartConstellationSyncPayload']> = {
-  clientMutationId?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
-  message?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
-  success?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
-};
-
-export type StartDogmaAttributeSyncPayloadResolvers<ContextType = any, ParentType extends ResolversParentTypes['StartDogmaAttributeSyncPayload'] = ResolversParentTypes['StartDogmaAttributeSyncPayload']> = {
-  clientMutationId?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
-  message?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
-  success?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
-};
-
-export type StartDogmaEffectSyncPayloadResolvers<ContextType = any, ParentType extends ResolversParentTypes['StartDogmaEffectSyncPayload'] = ResolversParentTypes['StartDogmaEffectSyncPayload']> = {
-  clientMutationId?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
-  message?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
-  success?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
-};
-
-export type StartItemGroupSyncPayloadResolvers<ContextType = any, ParentType extends ResolversParentTypes['StartItemGroupSyncPayload'] = ResolversParentTypes['StartItemGroupSyncPayload']> = {
-  clientMutationId?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
-  message?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
-  success?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
-};
-
-export type StartRegionSyncPayloadResolvers<ContextType = any, ParentType extends ResolversParentTypes['StartRegionSyncPayload'] = ResolversParentTypes['StartRegionSyncPayload']> = {
-  clientMutationId?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
-  message?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
-  success?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
-};
-
-export type StartTypeDogmaSyncPayloadResolvers<ContextType = any, ParentType extends ResolversParentTypes['StartTypeDogmaSyncPayload'] = ResolversParentTypes['StartTypeDogmaSyncPayload']> = {
-  clientMutationId?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
-  message?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
-  queuedCount?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
-  success?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
-};
-
-export type StartTypeSyncPayloadResolvers<ContextType = any, ParentType extends ResolversParentTypes['StartTypeSyncPayload'] = ResolversParentTypes['StartTypeSyncPayload']> = {
-  clientMutationId?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
-  message?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
-  success?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
-};
-
 export type StationResolvers<ContextType = any, ParentType extends ResolversParentTypes['Station'] = ResolversParentTypes['Station']> = {
   id?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   maxDockableShipVolume?: Resolver<Maybe<ResolversTypes['Float']>, ParentType, ContextType>;
@@ -5212,11 +4796,6 @@ export type TypesResponseResolvers<ContextType = any, ParentType extends Resolve
   pageInfo?: Resolver<ResolversTypes['PageInfo'], ParentType, ContextType>;
 };
 
-export type UpdateUserPayloadResolvers<ContextType = any, ParentType extends ResolversParentTypes['UpdateUserPayload'] = ResolversParentTypes['UpdateUserPayload']> = {
-  clientMutationId?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
-  user?: Resolver<Maybe<ResolversTypes['User']>, ParentType, ContextType>;
-};
-
 export type UserResolvers<ContextType = any, ParentType extends ResolversParentTypes['User'] = ResolversParentTypes['User']> = {
   createdAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   email?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
@@ -5274,8 +4853,6 @@ export type Resolvers<ContextType = any> = {
   BattleReportUnit?: BattleReportUnitResolvers<ContextType>;
   BattleReportUnitShip?: BattleReportUnitShipResolvers<ContextType>;
   Bloodline?: BloodlineResolvers<ContextType>;
-  CacheOperation?: CacheOperationResolvers<ContextType>;
-  CacheStats?: CacheStatsResolvers<ContextType>;
   CampaignParticipant?: CampaignParticipantResolvers<ContextType>;
   CategoriesResponse?: CategoriesResponseResolvers<ContextType>;
   Category?: CategoryResolvers<ContextType>;
@@ -5291,7 +4868,6 @@ export type Resolvers<ContextType = any> = {
   CorporationSnapshot?: CorporationSnapshotResolvers<ContextType>;
   CorporationTopTarget?: CorporationTopTargetResolvers<ContextType>;
   CorporationsResponse?: CorporationsResponseResolvers<ContextType>;
-  CreateUserPayload?: CreateUserPayloadResolvers<ContextType>;
   DiscordWebhook?: DiscordWebhookResolvers<ContextType>;
   DogmaAttribute?: DogmaAttributeResolvers<ContextType>;
   DogmaAttributesResponse?: DogmaAttributesResponseResolvers<ContextType>;
@@ -5344,7 +4920,6 @@ export type Resolvers<ContextType = any> = {
   QueueStatus?: QueueStatusResolvers<ContextType>;
   Race?: RaceResolvers<ContextType>;
   RedisMetrics?: RedisMetricsResolvers<ContextType>;
-  RefreshCharacterResult?: RefreshCharacterResultResolvers<ContextType>;
   Region?: RegionResolvers<ContextType>;
   RegionCampaignCount?: RegionCampaignCountResolvers<ContextType>;
   RegionsResponse?: RegionsResponseResolvers<ContextType>;
@@ -5366,15 +4941,6 @@ export type Resolvers<ContextType = any> = {
   Star?: StarResolvers<ContextType>;
   Stargate?: StargateResolvers<ContextType>;
   StargateDestination?: StargateDestinationResolvers<ContextType>;
-  StartAllianceSyncPayload?: StartAllianceSyncPayloadResolvers<ContextType>;
-  StartCategorySyncPayload?: StartCategorySyncPayloadResolvers<ContextType>;
-  StartConstellationSyncPayload?: StartConstellationSyncPayloadResolvers<ContextType>;
-  StartDogmaAttributeSyncPayload?: StartDogmaAttributeSyncPayloadResolvers<ContextType>;
-  StartDogmaEffectSyncPayload?: StartDogmaEffectSyncPayloadResolvers<ContextType>;
-  StartItemGroupSyncPayload?: StartItemGroupSyncPayloadResolvers<ContextType>;
-  StartRegionSyncPayload?: StartRegionSyncPayloadResolvers<ContextType>;
-  StartTypeDogmaSyncPayload?: StartTypeDogmaSyncPayloadResolvers<ContextType>;
-  StartTypeSyncPayload?: StartTypeSyncPayloadResolvers<ContextType>;
   Station?: StationResolvers<ContextType>;
   Subscription?: SubscriptionResolvers<ContextType>;
   SyncMyKillmailsPayload?: SyncMyKillmailsPayloadResolvers<ContextType>;
@@ -5396,7 +4962,6 @@ export type Resolvers<ContextType = any> = {
   TypeDogmaAttribute?: TypeDogmaAttributeResolvers<ContextType>;
   TypeDogmaEffect?: TypeDogmaEffectResolvers<ContextType>;
   TypesResponse?: TypesResponseResolvers<ContextType>;
-  UpdateUserPayload?: UpdateUserPayloadResolvers<ContextType>;
   User?: UserResolvers<ContextType>;
   Victim?: VictimResolvers<ContextType>;
   WorkerStatus?: WorkerStatusResolvers<ContextType>;

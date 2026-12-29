@@ -30,21 +30,7 @@ type AlliancesResponse {
   pageInfo: PageInfo!
 }
 
-input StartAllianceSyncInput {
-  clientMutationId: String
-}
-
-type StartAllianceSyncPayload {
-  success: Boolean!
-  message: String
-  clientMutationId: String
-}
-
 extend type Query {
   alliance(id: Int!): Alliance
   alliances(filter: AllianceFilter): AlliancesResponse!
-}
-
-extend type Mutation {
-  startAllianceSync(input: StartAllianceSyncInput!): StartAllianceSyncPayload!
 }

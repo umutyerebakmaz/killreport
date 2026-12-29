@@ -25,23 +25,7 @@ input DogmaAttributeFilter {
   published: Boolean
 }
 
-input StartDogmaAttributeSyncInput {
-  clientMutationId: String
-}
-
-type StartDogmaAttributeSyncPayload {
-  success: Boolean!
-  message: String
-  clientMutationId: String
-}
-
 extend type Query {
   dogmaAttribute(id: Int!): DogmaAttribute
   dogmaAttributes(filter: DogmaAttributeFilter): DogmaAttributesResponse!
-}
-
-extend type Mutation {
-  startDogmaAttributeSync(
-    input: StartDogmaAttributeSyncInput!
-  ): StartDogmaAttributeSyncPayload!
 }
