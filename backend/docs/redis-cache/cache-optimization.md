@@ -15,8 +15,8 @@ KillReport uses a multi-layer caching strategy to optimize GraphQL query perform
 Direct caching of individual entities in resolver functions:
 
 ```typescript
-// Example from killmail.resolver.ts
-const cacheKey = `killmail:detail:${id}`;
+// Example from the character query resolver
+const cacheKey = `character:detail:${id}`;
 const cached = await redis.get(cacheKey);
 if (cached) return JSON.parse(cached);
 
@@ -27,7 +27,6 @@ await redis.setex(cacheKey, 3600, JSON.stringify(result));
 
 **Cached Entities:**
 
-- ✅ Killmail details (1 hour TTL)
 - ✅ Character details (30 min TTL)
 - ✅ Corporation details (30 min TTL)
 - ✅ Alliance details (30 min TTL)
@@ -43,7 +42,6 @@ entity_type:detail:id
 
 Examples:
 
-- `killmail:detail:123456`
 - `character:detail:365974960`
 - `corporation:detail:98388312`
 
@@ -66,6 +64,19 @@ useResponseCache({
 });
 ```
 
+**Cache Key Pattern:**
+
+```text
+response-cache:{session}:{operationName}:{hash}
+```
+
+`session` is `public`, `anonymous` or a hash of the user's token;
+`operationName` is `anonymous` when the request names none. `hash` covers the
+query text, the variables and the session. `CacheManager` clears by this
+prefix.
+
+The killmail page is cached only here, not at the entity level.
+
 **Public Queries (Cached for All Users):**
 
 - List queries: `Alliances`, `Corporations`, `Characters`, `Killmails`
@@ -74,13 +85,13 @@ useResponseCache({
 
 **Cache TTL by Query Type:**
 
-| Query Type                     | TTL    | Reason                          |
-| ------------------------------ | ------ | ------------------------------- |
-| Killmail detail                | 1 hour | Never changes                   |
-| Type/Category/ItemGroup        | 1 hour | Rarely changes                  |
-| Character/Corp/Alliance detail | 30 min | Updates occasionally            |
-| Killmails list                 | 5 min  | New killmails arrive frequently |
-| Other public queries           | 2 min  | General safety                  |
+| Query Type                     | TTL    | Reason                                                   |
+| ------------------------------ | ------ | -------------------------------------------------------- |
+| Killmail detail                | 5 min  | Its value settles and its names arrive after it is saved |
+| Type/Category/ItemGroup        | 1 hour | Rarely changes                                           |
+| Character/Corp/Alliance detail | 30 min | Updates occasionally                                     |
+| Killmails list                 | 5 min  | New killmails arrive frequently                          |
+| Other public queries           | 2 min  | General safety                                           |
 
 ### 3. DataLoader (In-Memory)
 
@@ -111,7 +122,6 @@ Get cache statistics:
 query {
   cacheStats {
     totalKeys
-    killmailDetailKeys
     characterDetailKeys
     corporationDetailKeys
     allianceDetailKeys
@@ -168,7 +178,7 @@ await CacheManager.clearKillmail(123456);
 await CacheManager.clearCharacter(365974960);
 
 // Clear by pattern
-await CacheManager.clearPattern('killmail:detail:*');
+await CacheManager.clearPattern('character:detail:*');
 
 // Get statistics
 const stats = await CacheManager.getStats();
@@ -279,7 +289,7 @@ DBSIZE
 RANDOMKEY
 
 # Get keys by pattern
-KEYS killmail:detail:*
+KEYS response-cache:*:Killmail:*
 ```
 
 ### Application Metrics
@@ -294,7 +304,7 @@ Monitor in your APM tool:
 ## Best Practices
 
 1. **Always use DataLoaders in field resolvers** - Prevents N+1 queries
-2. **Cache immutable data longer** - Killmails never change, cache for hours
+2. **Cache immutable data longer** - Static game data (types, regions) never changes
 3. **Cache mutable data shorter** - Characters/corps update, cache for minutes
 4. **Monitor memory usage** - Set appropriate Redis maxmemory
 5. **Invalidate on mutations** - Clear cache when data changes

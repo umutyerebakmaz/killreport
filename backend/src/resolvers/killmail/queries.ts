@@ -37,15 +37,7 @@ function lossOf(
  */
 export const killmailQueries: QueryResolvers = {
   killmail: async (_, { id }) => {
-    const cacheKey = `killmail:detail:${id}`;
-
-    // Check cache first
-    const cached = await redis.get(cacheKey);
-
-    if (cached) {
-      return JSON.parse(cached);
-    }
-
+    // Not cached here: the response cache already holds the whole page.
     const killmail = await prisma.killmail.findUnique({
       where: { killmail_id: Number(id) },
       select: {
@@ -65,7 +57,7 @@ export const killmailQueries: QueryResolvers = {
     if (!killmail) return null;
 
     // Field resolvers will handle victim, attackers, items via DataLoaders
-    const result = {
+    return {
       id: killmail.killmail_id.toString(),
       killmailHash: killmail.killmail_hash,
       killmailTime: killmail.killmail_time.toISOString(),
@@ -78,11 +70,6 @@ export const killmailQueries: QueryResolvers = {
       attackerCount: killmail.attacker_count ?? 0,
       isWarRelated: killmail.is_war_related,
     } as any;
-
-    // Cache using centralized config (90 days - killmails never change)
-    const cacheDurationSeconds = Math.floor(CACHE_TTL.KILLMAIL_DETAIL / 1000);
-    await redis.setex(cacheKey, cacheDurationSeconds, JSON.stringify(result));
-    return result;
   },
 
   killmails: async (_, args) => {

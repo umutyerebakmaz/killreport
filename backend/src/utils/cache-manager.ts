@@ -33,8 +33,8 @@ export class CacheManager {
    */
   static async clearKillmail(killmailId: number): Promise<void> {
     await Promise.all([
-      redis.del(`killmail:detail:${killmailId}`),
       this.clearPattern(`response-cache:*:Killmail:*`),
+      this.clearPattern(`response-cache:*:ShareKillmail:*`),
       this.clearPattern(`response-cache:*:Killmails:*`),
       this.clearPattern(`killmails:list:*`), // Clear killmails list cache
       this.clearPattern(`killmails:dateCounts:*`), // Clear date counts cache
@@ -83,11 +83,11 @@ export class CacheManager {
    */
   static async clearAllKillmails(): Promise<void> {
     await Promise.all([
-      this.clearPattern('killmail:detail:*'),
       this.clearPattern('killmails:list:*'), // Clear killmails list cache
       this.clearPattern('killmails:dateCounts:*'), // Clear date counts cache
       this.clearPattern('killmails:mostvaluable:*'), // Clear most-valuable carousel cache
       this.clearPattern('response-cache:*:Killmail*'),
+      this.clearPattern('response-cache:*:ShareKillmail:*'),
       this.clearPattern('response-cache:*:MostValuableKillmails*'),
     ]);
     logger.info('cleared all killmail caches');
@@ -98,7 +98,6 @@ export class CacheManager {
    */
   static async getStats(): Promise<{
     totalKeys: number;
-    killmailDetailKeys: number;
     characterDetailKeys: number;
     corporationDetailKeys: number;
     allianceDetailKeys: number;
@@ -106,14 +105,12 @@ export class CacheManager {
   }> {
     const [
       allKeys,
-      killmailKeys,
       characterKeys,
       corporationKeys,
       allianceKeys,
       responseCacheKeys,
     ] = await Promise.all([
       redis.keys('*'),
-      redis.keys('killmail:detail:*'),
       redis.keys('character:detail:*'),
       redis.keys('corporation:detail:*'),
       redis.keys('alliance:detail:*'),
@@ -122,7 +119,6 @@ export class CacheManager {
 
     return {
       totalKeys: allKeys.length,
-      killmailDetailKeys: killmailKeys.length,
       characterDetailKeys: characterKeys.length,
       corporationDetailKeys: corporationKeys.length,
       allianceDetailKeys: allianceKeys.length,

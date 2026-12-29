@@ -573,7 +573,6 @@ type CacheStats {
   characterDetailKeys: Int!
   corporationDetailKeys: Int!
   isHealthy: Boolean!
-  killmailDetailKeys: Int!
   memoryUsage: String!
   responseCacheKeys: Int!
   totalKeys: Int!

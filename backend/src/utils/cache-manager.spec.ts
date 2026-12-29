@@ -60,21 +60,10 @@ describe('clearPattern', () => {
 });
 
 /**
- * The four entity helpers share a shape: delete the detail key outright, then
+ * The three entity helpers share a shape: delete the detail key outright, then
  * clear the response-cache patterns for the singular and plural operations.
  */
 const ENTITY_CLEARERS = [
-  {
-    name: 'clearKillmail',
-    run: (id: number) => CacheManager.clearKillmail(id),
-    detailKey: 'killmail:detail:7',
-    patterns: [
-      'response-cache:*:Killmail:*',
-      'response-cache:*:Killmails:*',
-      'killmails:list:*',
-      'killmails:dateCounts:*',
-    ],
-  },
   {
     name: 'clearCharacter',
     run: (id: number) => CacheManager.clearCharacter(id),
@@ -110,16 +99,31 @@ describe.each(ENTITY_CLEARERS)(
   },
 );
 
+describe('clearKillmail', () => {
+  it('clears the page, its share card and the lists; there is no detail key', async () => {
+    await CacheManager.clearKillmail(7);
+
+    expect(redisMock.del).not.toHaveBeenCalled();
+    expect(patterns()).toEqual([
+      'response-cache:*:Killmail:*',
+      'response-cache:*:ShareKillmail:*',
+      'response-cache:*:Killmails:*',
+      'killmails:list:*',
+      'killmails:dateCounts:*',
+    ]);
+  });
+});
+
 describe('clearAllKillmails', () => {
   it('clears every killmail-related pattern, the carousel included', async () => {
     await CacheManager.clearAllKillmails();
 
     expect(patterns()).toEqual([
-      'killmail:detail:*',
       'killmails:list:*',
       'killmails:dateCounts:*',
       'killmails:mostvaluable:*',
       'response-cache:*:Killmail*',
+      'response-cache:*:ShareKillmail:*',
       'response-cache:*:MostValuableKillmails*',
     ]);
   });
@@ -129,7 +133,6 @@ describe('getStats', () => {
   it('counts the keys behind each prefix', async () => {
     const byPattern: Record<string, string[]> = {
       '*': ['a', 'b', 'c', 'd', 'e'],
-      'killmail:detail:*': ['a', 'b'],
       'character:detail:*': ['c'],
       'corporation:detail:*': [],
       'alliance:detail:*': ['d'],
@@ -141,7 +144,6 @@ describe('getStats', () => {
 
     await expect(CacheManager.getStats()).resolves.toEqual({
       totalKeys: 5,
-      killmailDetailKeys: 2,
       characterDetailKeys: 1,
       corporationDetailKeys: 0,
       allianceDetailKeys: 1,

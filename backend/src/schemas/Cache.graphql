@@ -1,6 +1,5 @@
 type CacheStats {
   totalKeys: Int!
-  killmailDetailKeys: Int!
   characterDetailKeys: Int!
   corporationDetailKeys: Int!
   allianceDetailKeys: Int!

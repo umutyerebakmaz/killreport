@@ -8,8 +8,9 @@ import { config } from '@config/config';
  * Cache TTL values in milliseconds
  */
 export const CACHE_TTL = {
-  /** Killmail details never change */
-  KILLMAIL_DETAIL: 7776000_000, // 90 days
+  /** Killmail page: the kill never changes, but its value settles days later
+   *  and names arrive after it is saved. Same response-cache TTL as the list. */
+  KILLMAIL_DETAIL: 300_000, // 5 minutes
 
   /** Static game data (types, categories, groups, dogma attributes) - never changes */
   STATIC_GAME_DATA: 31536000_000, // 365 days (1 year)
