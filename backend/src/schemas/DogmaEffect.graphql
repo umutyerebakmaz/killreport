@@ -28,23 +28,7 @@ input DogmaEffectFilter {
   effect_category: Int
 }
 
-input StartDogmaEffectSyncInput {
-  clientMutationId: String
-}
-
-type StartDogmaEffectSyncPayload {
-  success: Boolean!
-  message: String
-  clientMutationId: String
-}
-
 extend type Query {
   dogmaEffect(id: Int!): DogmaEffect
   dogmaEffects(filter: DogmaEffectFilter): DogmaEffectsResponse!
-}
-
-extend type Mutation {
-  startDogmaEffectSync(
-    input: StartDogmaEffectSyncInput!
-  ): StartDogmaEffectSyncPayload!
 }

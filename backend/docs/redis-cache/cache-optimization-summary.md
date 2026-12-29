@@ -47,32 +47,9 @@ Created new files:
 
 #### `utils/cache-manager.ts`
 
-Utility class for programmatic cache management:
-
-- `clearPattern()` - Clear keys by pattern
-- `clearKillmail()` - Clear specific killmail cache
-- `clearCharacter()` - Clear specific character cache
-- `clearCorporation()` - Clear specific corporation cache
-- `clearAlliance()` - Clear specific alliance cache
-- `clearAllKillmails()` - Bulk clear after sync
-- `getStats()` - Get cache statistics
-- `healthCheck()` - Redis health check
-- `getMemoryUsage()` - Redis memory usage
-
-#### `schemas/cache.graphql`
-
-New GraphQL schema for cache operations:
-
-- `Query.cacheStats` - Get cache statistics
-- `Mutation.clearKillmailCache` - Clear killmail cache
-- `Mutation.clearCharacterCache` - Clear character cache
-- `Mutation.clearCorporationCache` - Clear corporation cache
-- `Mutation.clearAllianceCache` - Clear alliance cache
-- `Mutation.clearAllKillmailCaches` - Bulk clear
-
-#### `resolvers/cache.resolver.ts`
-
-GraphQL resolver implementation for cache queries and mutations.
+Reads Redis metrics for the workers page. The helpers, the `cacheStats` query and
+the mutations that cleared the cache were removed: anyone could call them. See
+[Clearing by hand](cache-optimization.md#clearing-by-hand).
 
 ### 4. Documentation
 
@@ -114,17 +91,8 @@ Complete guide covering:
 
 ### 1. Verify Cache is Working
 
-```graphql
-# Query cache stats
-query {
-  cacheStats {
-    totalKeys
-    characterDetailKeys
-    responseCacheKeys
-    memoryUsage
-    isHealthy
-  }
-}
+```bash
+redis-cli -u "$REDIS_URL" --scan --pattern 'response-cache:*' | head
 ```
 
 ### 2. Performance Testing
@@ -143,16 +111,10 @@ time curl -X POST http://localhost:4000/graphql \
 
 ### 3. Cache Invalidation Testing
 
-```graphql
-# Clear cache
-mutation {
-  clearKillmailCache(killmailId: 123456) {
-    success
-    message
-  }
-}
+Clear the killmail page [by hand](cache-optimization.md#clearing-by-hand), then:
 
-# Query again (should be slower - cache miss)
+```graphql
+# Should be slower: a cache miss
 query {
   killmail(id: "123456") {
     id

@@ -65,36 +65,7 @@ input TypeFilter {
   published: Boolean
 }
 
-input StartTypeSyncInput {
-  clientMutationId: String
-}
-
-type StartTypeSyncPayload {
-  success: Boolean!
-  message: String
-  clientMutationId: String
-}
-
-input StartTypeDogmaSyncInput {
-  clientMutationId: String
-  typeIds: [Int!] # Optional: Specific type IDs to sync. If empty, sync all types
-}
-
-type StartTypeDogmaSyncPayload {
-  success: Boolean!
-  message: String
-  queuedCount: Int
-  clientMutationId: String
-}
-
 extend type Query {
   type(id: Int!): Type
   types(filter: TypeFilter): TypesResponse!
-}
-
-extend type Mutation {
-  startTypeSync(input: StartTypeSyncInput!): StartTypeSyncPayload!
-  startTypeDogmaSync(
-    input: StartTypeDogmaSyncInput!
-  ): StartTypeDogmaSyncPayload!
 }

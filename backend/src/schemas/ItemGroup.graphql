@@ -25,19 +25,3 @@ extend type Query {
   itemGroup(id: Int!): ItemGroup
   itemGroups(filter: ItemGroupFilter): ItemGroupsResponse!
 }
-
-extend type Mutation {
-  startItemGroupSync(
-    input: StartItemGroupSyncInput!
-  ): StartItemGroupSyncPayload!
-}
-
-input StartItemGroupSyncInput {
-  clientMutationId: String
-}
-
-type StartItemGroupSyncPayload {
-  success: Boolean!
-  message: String
-  clientMutationId: String
-}

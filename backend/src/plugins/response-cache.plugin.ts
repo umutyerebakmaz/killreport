@@ -59,7 +59,7 @@ export function createResponseCachePlugin() {
     },
 
     // The library's own key is a bare hash, which no pattern can find.
-    // CacheManager clears by this prefix, session and operation name.
+    // Clearing by hand (redis-cli) matches on session and operation name.
     buildResponseCacheKey: async (params) => {
       const hash = await defaultBuildResponseCacheKey(params);
       return `response-cache:${params.sessionId}:${params.operationName || 'anonymous'}:${hash}`;

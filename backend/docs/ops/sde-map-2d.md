@@ -86,7 +86,7 @@ server the way `KEYS` does — and delete only those two operations. From
 REDIS_URL=$(grep -m1 '^REDIS_URL' .env | cut -d= -f2- | tr -d '"' | tr -d "'")
 
 for op in MapGeometry MapLabels; do
-  redis-cli -u "$REDIS_URL" --scan --pattern "response-cache:*:$op:*" |
+  redis-cli -u "$REDIS_URL" --scan --pattern "response-cache:*:$op:*" | tr -d '\r' |
     while read -r k; do
       redis-cli -u "$REDIS_URL" del "$k"
     done

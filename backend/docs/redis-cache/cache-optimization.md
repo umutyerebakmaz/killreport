@@ -72,8 +72,8 @@ response-cache:{session}:{operationName}:{hash}
 
 `session` is `public`, `anonymous` or a hash of the user's token;
 `operationName` is `anonymous` when the request names none. `hash` covers the
-query text, the variables and the session. `CacheManager` clears by this
-prefix.
+query text, the variables and the session. Clearing by hand
+matches on this prefix.
 
 The killmail page is cached only here, not at the entity level.
 
@@ -114,81 +114,31 @@ export const createDataLoaders = () => ({
 
 ## Cache Management
 
-### GraphQL Queries
+Redis metrics (memory, key count, clients) are on the workers page. The API has
+no query or mutation for the cache: those were open to anyone and were removed.
 
-Get cache statistics:
+### Clearing by hand
 
-```graphql
-query {
-  cacheStats {
-    totalKeys
-    characterDetailKeys
-    corporationDetailKeys
-    allianceDetailKeys
-    responseCacheKeys
-    memoryUsage
-    isHealthy
-  }
-}
+Run on the machine that can reach Redis. The pattern is a key prefix; for the
+killmail page:
+
+```bash
+redis-cli -u "$REDIS_URL" --scan --pattern 'response-cache:*:Killmail:*' \
+  | tr -d '\r' | xargs -r redis-cli -u "$REDIS_URL" del
 ```
 
-### Cache Invalidation Mutations
+With Memurai on Windows the command is `memurai-cli`, whose lines end in `\r`;
+without the `tr` nothing would match. Set `REDIS_URL` to the
+value in `backend/.env`, database number included.
 
-Clear specific entity caches:
-
-```graphql
-mutation {
-  clearKillmailCache(killmailId: 123456) {
-    success
-    message
-  }
-
-  clearCharacterCache(characterId: 365974960) {
-    success
-    message
-  }
-
-  clearCorporationCache(corporationId: 98388312) {
-    success
-    message
-  }
-
-  clearAllianceCache(allianceId: 99003214) {
-    success
-    message
-  }
-
-  # After bulk killmail sync
-  clearAllKillmailCaches {
-    success
-    message
-  }
-}
-```
-
-### Cache Manager Utility
-
-Programmatic cache management in code:
-
-```typescript
-import CacheManager from '../utils/cache-manager';
-
-// Clear specific entity
-await CacheManager.clearKillmail(123456);
-await CacheManager.clearCharacter(365974960);
-
-// Clear by pattern
-await CacheManager.clearPattern('character:detail:*');
-
-// Get statistics
-const stats = await CacheManager.getStats();
-
-// Health check
-const isHealthy = await CacheManager.healthCheck();
-
-// Memory usage
-const memory = await CacheManager.getMemoryUsage();
-```
+| To refresh              | Patterns                                                                   |
+| ----------------------- | -------------------------------------------------------------------------- |
+| Killmail page and card  | `response-cache:*:Killmail:*`, `response-cache:*:ShareKillmail:*`          |
+| Killmail lists          | `killmails:*`, then `response-cache:*:Killmails:*`                         |
+| Most valuable killmails | `killmails:mostvaluable:*`, then `response-cache:*:MostValuableKillmails*` |
+| A character             | `character:detail:{id}`, then `response-cache:*:Character:*`               |
+| A corporation           | `corporation:detail:{id}`, then `response-cache:*:Corporation:*`           |
+| An alliance             | `alliance:detail:{id}`, then `response-cache:*:Alliance:*`                 |
 
 ## Performance Impact
 
@@ -217,7 +167,7 @@ Currently, cache entries expire based on TTL. Future improvements could include:
 
 ### Manual Invalidation
 
-Use GraphQL mutations or CacheManager utility when:
+Clear by hand (see [Clearing by hand](#clearing-by-hand)) when:
 
 - Bulk data sync completes
 - Manual data corrections are made
@@ -315,7 +265,7 @@ Monitor in your APM tool:
 
 ### Cache Not Working
 
-1. Check Redis connection: `await CacheManager.healthCheck()`
+1. Check Redis connection: `redis-cli -u "$REDIS_URL" ping`
 2. Verify operationName in request matches cached queries
 3. Check TTL isn't too short
 4. Look for cache errors in logs
@@ -324,7 +274,7 @@ Monitor in your APM tool:
 
 1. Reduce TTL for affected query type
 2. Implement mutation-based invalidation
-3. Use `clearAllKillmailCaches` after large data updates or maintenance
+3. [Clear by hand](#clearing-by-hand) after large data updates or maintenance
 
 ### High Memory Usage
 

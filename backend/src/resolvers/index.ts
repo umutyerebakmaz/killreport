@@ -1,7 +1,6 @@
 import { Resolvers } from '@generated-types';
 import {
   allianceFields,
-  allianceMutations,
   allianceQueries,
   allianceStatsQueries,
 } from './alliance';
@@ -9,37 +8,24 @@ import { analyticsQueries, analyticsSubscriptions } from './analytics';
 import { attackerFields } from './attacker';
 import { authMutations, authQueries } from './auth';
 import { bloodlineFields, bloodlineQueries } from './bloodline';
-import { cacheMutations, cacheQueries } from './cache';
-import { categoryFields, categoryMutations, categoryQueries } from './category';
+import { categoryFields, categoryQueries } from './category';
 import {
   characterCorporationHistoryFields,
   characterCorporationHistoryQueries,
   characterFields,
-  characterMutations,
   characterQueries,
   characterStatsQueries,
 } from './character';
-import {
-  constellationFields,
-  constellationMutations,
-  constellationQueries,
-} from './constellation';
+import { constellationFields, constellationQueries } from './constellation';
 import {
   corporationFields,
   corporationQueries,
   corporationStatsQueries,
 } from './corporation';
-import {
-  dogmaAttributeMutations,
-  dogmaAttributeQueries,
-} from './dogma-attribute';
-import { dogmaEffectMutations, dogmaEffectQueries } from './dogma-effect';
+import { dogmaAttributeQueries } from './dogma-attribute';
+import { dogmaEffectQueries } from './dogma-effect';
 import { factionFields, factionQueries, factionStatsQueries } from './faction';
-import {
-  itemGroupFields,
-  itemGroupMutations,
-  itemGroupQueries,
-} from './item-group';
+import { itemGroupFields, itemGroupQueries } from './item-group';
 import {
   fittingModuleFields,
   killmailFields,
@@ -77,7 +63,7 @@ import {
 } from './battle-report';
 import { leaderboardQueries } from './leaderboard';
 import { raceQueries } from './race';
-import { regionFields, regionMutations, regionQueries } from './region';
+import { regionFields, regionQueries } from './region';
 import {
   asteroidBeltFields,
   moonFields,
@@ -97,9 +83,8 @@ import {
   discordWebhookQueries,
 } from './discord-webhook';
 import { trackerMutations, trackerQueries } from './tracker';
-import { typeFields, typeMutations, typeQueries } from './type';
+import { typeFields, typeQueries } from './type';
 import { universeMapQueries } from './universe-map';
-import { userMutations, userQueries } from './user';
 import { workerQueries, workerSubscriptions } from './worker';
 
 export const resolvers: Resolvers = {
@@ -107,7 +92,6 @@ export const resolvers: Resolvers = {
     ...authQueries,
     ...trackerQueries,
     ...discordWebhookQueries,
-    ...userQueries,
     ...characterQueries,
     ...characterStatsQueries,
     ...characterCorporationHistoryQueries,
@@ -130,7 +114,6 @@ export const resolvers: Resolvers = {
     ...solarSystemQueries,
     ...sovereigntyQueries,
     ...systemActivityQueries,
-    ...cacheQueries,
     ...workerQueries,
     ...analyticsQueries,
     ...leaderboardQueries,
@@ -142,18 +125,7 @@ export const resolvers: Resolvers = {
     ...authMutations,
     ...trackerMutations,
     ...discordWebhookMutations,
-    ...userMutations,
-    ...characterMutations,
     ...killmailMutations,
-    ...allianceMutations,
-    ...categoryMutations,
-    ...itemGroupMutations,
-    ...typeMutations,
-    ...dogmaAttributeMutations,
-    ...dogmaEffectMutations,
-    ...constellationMutations,
-    ...regionMutations,
-    ...cacheMutations,
     ...intelMutations,
     ...battleReportMutations,
   },
