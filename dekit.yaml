@@ -1,0 +1,183 @@
+# Local development tasks for dekit (https://dekit.run). Local only: the
+# server runs on systemd, see backend/docs/ops/systemd.md.
+# dekit must be installed first; install steps and guide:
+# backend/docs/guides/en/dekit.md
+#
+#   dekit up                    API, frontend, live killmails, entity workers
+#   dekit attach                terminal UI
+#   dekit start +daily          once a day: publish the queues, start their workers
+#   dekit start +daily-close    after the +daily queues have drained
+#   dekit start +weekly         once a week, then +weekly-close once drained
+#   dekit start +sync           user and corporation killmails
+#   dekit start +sov            sovereignty data
+#   dekit down                  stop everything
+#
+# dekit has no scheduler: a job runs once each time it is started.
+#
+# Publisher jobs do not list their worker in `deps`: dekit stops a dep once
+# the job that needed it is done, which is before the worker has drained the
+# queue. Tags start the two together instead.
+#
+# Rust tasks run the built binary. Windows locks it while any of them runs, so
+# stop them before `dekit start rust/build`.
+
+# killreport-rs reads .env from its working directory.
+defaults:
+  cwd: backend
+
+tasks:
+  app/backend:
+    cmd: yarn dev
+    autostart: true
+  app/frontend:
+    cmd: yarn dev
+    cwd: frontend
+    autostart: true
+
+  rust/build:
+    type: job
+    cmd: cargo build --release -p killreport-rs
+    cwd: backend-rs
+
+  # Always on
+  worker/redisq:
+    cmd: ../backend-rs/target/release/killreport-rs.exe worker-redisq
+    autorestart: on-failure
+    autostart: true
+  worker/characters:
+    cmd: ../backend-rs/target/release/killreport-rs.exe worker-info-characters
+    autorestart: on-failure
+    autostart: true
+  worker/corporations:
+    cmd: ../backend-rs/target/release/killreport-rs.exe worker-info-corporations
+    autorestart: on-failure
+    autostart: true
+  worker/alliances:
+    cmd: ../backend-rs/target/release/killreport-rs.exe worker-info-alliances
+    autorestart: on-failure
+    autostart: true
+  worker/types:
+    cmd: ../backend-rs/target/release/killreport-rs.exe worker-info-types
+    autorestart: on-failure
+    autostart: true
+
+  # Daily
+  worker/alliance-corporations:
+    cmd: ../backend-rs/target/release/killreport-rs.exe worker-alliance-corporations
+    tags: [daily]
+    autorestart: on-failure
+  worker/prices:
+    cmd: ../backend-rs/target/release/killreport-rs.exe worker-prices
+    tags: [daily]
+    autorestart: on-failure
+  worker/market-history:
+    cmd: ../backend-rs/target/release/killreport-rs.exe worker-market-history
+    tags: [daily]
+    autorestart: on-failure
+  worker/backfill-values:
+    cmd: ../backend-rs/target/release/killreport-rs.exe worker-backfill-values
+    tags: [daily]
+    autorestart: on-failure
+  daily/alliances:
+    type: job
+    cmd: ../backend-rs/target/release/killreport-rs.exe queue-alliances
+    tags: [daily]
+  daily/alliance-corporations:
+    type: job
+    cmd: ../backend-rs/target/release/killreport-rs.exe queue-alliance-corporations
+    tags: [daily]
+  daily/prices:
+    type: job
+    cmd: ../backend-rs/target/release/killreport-rs.exe queue-prices
+    tags: [daily]
+  daily/market-history:
+    type: job
+    cmd: ../backend-rs/target/release/killreport-rs.exe queue-market-history
+    tags: [daily]
+
+  # Daily, once the queues above have drained
+  daily-close/alliance-counts:
+    type: job
+    cmd: ../backend-rs/target/release/killreport-rs.exe update-alliance-counts
+    tags: [daily-close]
+  daily-close/snapshot-alliances:
+    type: job
+    cmd: ../backend-rs/target/release/killreport-rs.exe worker-alliance-snapshots
+    tags: [daily-close]
+  daily-close/snapshot-corporations:
+    type: job
+    cmd: ../backend-rs/target/release/killreport-rs.exe worker-corporation-snapshots
+    tags: [daily-close]
+  daily-close/snapshot-sovereignty:
+    type: job
+    cmd: ../backend-rs/target/release/killreport-rs.exe worker-sovereignty-snapshot
+    tags: [daily-close]
+  daily-close/backfill-unsettled:
+    type: job
+    cmd: ../backend-rs/target/release/killreport-rs.exe queue-backfill-values --unsettled
+    tags: [daily-close]
+
+  # Weekly. weekly/characters queues every character in the database.
+  worker/character-corporation-history:
+    cmd: ../backend-rs/target/release/killreport-rs.exe worker-character-corporation-history
+    tags: [weekly]
+    autorestart: on-failure
+  weekly/character-corporation-history:
+    type: job
+    cmd: ../backend-rs/target/release/killreport-rs.exe queue-character-corporation-history
+    tags: [weekly]
+  weekly/characters:
+    type: job
+    cmd: ../backend-rs/target/release/killreport-rs.exe queue-characters
+    tags: [weekly]
+  weekly-close/character-corporations:
+    type: job
+    cmd: ../backend-rs/target/release/killreport-rs.exe queue-character-corporations
+    tags: [weekly-close]
+
+  # User and corporation killmails (the API publishes the syncs itself)
+  worker/user-killmails:
+    cmd: ../backend-rs/target/release/killreport-rs.exe worker-user-killmails
+    tags: [sync]
+    autorestart: on-failure
+  worker/corporation-killmails:
+    cmd: ../backend-rs/target/release/killreport-rs.exe worker-corporation-killmails
+    tags: [sync]
+    autorestart: on-failure
+  worker/killmail-detail:
+    cmd: ../backend-rs/target/release/killreport-rs.exe worker-killmail-detail
+    tags: [sync]
+    autorestart: on-failure
+  sync/killmail-refs:
+    type: job
+    cmd: ../backend-rs/target/release/killreport-rs.exe queue-killmail-refs
+    tags: [sync]
+
+  # Sovereignty. The map is also in +daily: the daily snapshot copies it.
+  sov/map:
+    type: job
+    cmd: ../backend-rs/target/release/killreport-rs.exe worker-sovereignty-map
+    tags: [sov, daily]
+  sov/campaigns:
+    type: job
+    cmd: ../backend-rs/target/release/killreport-rs.exe worker-sovereignty-campaigns
+    tags: [sov]
+  sov/structures:
+    type: job
+    cmd: ../backend-rs/target/release/killreport-rs.exe worker-sovereignty-structures
+    tags: [sov]
+  sov/correlate:
+    type: job
+    cmd: ../backend-rs/target/release/killreport-rs.exe worker-sovereignty-correlate
+    tags: [sov]
+
+  # By hand
+  worker/zkillboard:
+    cmd: ../backend-rs/target/release/killreport-rs.exe worker-zkillboard
+    autorestart: on-failure
+  worker/discord-webhook:
+    cmd: ../backend-rs/target/release/killreport-rs.exe worker-discord-webhook
+    autorestart: on-failure
+  jobs/system-activity:
+    type: job
+    cmd: ../backend-rs/target/release/killreport-rs.exe worker-system-activity
