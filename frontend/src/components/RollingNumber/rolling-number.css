@@ -1,0 +1,42 @@
+/* A flex row, so every character shares one line and the clipped ones keep
+   their baseline. `pre` keeps the space in "4.94 GB", which a flex item would
+   collapse. */
+.rolling-number {
+  display: flex;
+  overflow: hidden;
+  white-space: pre;
+  font-variant-numeric: tabular-nums;
+}
+
+.rolling-number [data-roll] {
+  --roll-from: 100%;
+  position: relative;
+  animation: roll-in 200ms ease-out;
+}
+
+.rolling-number [data-roll='down'] {
+  --roll-from: -100%;
+}
+
+/* The character it replaces, one line ahead, so both move together. */
+.rolling-number [data-roll]::before {
+  content: attr(data-previous);
+  position: absolute;
+  top: calc(var(--roll-from) * -1);
+  left: 0;
+}
+
+@keyframes roll-in {
+  from {
+    transform: translateY(var(--roll-from));
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rolling-number [data-roll] {
+    animation: none;
+  }
+}
