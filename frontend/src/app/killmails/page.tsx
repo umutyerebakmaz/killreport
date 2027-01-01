@@ -2,7 +2,6 @@
 
 import KillmailFilterForm from '@/components/Filters/KillmailFilterForm';
 import KillmailsTable from '@/components/KillmailsTable';
-import type { Killmail } from '@/components/KillmailsTable/types';
 import Loader from '@/components/Loader';
 import MostValuableCarousel from '@/components/MostValuableCarousel/MostValuableCarousel';
 import Paginator from '@/components/Paginator/Paginator';
@@ -13,8 +12,8 @@ import {
   KillmailOrderBy,
   useKillmailsDateCountsQuery,
   useKillmailsQuery,
-  useNewKillmailSubscription,
 } from '@/generated/graphql';
+import { useLiveKillmails } from '@/hooks/useLiveKillmails';
 import {
   buildKillmailFiltersUrl,
   hasActiveKillmailFilters,
@@ -22,13 +21,8 @@ import {
   parseKillmailFiltersFromUrl,
   type KillmailFilters,
 } from '@/utils/filterUrlHelpers';
-import {
-  bufferRealtimeKillmail,
-  mergeRealtimeKillmails,
-} from '@/utils/killmailFeed';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useMemo, useState } from 'react';
-import { addToDay, dayTotalsOf, type DayTotalsMap } from '@/utils/killmailDays';
 
 const SIDEBAR_CARDS: TopEntityCardSpec[] = [
   {
@@ -95,13 +89,6 @@ function KillmailsContent() {
   );
 
   const [pageSize, setPageSize] = useState(25);
-  const [newKillmails, setNewKillmails] = useState<Killmail[]>([]);
-  const [animatingKillmails, setAnimatingKillmails] = useState<Set<string>>(
-    new Set(),
-  );
-  const [realtimeDays, setRealtimeDays] = useState<DayTotalsMap>(new Map());
-  const [realtimeTotalCountIncrement, setRealtimeTotalCountIncrement] =
-    useState(0);
 
   // A live killmail may not match an active filter, so the feed only runs on
   // the unfiltered first page.
@@ -109,40 +96,6 @@ function KillmailsContent() {
     () => hasActiveKillmailFilters(filters),
     [filters],
   );
-
-  const resetRealtimeState = useCallback(() => {
-    setNewKillmails([]);
-    setRealtimeDays(new Map());
-    setRealtimeTotalCountIncrement(0);
-  }, []);
-
-  // Apollo pushes each new killmail through onData, so the list is updated from
-  // the subscription callback rather than from an effect watching its result.
-  useNewKillmailSubscription({
-    skip: currentPage !== 1 || hasActiveFilters,
-    ignoreResults: true,
-    onData: ({ data }) => {
-      const km = data.data?.newKillmail;
-      if (!km) return;
-
-      setNewKillmails((prev) => bufferRealtimeKillmail(prev, km, pageSize));
-
-      // The day's count and ISK destroyed grow together
-      setRealtimeDays((prev) => addToDay(prev, km.killmailTime, km.totalValue));
-
-      setRealtimeTotalCountIncrement((prev) => prev + 1);
-
-      // Highlight the row, then drop it from the animating set again
-      setAnimatingKillmails((prev) => new Set(prev).add(km.id));
-      setTimeout(() => {
-        setAnimatingKillmails((prev) => {
-          const next = new Set(prev);
-          next.delete(km.id);
-          return next;
-        });
-      }, 3000);
-    },
-  });
 
   const navigate = useCallback(
     (page: number, nextFilters: KillmailFilters) => {
@@ -153,23 +106,19 @@ function KillmailsContent() {
     [router],
   );
 
-  // Leaving the page the feed belongs to invalidates the buffered kills.
   const goToPage = useCallback(
     (page: number) => {
       if (page === currentPage) return;
-      resetRealtimeState();
       navigate(page, filters);
     },
-    [currentPage, filters, navigate, resetRealtimeState],
+    [currentPage, filters, navigate],
   );
 
   const handleFilterChange = (newFilters: KillmailFilters) => {
-    resetRealtimeState();
     navigate(1, newFilters); // Reset to first page when filters change
   };
 
   const handleClearFilters = () => {
-    resetRealtimeState();
     navigate(1, {});
   };
 
@@ -189,35 +138,17 @@ function KillmailsContent() {
     variables: { filter: filters },
   });
 
-  // Live arrivals first, then the fetched page — minus anything the query has
-  // caught up with, and capped at one page. See utils/killmailFeed.
-  const killmails = useMemo(
-    () =>
-      mergeRealtimeKillmails(
-        newKillmails,
-        data?.killmails.items ?? [],
-        pageSize,
-      ),
-    [newKillmails, data?.killmails.items, pageSize],
-  );
-
-  // Without the fetched totals the live ones alone would read as the day's.
-  const dayTotals = useMemo(
-    () =>
-      dateCountsData
-        ? dayTotalsOf(dateCountsData.killmailsDateCounts, realtimeDays)
-        : undefined,
-    [dateCountsData, realtimeDays],
-  );
-
   const pageInfo = data?.killmails.pageInfo;
   const totalPages = pageInfo?.totalPages || 0;
 
-  // Calculate total count with realtime increments
-  const totalCount = useMemo(() => {
-    const backendCount = pageInfo?.totalCount || 0;
-    return backendCount + realtimeTotalCountIncrement;
-  }, [pageInfo?.totalCount, realtimeTotalCountIncrement]);
+  const { killmails, animatingKillmails, dayTotals, totalCount } =
+    useLiveKillmails({
+      live: currentPage === 1 && !hasActiveFilters,
+      pageSize,
+      fetched: data?.killmails.items,
+      dateCounts: dateCountsData?.killmailsDateCounts,
+      totalCount: pageInfo?.totalCount,
+    });
 
   const handleNext = useCallback(
     () => pageInfo?.hasNextPage && goToPage(currentPage + 1),

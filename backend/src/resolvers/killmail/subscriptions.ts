@@ -1,6 +1,11 @@
 import { SubscriptionResolvers } from '@generated-types';
+import {
+  hasLiveScope,
+  isInLiveScope,
+} from '@services/killmail/live-killmail.service';
 import prisma from '@services/prisma';
 import { pubsub } from '@services/pubsub';
+import { filter, pipe } from 'graphql-yoga';
 
 /**
  * Killmail Subscription Resolvers
@@ -8,9 +13,14 @@ import { pubsub } from '@services/pubsub';
  */
 export const killmailSubscriptions: SubscriptionResolvers = {
   newKillmail: {
-    subscribe: () => {
+    subscribe: (_, { scope }) => {
       console.log('🔔 client subscribed to NEW_KILLMAIL');
-      return pubsub.subscribe('NEW_KILLMAIL');
+      const killmails = pubsub.subscribe('NEW_KILLMAIL');
+      if (!hasLiveScope(scope)) return killmails;
+      return pipe(
+        killmails,
+        filter(({ killmailId }) => isInLiveScope(killmailId, scope)),
+      );
     },
     resolve: async (payload: { killmailId: number }) => {
       console.log(
