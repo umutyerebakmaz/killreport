@@ -40,10 +40,17 @@ const RETRY_QUEUES = [WAIT_QUEUE, PARKING_QUEUE];
 /** How many stalled queues the summary names before it counts the rest. */
 const NAMED_IN_SUMMARY = 3;
 
+/** Names the general rule gets wrong, or makes look like another worker's. */
+const TITLES: Record<string, string> = {
+  'worker:redisq': 'RedisQ Stream',
+  zkillboard_character_queue: 'zKillboard Character',
+  everef_market_history_queue: 'EVE Ref Market History',
+};
+
 function formatQueueName(name: string): string {
   return name
     .replace(/_queue$/, '')
-    .replace(/^(esi|zkillboard)_/, '')
+    .replace(/^esi_/, '')
     .split('_')
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
     .join(' ');
@@ -63,7 +70,7 @@ export function toWorkerCards(status: {
   const standalone = status.standaloneWorkers.map((worker): WorkerCardData => ({
     // `redisq_` is what queueGroups files under zKillboard.
     name: `${worker.name.replace(/^worker:/, '')}_stream`,
-    title: worker.name === 'worker:redisq' ? 'RedisQ Stream' : worker.name,
+    title: TITLES[worker.name] ?? worker.name,
     workerName: worker.name,
     queueName: null,
     state: worker.running ? 'running' : 'stopped',
@@ -75,7 +82,7 @@ export function toWorkerCards(status: {
     .filter((queue) => !RETRY_QUEUES.includes(queue.name))
     .map((queue): WorkerCardData => ({
       name: queue.name,
-      title: formatQueueName(queue.name),
+      title: TITLES[queue.name] ?? formatQueueName(queue.name),
       workerName: queue.workerName ?? null,
       queueName: queue.name,
       state: queueState(queue),

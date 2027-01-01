@@ -89,7 +89,7 @@ export default function WorkersPage() {
             Last updated: {new Date(status.timestamp).toLocaleString('en-US')}
           </p>
         </div>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:shrink-0">
           <StatCard label="Pending Jobs" value={pending} />
           <StatCard
             label="Database Size"
@@ -132,7 +132,13 @@ export default function WorkersPage() {
       {status.redis && (
         <Section
           title="Redis"
-          subtitle={status.redis.connected ? 'Connected' : 'Disconnected'}
+          subtitle={
+            status.redis.connected ? (
+              'Connected'
+            ) : (
+              <span className="text-danger">Disconnected</span>
+            )
+          }
         >
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
             <StatCard label="Cached Keys" value={status.redis.totalKeys} />
@@ -162,7 +168,7 @@ function Section({
   children,
 }: {
   title: string;
-  subtitle?: string;
+  subtitle?: ReactNode;
   children: ReactNode;
 }) {
   const headingId = useId();

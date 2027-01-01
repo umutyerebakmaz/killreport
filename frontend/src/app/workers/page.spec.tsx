@@ -26,13 +26,17 @@ const queue = (name: string, messageCount: number, consumerCount: number) => ({
   workerName: `worker:${name}`,
 });
 
-function show(queues: ReturnType<typeof queue>[]) {
+/** The value shown with a label, in a stat box or on a card. */
+const valueOf = (root: HTMLElement, label: string) =>
+  within(root).getByText(label).parentElement!.textContent!.replace(label, '');
+
+function show(queues: ReturnType<typeof queue>[], redis: unknown = null) {
   result.data = {
     workerStatusUpdates: {
       timestamp: '2027-01-01T12:00:00.000Z',
       healthy: true,
       databaseSizeMB: 2048,
-      redis: null,
+      redis,
       queues,
       standaloneWorkers: [
         {
@@ -76,9 +80,38 @@ describe('WorkersPage', () => {
   it('counts the retry queues without making them workers', () => {
     show([queue('killreport.wait', 4, 0), queue('killreport.parking', 9, 0)]);
     const section = screen.getByRole('region', { name: 'Retry queues' });
-    expect(within(section).getByText('4')).toBeInTheDocument();
-    expect(within(section).getByText('9')).toBeInTheDocument();
+    expect(valueOf(section, 'Waiting')).toBe('4');
+    expect(valueOf(section, 'Parked')).toBe('9');
     expect(screen.getByText('9 parked messages')).toBeInTheDocument();
+  });
+
+  it.each([
+    [7, 0, 'Stalled'],
+    [7, 2, 'Working'],
+    [0, 2, 'Ready'],
+    [0, 0, 'Off'],
+  ])('shows %i pending and %i consumers as %s', (pending, consumers, label) => {
+    show([queue('esi_moons_queue', pending, consumers)]);
+    const section = screen.getByText('Moons').closest('section') as HTMLElement;
+    expect(within(section).getByText(label)).toBeInTheDocument();
+    expect(valueOf(section, 'Pending')).toBe(String(pending));
+    expect(valueOf(section, 'Consumers')).toBe(String(consumers));
+    expect(valueOf(document.body, 'Pending Jobs')).toBe(String(pending));
+  });
+
+  it('says when Redis is disconnected', () => {
+    show([], {
+      connected: false,
+      memoryUsage: 'error',
+      totalKeys: 0,
+      connectedClients: 0,
+      totalCommandsProcessed: 0,
+      commandsPerSecond: 0,
+    });
+    const section = screen.getByRole('region', { name: 'Redis' });
+    expect(within(section).getByText('Disconnected')).toHaveClass(
+      'text-danger',
+    );
   });
 
   it('still shows the loading and the error screen', () => {

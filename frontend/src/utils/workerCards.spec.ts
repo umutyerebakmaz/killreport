@@ -45,6 +45,19 @@ describe('toWorkerCards', () => {
     expect(cards([], [redisq(false)])[0].state).toBe('stopped');
   });
 
+  it('titles a queue so it cannot be taken for another', () => {
+    const titles = cards([
+      queue('zkillboard_character_queue'),
+      queue('esi_character_info_queue'),
+      queue('everef_market_history_queue'),
+    ]).map((card) => card.title);
+    expect(titles).toEqual([
+      'zKillboard Character',
+      'Character Info',
+      'EVE Ref Market History',
+    ]);
+  });
+
   it('makes no card for the retry queues', () => {
     expect(
       cards([queue('killreport.wait', 4), queue('killreport.parking', 2)]),
@@ -80,7 +93,7 @@ describe('splitWorkerCards', () => {
     expect(groups[0].title).toBe('zKillboard Workers');
     expect(groups[0].queues.map((c) => c.title)).toEqual([
       'RedisQ Stream',
-      'Character',
+      'zKillboard Character',
     ]);
   });
 });
