@@ -104,16 +104,6 @@ type QueueStatus {
   active: Boolean!
 
   """
-  Is the worker process running (detected via ps aux)
-  """
-  workerRunning: Boolean!
-
-  """
-  Process ID of the running worker
-  """
-  workerPid: Int
-
-  """
   Worker script name (e.g., worker:info:corporations)
   """
   workerName: String
@@ -132,14 +122,14 @@ type StandaloneWorkerStatus {
   name: String!
 
   """
-  Is the worker currently running
+  Is the worker currently running: it made progress in the last 15 minutes
   """
   running: Boolean!
 
   """
-  Process ID if running
+  When the worker last made progress (ISO 8601, UTC); null if it never has
   """
-  pid: Int
+  lastProgressAt: String
 
   """
   Description of what this worker does

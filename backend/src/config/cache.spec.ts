@@ -29,4 +29,9 @@ describe('TTL_PER_SCHEMA_COORDINATE', () => {
   it('never caches a battle report preview in the response cache', () => {
     expect(TTL_PER_SCHEMA_COORDINATE['Query.battleReportPreview']).toBe(0);
   });
+
+  // The status service already shares one result for five seconds.
+  it('never caches the worker status in the response cache', () => {
+    expect(TTL_PER_SCHEMA_COORDINATE['Query.workerStatus']).toBe(0);
+  });
 });

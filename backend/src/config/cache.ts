@@ -184,6 +184,9 @@ export const TTL_PER_SCHEMA_COORDINATE: Record<string, number> = {
   // The list page caches itself in the list service
   // (`battle-report:list:{page}`, 60 s).
   'Query.battleReports': 0,
+
+  // Live: the worker status service shares one result for five seconds.
+  'Query.workerStatus': 0,
 };
 
 /**
