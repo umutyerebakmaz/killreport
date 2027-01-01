@@ -1,43 +1,18 @@
 'use client';
 
 import Loader from '@/components/Loader';
+import WorkerCard from '@/components/WorkerCard/WorkerCard';
 import { useWorkerStatusSubscriptionSubscription } from '@/generated/graphql';
-import { formatTimeAgo } from '@/utils/date';
-import { groupQueues } from '@/utils/queueGroups';
-
-interface QueueInfo {
-  name: string;
-  messageCount: number;
-  consumerCount: number;
-  active: boolean;
-  health: 'OK' | 'STALLED';
-  workerName?: string | null;
-}
-
-// Format queue name for display
-function formatQueueName(name: string): string {
-  return name
-    .replace(/_queue$/, '') // Remove _queue suffix
-    .replace(/^(esi|zkillboard|redisq)_/, '') // Remove prefix
-    .split('_')
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(' ');
-}
-
-// Format uptime in seconds to human readable format
-function formatUptime(seconds: number): string {
-  const days = Math.floor(seconds / 86400);
-  const hours = Math.floor((seconds % 86400) / 3600);
-  const minutes = Math.floor((seconds % 3600) / 60);
-
-  if (days > 0) {
-    return `${days}d ${hours}h`;
-  } else if (hours > 0) {
-    return `${hours}h ${minutes}m`;
-  } else {
-    return `${minutes}m`;
-  }
-}
+import {
+  PARKING_QUEUE,
+  WAIT_QUEUE,
+  parkedMessages,
+  splitWorkerCards,
+  summarize,
+  toWorkerCards,
+  type WorkerCardData,
+} from '@/utils/workerCards';
+import { useId, type ReactNode } from 'react';
 
 // Format large numbers (e.g., 593100 -> "593.1K")
 function formatNumber(num: number): string {
@@ -49,18 +24,14 @@ function formatNumber(num: number): string {
   return num.toString();
 }
 
+function formatDatabaseSize(megabytes: number): string {
+  return megabytes >= 1024
+    ? `${(megabytes / 1024).toFixed(2)} GB`
+    : `${megabytes.toFixed(2)} MB`;
+}
+
 export default function WorkersPage() {
   const { data, loading, error } = useWorkerStatusSubscriptionSubscription();
-
-  if (loading && !data) {
-    return (
-      <Loader
-        size="lg"
-        text="Connecting to worker status..."
-        className="min-h-100"
-      />
-    );
-  }
 
   if (error) {
     return (
@@ -79,304 +50,161 @@ export default function WorkersPage() {
     );
   }
 
-  const workerStatus = data?.workerStatusUpdates;
-  const queues = workerStatus?.queues || [];
-  const standaloneWorkers = workerStatus?.standaloneWorkers || [];
+  const status = data?.workerStatusUpdates;
 
-  const queueGroups = groupQueues(queues);
+  if (loading || !status) {
+    return (
+      <Loader
+        size="lg"
+        text="Connecting to worker status..."
+        className="min-h-100"
+      />
+    );
+  }
+
+  const cards = toWorkerCards(status);
+  const { attention, groups } = splitWorkerCards(cards);
+  const parked = parkedMessages(status.queues);
+  const waiting =
+    status.queues.find((queue) => queue.name === WAIT_QUEUE)?.messageCount ?? 0;
+  const pending = cards.reduce((sum, card) => sum + card.messageCount, 0);
+  const summary = summarize(cards, parked);
 
   return (
-    <div>
+    <div className="space-y-8">
       <h1 className="sr-only">Worker Status Monitor</h1>
-      <div className="p-6 mb-6 border border-white/5 bg-surface">
-        <div className="flex flex-col items-start justify-between gap-4 lg:flex-row lg:items-center">
-          <div>
-            <h2 className="text-lg font-medium text-white">System Health</h2>
-            <p className="text-sm text-ink-muted">
-              Last updated:{' '}
-              {workerStatus?.timestamp
-                ? new Date(workerStatus.timestamp).toLocaleString('en-US')
-                : 'N/A'}
-            </p>
-          </div>
-          <div className="flex items-center gap-3">
-            {/* This panel is bg-surface, where EVE's red measures 3.93:1 —
-                under the 4.5 floor this text needs (14px/500 isn't
-                large-bold) — accepted per the spec's contrast trade-off. */}
-            <span
-              className={`text-sm font-medium ${
-                workerStatus?.healthy ? 'text-success' : 'text-danger'
-              }`}
-            >
-              {workerStatus?.healthy ? 'Healthy' : 'Unhealthy'}
-            </span>
-          </div>
-        </div>
 
-        <div className="grid grid-cols-1 gap-4 mt-6 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
-          <StatCard label="Total Queues" value={queues.length} />
-          <StatCard
-            label="Active Workers"
-            value={queues.filter((q: QueueInfo) => q.active).length}
-          />
-          <StatCard
-            label="Pending Jobs"
-            value={queues.reduce(
-              (sum: number, q: QueueInfo) => sum + q.messageCount,
-              0,
-            )}
-          />
-          <StatCard
-            label="Processing"
-            value={queues.reduce(
-              (sum: number, q: QueueInfo) => sum + q.consumerCount,
-              0,
-            )}
-          />
+      <div className="flex flex-col gap-6 p-6 card lg:flex-row lg:items-center lg:justify-between">
+        <div>
+          {/* EVE's red on bg-surface measures 3.93:1, under the 4.5 floor;
+              accepted per the contrast trade-off in the palette spec. */}
+          <h2
+            className={`text-lg font-medium ${
+              summary.healthy ? 'text-success' : 'text-danger'
+            }`}
+          >
+            {summary.text}
+          </h2>
+          <p className="mt-1 text-sm text-ink-muted">
+            Last updated: {new Date(status.timestamp).toLocaleString('en-US')}
+          </p>
+        </div>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <StatCard label="Pending Jobs" value={pending} />
           <StatCard
             label="Database Size"
-            value={
-              workerStatus?.databaseSizeMB
-                ? workerStatus.databaseSizeMB >= 1024
-                  ? `${(workerStatus.databaseSizeMB / 1024).toFixed(2)} GB`
-                  : `${workerStatus.databaseSizeMB.toFixed(2)} MB`
-                : '0.00 MB'
-            }
+            value={formatDatabaseSize(status.databaseSizeMB)}
           />
         </div>
       </div>
 
-      {/* Redis Cache Status */}
-      {workerStatus?.redis && (
-        <div className="p-6 mb-6 border border-white/5 bg-surface">
-          <div className="flex flex-col items-start justify-between gap-4 mb-6 lg:flex-row lg:items-center">
-            <h2 className="text-lg font-medium text-white">
-              Redis Cache Status
-            </h2>
-            {/* bg-surface again — same 3.93:1 floor as System Health above */}
-            <span
-              className={`text-sm font-medium ${
-                workerStatus.redis.connected ? 'text-success' : 'text-danger'
-              }`}
-            >
-              {workerStatus.redis.connected ? 'Connected' : 'Disconnected'}
-            </span>
-          </div>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
-            <StatCard
-              label="Cached Keys"
-              value={workerStatus.redis.totalKeys}
-            />
-            <StatCard
-              label="Connected Clients"
-              value={workerStatus.redis.connectedClients}
-            />
-            <StatCard
-              label="Total Commands"
-              value={formatNumber(workerStatus.redis.totalCommandsProcessed)}
-            />
-            <StatCard
-              label="Commands/sec"
-              value={workerStatus.redis.commandsPerSecond}
-            />
-            <StatCard
-              label="Memory Used"
-              value={workerStatus.redis.memoryUsage}
-            />
-          </div>
-        </div>
+      {attention.length > 0 && (
+        <Section title={`Needs attention (${attention.length})`}>
+          <CardGrid cards={attention} />
+        </Section>
       )}
 
-      {standaloneWorkers.length > 0 && (
-        <StandaloneWorkerSection workers={standaloneWorkers} />
-      )}
-
-      {queueGroups.map((group) => (
-        <QueueSection
+      {groups.map((group) => (
+        <Section
           key={group.title}
           title={group.title}
           subtitle={group.subtitle}
-          queues={group.queues}
-        />
+        >
+          <CardGrid cards={group.queues} />
+        </Section>
       ))}
 
-      {queues.length === 0 && standaloneWorkers.length === 0 && (
-        <div className="p-12 text-center border border-white/5 bg-surface/50">
-          <p className="text-ink-muted">No workers found</p>
+      <Section
+        title="Retry queues"
+        subtitle="Failed messages waiting for another try, and those that gave up after 5"
+      >
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <StatCard label="Waiting" value={waiting} title={WAIT_QUEUE} />
+          <StatCard
+            label="Parked"
+            value={parked}
+            title={PARKING_QUEUE}
+            danger={parked > 0}
+          />
         </div>
+      </Section>
+
+      {status.redis && (
+        <Section
+          title="Redis"
+          subtitle={status.redis.connected ? 'Connected' : 'Disconnected'}
+        >
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
+            <StatCard label="Cached Keys" value={status.redis.totalKeys} />
+            <StatCard
+              label="Connected Clients"
+              value={status.redis.connectedClients}
+            />
+            <StatCard
+              label="Total Commands"
+              value={formatNumber(status.redis.totalCommandsProcessed)}
+            />
+            <StatCard
+              label="Commands/sec"
+              value={status.redis.commandsPerSecond}
+            />
+            <StatCard label="Memory Used" value={status.redis.memoryUsage} />
+          </div>
+        </Section>
       )}
     </div>
   );
 }
 
-function StatCard({ label, value }: { label: string; value: string | number }) {
+function Section({
+  title,
+  subtitle,
+  children,
+}: {
+  title: string;
+  subtitle?: string;
+  children: ReactNode;
+}) {
+  const headingId = useId();
   return (
-    <div className="p-4 border border-white/5 bg-surface-inset">
+    <section aria-labelledby={headingId}>
+      <h2 id={headingId} className="text-xl font-medium text-white">
+        {title}
+      </h2>
+      {subtitle && <p className="mt-1 text-sm text-ink-muted">{subtitle}</p>}
+      <div className="mt-4">{children}</div>
+    </section>
+  );
+}
+
+function CardGrid({ cards }: { cards: WorkerCardData[] }) {
+  return (
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      {cards.map((card) => (
+        <WorkerCard key={card.name} card={card} />
+      ))}
+    </div>
+  );
+}
+
+function StatCard({
+  label,
+  value,
+  title,
+  danger = false,
+}: {
+  label: string;
+  value: string | number;
+  title?: string;
+  danger?: boolean;
+}) {
+  return (
+    <div className="p-4 border border-white/5 bg-surface-inset" title={title}>
       <div className="text-sm font-medium text-ink-muted">{label}</div>
-      <div className="mt-1 text-3xl font-bold text-white">
+      <div
+        className={`mt-1 text-2xl font-bold ${danger ? 'text-danger' : 'text-white'}`}
+      >
         {typeof value === 'string' ? value : value.toLocaleString('en-US')}
-      </div>
-    </div>
-  );
-}
-
-function StandaloneWorkerSection({ workers }: any) {
-  return (
-    <div className="mb-6">
-      <div className="mb-4">
-        <h2 className="text-xl font-medium text-white">Standalone Workers</h2>
-        <p className="mt-1 text-sm text-ink-muted">
-          Long-running processes (not RabbitMQ-based)
-        </p>
-      </div>
-      <div className="overflow-x-auto border border-white/5">
-        <table className="w-full min-w-max">
-          <thead className="bg-surface-inset">
-            <tr>
-              <th className="text-left th-cell">Status</th>
-              <th className="text-left th-cell">Worker Name</th>
-              <th className="text-left th-cell">Description</th>
-              <th className="text-center th-cell">Last progress</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-white/10">
-            {workers.map((worker: any) => (
-              <tr key={worker.name} className="tr-row">
-                <td className="px-2 py-4 md:px-4">
-                  <div className="flex items-center gap-2">
-                    <div
-                      className={`w-3 h-3 rounded-full ${
-                        worker.running ? 'bg-success' : 'bg-ink-faint'
-                      }`}
-                    ></div>
-                    <span
-                      className={`text-xs md:text-sm font-medium ${
-                        worker.running ? 'text-success' : 'text-ink-faint'
-                      }`}
-                    >
-                      {worker.running ? 'Running' : 'Stopped'}
-                    </span>
-                  </div>
-                </td>
-                <td className="px-2 py-4 md:px-4">
-                  <div className="text-xs font-medium text-gray-300 md:text-sm">
-                    {worker.name}
-                  </div>
-                </td>
-                <td className="px-2 py-4 md:px-4">
-                  <span className="text-xs text-ink-muted md:text-sm">
-                    {worker.description}
-                  </span>
-                </td>
-                <td className="px-2 py-4 text-center md:px-4">
-                  <span className="text-xs text-ink-muted md:text-sm">
-                    {worker.lastProgressAt
-                      ? formatTimeAgo(worker.lastProgressAt, true)
-                      : '-'}
-                  </span>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  );
-}
-
-function QueueSection({ title, subtitle, queues }: any) {
-  return (
-    <div className="mb-6">
-      <div className="mb-4">
-        <h2 className="text-xl font-medium text-white">{title}</h2>
-        {subtitle && <p className="mt-1 text-sm text-ink-muted">{subtitle}</p>}
-      </div>
-      <div className="overflow-x-auto border border-white/5">
-        <table className="w-full min-w-max">
-          <thead className="bg-surface-inset">
-            <tr>
-              <th className="text-left th-cell">Queue Status</th>
-              <th className="text-left th-cell">Queue Name</th>
-              <th className="text-center th-cell">Pending Jobs</th>
-              <th className="text-center th-cell">Consumers</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-white/5">
-            {queues.map((queue: QueueInfo) => (
-              <tr
-                key={queue.name}
-                className={`tr-row ${queue.health === 'STALLED' ? 'bg-danger/10' : ''}`}
-              >
-                <td className="px-2 py-4 md:px-4">
-                  <div className="flex items-center gap-2">
-                    <div
-                      className={`w-3 h-3 rounded-full ${
-                        queue.active ? 'bg-success' : 'bg-ink-faint'
-                      }`}
-                    ></div>
-                    <span
-                      className={`text-xs md:text-sm font-medium ${
-                        queue.active ? 'text-success' : 'text-ink-faint'
-                      }`}
-                    >
-                      {queue.active ? 'Active' : 'Inactive'}
-                    </span>
-                  </div>
-                </td>
-                <td className="px-2 py-4 md:px-4">
-                  <div className="text-xs font-medium text-gray-300 md:text-sm">
-                    {formatQueueName(queue.name)}
-                  </div>
-                  <div className="mt-0.5 text-xs font-mono text-ink-faint">
-                    {queue.name}
-                  </div>
-                  {queue.workerName && (
-                    <div className="mt-0.5 text-xs font-mono text-ink-faint">
-                      {queue.workerName}
-                    </div>
-                  )}
-                </td>
-                <td className="px-2 py-4 text-center md:px-4">
-                  <span
-                    className={`text-xs md:text-sm font-medium ${
-                      queue.messageCount > 0 ? 'text-caution' : 'text-ink-muted'
-                    }`}
-                  >
-                    {queue.messageCount.toLocaleString('en-US')}
-                  </span>
-                  {queue.health === 'STALLED' && (
-                    <span
-                      className="ml-2 text-xs text-danger"
-                      title="Messages waiting, no consumer"
-                    >
-                      stalled
-                    </span>
-                  )}
-                  {queue.name === 'killreport.parking' &&
-                    queue.messageCount > 0 && (
-                      <span
-                        className="ml-2 text-xs text-danger"
-                        title="Messages that gave up after 5 attempts"
-                      >
-                        parked
-                      </span>
-                    )}
-                </td>
-                <td className="px-2 py-4 text-center md:px-4">
-                  <span
-                    className={`text-xs md:text-sm font-medium ${
-                      queue.consumerCount > 0
-                        ? 'text-success'
-                        : 'text-ink-muted'
-                    }`}
-                  >
-                    {queue.consumerCount}
-                  </span>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
       </div>
     </div>
   );
