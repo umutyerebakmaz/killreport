@@ -1,5 +1,6 @@
 import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { formatISK } from '@/utils/formatISK';
 import RollingNumber from './RollingNumber';
 
 /** The characters that move, with what each one replaces. */
@@ -15,8 +16,7 @@ const spoken = (root: HTMLElement) =>
 describe('RollingNumber', () => {
   it('does not move on the first render', () => {
     const { container } = render(<RollingNumber value={12900} />);
-    expect(spoken(container)).toBe('12,900');
-    expect(rolling(container)).toEqual([]);
+    expect(container.innerHTML).toBe('12,900');
   });
 
   it('rolls only the digits that changed, down when it falls', () => {
@@ -55,6 +55,25 @@ describe('RollingNumber', () => {
     rerender(<RollingNumber value={3} />);
     expect(container.querySelector('[data-roll]')).not.toBe(moved);
     expect(rolling(container)).toEqual([['2', '3', 'up']]);
+  });
+
+  it('formats with the given function and follows the number', () => {
+    const { container, rerender } = render(
+      <RollingNumber value={1_500_000_000} format={formatISK} />,
+    );
+    rerender(<RollingNumber value={999_000_000} format={formatISK} />);
+    expect(spoken(container)).toBe('999.00M');
+    expect(
+      rolling(container).every(([, , direction]) => direction === 'down'),
+    ).toBe(true);
+  });
+
+  it('stays still when the change is too small to show', () => {
+    const { container, rerender } = render(
+      <RollingNumber value={101_990_000_000} format={formatISK} />,
+    );
+    rerender(<RollingNumber value={101_990_000_500} format={formatISK} />);
+    expect(rolling(container)).toEqual([]);
   });
 
   it('takes text that is already formatted', () => {

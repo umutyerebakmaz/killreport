@@ -1,5 +1,6 @@
 'use client';
 
+import RollingNumber from '@/components/RollingNumber/RollingNumber';
 import { Loader } from '@/components/Loader/Loader';
 import Card from '@/components/ui/Card';
 import RankNumber from '@/components/ui/RankNumber';
@@ -74,7 +75,7 @@ export default function TopShipsCard({
 
                     {/* Kill Count */}
                     <span className="text-base font-medium text-ink-muted tabular-nums whitespace-nowrap shrink-0">
-                      {ship.killCount}
+                      <RollingNumber value={ship.killCount} />
                     </span>
                   </div>
                 </div>

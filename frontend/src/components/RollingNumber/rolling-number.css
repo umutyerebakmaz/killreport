@@ -1,8 +1,8 @@
-/* A flex row, so every character shares one line and the clipped ones keep
+/* An inline flex row, so every character shares one line and the clipped ones keep
    their baseline. `pre` keeps the space in "4.94 GB", which a flex item would
    collapse. */
 .rolling-number {
-  display: flex;
+  display: inline-flex;
   overflow: hidden;
   white-space: pre;
   font-variant-numeric: tabular-nums;
