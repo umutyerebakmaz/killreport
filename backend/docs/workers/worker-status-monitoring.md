@@ -78,7 +78,16 @@ subscription WatchWorkerStatus {
 }
 ```
 
-This subscription emits updates every 5 seconds with current queue statistics.
+The API computes the status once per round, about every 5 seconds, and sends the
+same result to every subscriber. The loop starts with the first subscriber and
+stops with the last. The `workerStatus` query returns that result while it is
+under 5 seconds old and computes a new one otherwise. Both live in
+[`worker-status.service.ts`](../../src/services/worker-status/worker-status.service.ts).
+
+A queue's worker is running when the queue has a consumer (`active`).
+`worker:redisq` has no queue, so it is listed under `standaloneWorkers`: it
+counts as running while it made progress in the last 15 minutes, and
+`lastProgressAt` says when that was.
 
 ## Testing
 
@@ -203,7 +212,7 @@ function WorkerMonitor() {
 
 ## Implementation Details
 
-- **Polling Interval**: 5 seconds
-- **Health Check**: At least one active consumer = healthy
+- **Interval**: 5 seconds after the previous round ends, one loop for all subscribers
+- **Health Check**: Unhealthy when any queue has messages and no consumer
 - **Auto-reconnect**: Subscription reconnects on disconnect
 - **No Auth Required**: Public monitoring endpoint (add auth if needed)

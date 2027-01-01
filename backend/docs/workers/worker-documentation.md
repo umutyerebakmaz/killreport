@@ -614,9 +614,11 @@ Worker status can be queried via GraphQL:
 ```graphql
 query {
   workerStatus {
-    queueName
-    messageCount
-    consumerCount
+    queues {
+      name
+      messageCount
+      consumerCount
+    }
   }
 }
 ```

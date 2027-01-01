@@ -328,7 +328,7 @@ entry, and the test that only the API and the frontend run yarn.
    _Enable_ line, then `sudo systemctl start killreport.target`.
 8. Verify. `systemctl list-units 'killreport-*'` shows every long-running unit
    `active (running)`. `systemctl list-timers 'killreport-*'` shows 19 timers.
-   `query { workerStatus { queueName consumerCount } }` shows a consumer on
+   `query { workerStatus { queues { name consumerCount } } }` shows a consumer on
    every queue that has a worker unit, three on
    `backfill_killmail_values_queue`. The static data queues and
    `esi_killmail_items_queue` have no unit, so they show none.

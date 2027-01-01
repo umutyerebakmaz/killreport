@@ -104,8 +104,11 @@ In production it runs under systemd as
 [`killreport-worker-redisq.service`](../../../deploy/systemd/killreport-worker-redisq.service);
 see [systemd.md](../ops/systemd.md).
 
-`workerStatus` lists it among the standalone workers and finds it with `ps`,
-either the Node file or the Rust subcommand (`killreport-rs worker-redisq`).
+`workerStatus` lists it among the standalone workers. It counts as running
+while `stream_cursors.updated_at` is at most 15 minutes old, and
+`lastProgressAt` carries that time. A stopped worker therefore shows as
+stopped only after 15 minutes, and the 11:00 UTC downtime can show it as
+stopped for a few minutes while it waits for killmails.
 
 ## Checking on it
 

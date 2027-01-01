@@ -217,9 +217,11 @@ you can optionally import from zKillboard in Settings.
 # Via GraphQL
 query {
   workerStatus {
-    queueName
-    messageCount
-    consumerCount
+    queues {
+      name
+      messageCount
+      consumerCount
+    }
   }
 }
 

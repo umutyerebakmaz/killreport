@@ -149,9 +149,11 @@ record of what is missing.
 ```graphql
 query {
   workerStatus {
-    queueName
-    messageCount
-    consumerCount
+    queues {
+      name
+      messageCount
+      consumerCount
+    }
   }
 }
 ```
