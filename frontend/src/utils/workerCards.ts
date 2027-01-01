@@ -118,6 +118,7 @@ export function parkedMessages(
 export function summarize(
   cards: readonly WorkerCardData[],
   parked: number,
+  redisDown = false,
 ): { healthy: boolean; text: string } {
   const problems: string[] = [];
 
@@ -139,6 +140,7 @@ export function summarize(
       `${parked.toLocaleString('en-US')} parked ${parked === 1 ? 'message' : 'messages'}`,
     );
   }
+  if (redisDown) problems.push('Redis disconnected');
 
   return problems.length === 0
     ? { healthy: true, text: 'All systems healthy' }

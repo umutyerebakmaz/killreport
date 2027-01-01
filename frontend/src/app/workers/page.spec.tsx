@@ -112,6 +112,7 @@ describe('WorkersPage', () => {
     expect(within(section).getByText('Disconnected')).toHaveClass(
       'text-danger',
     );
+    expect(screen.getByText('Redis disconnected')).toBeInTheDocument();
   });
 
   it('still shows the loading and the error screen', () => {

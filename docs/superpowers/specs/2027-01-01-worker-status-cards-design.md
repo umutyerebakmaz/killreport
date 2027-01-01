@@ -62,8 +62,8 @@ Yukarıdan aşağıya:
 
 Kart dizilişi: telefonda 1, tablette 2, geniş ekranda 4 sütun.
 
-**Özet neye bakar:** stalled kuyruklar, durmuş redisq ve parking'de bekleyen
-mesajlar. API'deki `healthy` yalnız stalled kuyrukları bildiği için sayfa özeti
+**Özet neye bakar:** stalled kuyruklar, durmuş redisq, parking'de bekleyen
+mesajlar ve kopmuş Redis bağlantısı. API'deki `healthy` yalnız stalled kuyrukları bildiği için sayfa özeti
 kendisi çıkarır.
 
 ## Kod

@@ -68,7 +68,7 @@ export default function WorkersPage() {
   const waiting =
     status.queues.find((queue) => queue.name === WAIT_QUEUE)?.messageCount ?? 0;
   const pending = cards.reduce((sum, card) => sum + card.messageCount, 0);
-  const summary = summarize(cards, parked);
+  const summary = summarize(cards, parked, status.redis?.connected === false);
 
   return (
     <div className="space-y-8">

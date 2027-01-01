@@ -137,6 +137,18 @@ describe('summarize', () => {
   });
 });
 
+describe('summarize with Redis down', () => {
+  it('reports it, after the worker problems', () => {
+    expect(summarize([], 0, true)).toEqual({
+      healthy: false,
+      text: 'Redis disconnected',
+    });
+    expect(summarize(cards([queue('esi_moons_queue', 1)]), 2, true).text).toBe(
+      '1 queue stalled: Moons · 2 parked messages · Redis disconnected',
+    );
+  });
+});
+
 describe('parkedMessages', () => {
   it('reads the parking queue', () => {
     expect(parkedMessages([queue('killreport.parking', 7)])).toBe(7);
