@@ -143,9 +143,25 @@ extend type Mutation {
 extend type Subscription {
   """
   Subscribe to new killmails as they are added to the database
-  Emits a new event whenever a killmail is saved
+  Emits a new event whenever a killmail is saved; with a scope, only when the
+  killmail is inside it
   """
-  newKillmail: Killmail!
+  newKillmail(scope: LiveKillmailScope): Killmail!
+}
+
+"""
+What a live killmail feed is about. An entity matches as the victim or as any
+of the attackers, a place by where the killmail happened, as in KillmailFilter.
+Every field given must match; with none, every killmail does.
+"""
+input LiveKillmailScope {
+  characterId: Int
+  corporationId: Int
+  allianceId: Int
+  factionId: Int
+  regionId: Int
+  constellationId: Int
+  systemId: Int
 }
 
 """

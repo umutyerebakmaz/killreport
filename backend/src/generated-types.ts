@@ -1256,6 +1256,21 @@ export enum LeaderboardPeriod {
   Week = 'WEEK'
 }
 
+/**
+ * What a live killmail feed is about. An entity matches as the victim or as any
+ * of the attackers, a place by where the killmail happened, as in KillmailFilter.
+ * Every field given must match; with none, every killmail does.
+ */
+export type LiveKillmailScope = {
+  allianceId?: InputMaybe<Scalars['Int']['input']>;
+  characterId?: InputMaybe<Scalars['Int']['input']>;
+  constellationId?: InputMaybe<Scalars['Int']['input']>;
+  corporationId?: InputMaybe<Scalars['Int']['input']>;
+  factionId?: InputMaybe<Scalars['Int']['input']>;
+  regionId?: InputMaybe<Scalars['Int']['input']>;
+  systemId?: InputMaybe<Scalars['Int']['input']>;
+};
+
 /** Bounds of the nodes in the scene, in metres. The camera's autofit comes from here. */
 export type MapBounds = {
   __typename?: 'MapBounds';
@@ -2749,7 +2764,8 @@ export type Subscription = {
   activeUsersUpdates: ActiveUsersPayload;
   /**
    * Subscribe to new killmails as they are added to the database
-   * Emits a new event whenever a killmail is saved
+   * Emits a new event whenever a killmail is saved; with a scope, only when the
+   * killmail is inside it
    */
   newKillmail: Killmail;
   /** Live sovereignty alerts (new/ended campaigns, territory changes). */
@@ -2759,6 +2775,11 @@ export type Subscription = {
    * Emits updates every 5 seconds
    */
   workerStatusUpdates: WorkerStatus;
+};
+
+
+export type SubscriptionNewKillmailArgs = {
+  scope?: InputMaybe<LiveKillmailScope>;
 };
 
 export type SyncMyKillmailsInput = {
@@ -3197,6 +3218,7 @@ export type ResolversTypes = {
   KillmailOrderBy: KillmailOrderBy;
   KillmailsResponse: ResolverTypeWrapper<KillmailsResponse>;
   LeaderboardPeriod: LeaderboardPeriod;
+  LiveKillmailScope: LiveKillmailScope;
   MapBounds: ResolverTypeWrapper<MapBounds>;
   MapCelestial: ResolverTypeWrapper<MapCelestial>;
   MapCelestialKind: MapCelestialKind;
@@ -3376,6 +3398,7 @@ export type ResolversParentTypes = {
   KillmailItem: KillmailItem;
   KillmailLocation: KillmailLocation;
   KillmailsResponse: KillmailsResponse;
+  LiveKillmailScope: LiveKillmailScope;
   MapBounds: MapBounds;
   MapCelestial: MapCelestial;
   MapEdge: MapEdge;
@@ -4645,7 +4668,7 @@ export type StationResolvers<ContextType = any, ParentType extends ResolversPare
 export type SubscriptionResolvers<ContextType = any, ParentType extends ResolversParentTypes['Subscription'] = ResolversParentTypes['Subscription']> = {
   _empty?: SubscriptionResolver<Maybe<ResolversTypes['String']>, "_empty", ParentType, ContextType>;
   activeUsersUpdates?: SubscriptionResolver<ResolversTypes['ActiveUsersPayload'], "activeUsersUpdates", ParentType, ContextType>;
-  newKillmail?: SubscriptionResolver<ResolversTypes['Killmail'], "newKillmail", ParentType, ContextType>;
+  newKillmail?: SubscriptionResolver<ResolversTypes['Killmail'], "newKillmail", ParentType, ContextType, Partial<SubscriptionNewKillmailArgs>>;
   sovereigntyAlert?: SubscriptionResolver<ResolversTypes['SovereigntyAlert'], "sovereigntyAlert", ParentType, ContextType>;
   workerStatusUpdates?: SubscriptionResolver<ResolversTypes['WorkerStatus'], "workerStatusUpdates", ParentType, ContextType>;
 };

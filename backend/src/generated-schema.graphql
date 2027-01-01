@@ -1334,6 +1334,21 @@ enum LeaderboardPeriod {
 }
 
 """
+What a live killmail feed is about. An entity matches as the victim or as any
+of the attackers, a place by where the killmail happened, as in KillmailFilter.
+Every field given must match; with none, every killmail does.
+"""
+input LiveKillmailScope {
+  allianceId: Int
+  characterId: Int
+  constellationId: Int
+  corporationId: Int
+  factionId: Int
+  regionId: Int
+  systemId: Int
+}
+
+"""
 Bounds of the nodes in the scene, in metres. The camera's autofit comes from here.
 """
 type MapBounds {
@@ -2447,9 +2462,10 @@ type Subscription {
 
   """
   Subscribe to new killmails as they are added to the database
-  Emits a new event whenever a killmail is saved
+  Emits a new event whenever a killmail is saved; with a scope, only when the
+  killmail is inside it
   """
-  newKillmail: Killmail!
+  newKillmail(scope: LiveKillmailScope): Killmail!
 
   """Live sovereignty alerts (new/ended campaigns, territory changes)."""
   sovereigntyAlert: SovereigntyAlert!
