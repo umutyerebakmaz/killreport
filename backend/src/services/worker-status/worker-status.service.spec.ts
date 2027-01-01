@@ -173,10 +173,12 @@ describe('subscribeWorkerStatus', () => {
   it('keeps one loop when everyone is replaced during a computation', async () => {
     const release = heldRead();
     const a = service.subscribeWorkerStatus();
+    void a.next();
     await a.return!();
     const b = service.subscribeWorkerStatus();
+    const first = b.next();
     release();
-    await b.next();
+    await first;
     expect(getAllQueueStats).toHaveBeenCalledTimes(1);
     await vi.advanceTimersByTimeAsync(5_000);
     expect(getAllQueueStats).toHaveBeenCalledTimes(2);
@@ -188,10 +190,11 @@ describe('subscribeWorkerStatus', () => {
   it('does not start a round on top of a slow one', async () => {
     const release = heldRead();
     const a = service.subscribeWorkerStatus();
-    await vi.advanceTimersByTimeAsync(20_000);
+    const first = a.next();
+    await vi.advanceTimersByTimeAsync(9_000);
     expect(getAllQueueStats).toHaveBeenCalledTimes(1);
     release();
-    await a.next();
+    await first;
     await vi.advanceTimersByTimeAsync(4_999);
     expect(getAllQueueStats).toHaveBeenCalledTimes(1);
     await vi.advanceTimersByTimeAsync(1);
@@ -208,6 +211,7 @@ describe('subscribeWorkerStatus', () => {
 
   it('gives a slow reader only the newest result', async () => {
     const a = service.subscribeWorkerStatus();
+    await a.next();
     await vi.advanceTimersByTimeAsync(10_000);
     expect(getAllQueueStats).toHaveBeenCalledTimes(3);
     const { value } = await a.next();
@@ -216,6 +220,27 @@ describe('subscribeWorkerStatus', () => {
     void a.next().then(() => (settled = true));
     await flush();
     expect(settled).toBe(false);
+  });
+
+  it('recovers from a round that never finishes', async () => {
+    heldRead();
+    const a = service.subscribeWorkerStatus();
+    const first = a.next();
+    await vi.advanceTimersByTimeAsync(10_000);
+    await expect(service.getWorkerStatus()).resolves.toMatchObject({
+      healthy: true,
+    });
+    await vi.advanceTimersByTimeAsync(5_000);
+    await expect(first).resolves.toMatchObject({ done: false });
+  });
+
+  // Yoga drops the iterator without next() or return() when it refuses the
+  // request (a 406), so creating one must cost nothing.
+  it('does nothing until it is read', async () => {
+    service.subscribeWorkerStatus();
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(getAllQueueStats).not.toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it('gives a new subscriber the fresh result at once', async () => {

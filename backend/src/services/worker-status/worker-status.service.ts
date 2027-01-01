@@ -20,6 +20,13 @@ import { QUEUE_WORKER_NAMES } from './queue-workers';
 const ROUND_MS = 5_000;
 
 /**
+ * A computation that hangs is given up after this long. Everyone waits on the
+ * same one, so without a limit a single stuck read would freeze the page for
+ * every visitor until the API restarts.
+ */
+const COMPUTE_TIMEOUT_MS = 10_000;
+
+/**
  * redisq has no queue, so no consumer count: it runs while its saved stream
  * position keeps moving. In December 2026 killmails were more than 10 minutes
  * apart 15 times, mostly at the 11:00 UTC downtime, and more than 15 minutes
@@ -115,6 +122,27 @@ async function computeStatus(): Promise<WorkerStatusSnapshot> {
   };
 }
 
+/** `computeStatus`, rejecting after `COMPUTE_TIMEOUT_MS`. */
+async function computeWithinLimit(): Promise<WorkerStatusSnapshot> {
+  let limit: NodeJS.Timeout | undefined;
+  try {
+    return await Promise.race([
+      computeStatus(),
+      new Promise<never>((_, reject) => {
+        limit = setTimeout(
+          () =>
+            reject(
+              new Error(`worker status took over ${COMPUTE_TIMEOUT_MS} ms`),
+            ),
+          COMPUTE_TIMEOUT_MS,
+        );
+      }),
+    ]);
+  } finally {
+    clearTimeout(limit);
+  }
+}
+
 let latest: { snapshot: WorkerStatusSnapshot; at: number } | null = null;
 let inFlight: Promise<WorkerStatusSnapshot> | null = null;
 
@@ -124,7 +152,7 @@ function freshSnapshot(): WorkerStatusSnapshot | null {
 
 /** Compute, or join the computation already running. */
 function refresh(): Promise<WorkerStatusSnapshot> {
-  inFlight ??= computeStatus()
+  inFlight ??= computeWithinLimit()
     .then((snapshot) => {
       latest = { snapshot, at: Date.now() };
       return snapshot;
@@ -171,7 +199,9 @@ function ensureLoop(): void {
 
 /**
  * The status now and after every round. The first subscriber starts the loop
- * and the last one to leave stops it.
+ * and the last one to leave stops it. A subscriber counts from its first
+ * `next()`: Yoga can drop an iterator it never read without calling
+ * `return()`, and that one must not keep the loop alive.
  *
  * Not an `async function*`: a generator waiting for the next result runs its
  * cleanup only once that result arrives, so a closed tab would keep the loop
@@ -181,8 +211,9 @@ export function subscribeWorkerStatus(): AsyncIterableIterator<WorkerStatusSnaps
   type Result = IteratorResult<WorkerStatusSnapshot>;
   const DONE: Result = { done: true, value: undefined };
 
-  let pending: WorkerStatusSnapshot | null = freshSnapshot();
+  let pending: WorkerStatusSnapshot | null = null;
   let waiting: Array<(result: Result) => void> = [];
+  let started = false;
   let closed = false;
 
   const deliver = (snapshot: WorkerStatusSnapshot) => {
@@ -204,8 +235,12 @@ export function subscribeWorkerStatus(): AsyncIterableIterator<WorkerStatusSnaps
     waiting = [];
   };
 
-  subscribers.add(deliver);
-  ensureLoop();
+  const start = () => {
+    started = true;
+    pending = freshSnapshot();
+    subscribers.add(deliver);
+    ensureLoop();
+  };
 
   return {
     [Symbol.asyncIterator]() {
@@ -213,6 +248,7 @@ export function subscribeWorkerStatus(): AsyncIterableIterator<WorkerStatusSnaps
     },
     next() {
       if (closed) return Promise.resolve(DONE);
+      if (!started) start();
       if (pending) {
         const value = pending;
         pending = null;
