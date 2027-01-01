@@ -1,6 +1,7 @@
 'use client';
 
 import Loader from '@/components/Loader';
+import RollingNumber from '@/components/RollingNumber/RollingNumber';
 import Tooltip from '@/components/Tooltip/Tooltip';
 import { formatISK } from '@/utils/formatISK';
 import {
@@ -27,7 +28,7 @@ function DayIsk({
   return (
     <Tooltip content={label} position="top">
       <span className={`cursor-help tabular-nums ${className}`}>
-        {formatISK(value)}
+        <RollingNumber value={value} format={formatISK} />
         <span className="sr-only"> {label}</span>
       </span>
     </Tooltip>
@@ -49,7 +50,7 @@ function DayBalance({ value }: { value: number }) {
             on the same line as the ones beside it. */}
         <Icon aria-hidden className="self-center size-4 shrink-0" />
         {up ? '+' : '−'}
-        {formatISK(Math.abs(value))}
+        <RollingNumber value={Math.abs(value)} format={formatISK} />
         <span className="sr-only"> ISK balance</span>
       </span>
     </Tooltip>
@@ -108,8 +109,8 @@ export default function KillmailsTable({
             {/* Date Header: one text size throughout, set here. */}
             <h2 className="flex items-baseline gap-2 text-sm font-medium">
               <span className="text-gray-200">{date}</span>
-              <span className="font-normal text-ink-muted">
-                ({dayCount.toLocaleString('en-US')}{' '}
+              <span className="font-normal tabular-nums text-ink-muted">
+                (<RollingNumber value={dayCount} />{' '}
                 {dayCount === 1 ? 'killmail' : 'killmails'})
               </span>
               {/* Only from the day's own total: the sum of this page's rows
@@ -132,8 +133,8 @@ export default function KillmailsTable({
                 <DayBalance value={day.iskDestroyed - day.iskLost} />
               )}
               {index === 0 && totalCount !== undefined && totalCount > 0 && (
-                <span className="ml-auto font-normal text-ink-muted">
-                  Total: {totalCount.toLocaleString('en-US')} killmails
+                <span className="ml-auto font-normal tabular-nums text-ink-muted">
+                  Total: <RollingNumber value={totalCount} /> killmails
                 </span>
               )}
             </h2>

@@ -209,7 +209,7 @@ function StatCard({
     <div className="p-4 border border-white/5 bg-surface-inset" title={title}>
       <div className="text-sm font-medium text-ink-muted">{label}</div>
       <div
-        className={`mt-1 text-2xl font-bold ${danger ? 'text-danger' : 'text-white'}`}
+        className={`mt-1 text-2xl font-bold tabular-nums ${danger ? 'text-danger' : 'text-white'}`}
       >
         <RollingNumber value={value} />
       </div>

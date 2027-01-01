@@ -1,5 +1,6 @@
 'use client';
 
+import RollingNumber from '@/components/RollingNumber/RollingNumber';
 import { Loader } from '@/components/Loader/Loader';
 import RegionMap from '@/components/RegionMap/RegionMap';
 import Card from '@/components/ui/Card';
@@ -82,7 +83,7 @@ export default function TopRegionsCard({
                     </Link>
                   </Tooltip>
                   <span className="text-base font-medium text-ink-muted tabular-nums whitespace-nowrap shrink-0">
-                    {region.killCount}
+                    <RollingNumber value={region.killCount} />
                   </span>
                 </div>
               </div>

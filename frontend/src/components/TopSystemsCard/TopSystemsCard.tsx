@@ -1,5 +1,6 @@
 'use client';
 
+import RollingNumber from '@/components/RollingNumber/RollingNumber';
 import { Loader } from '@/components/Loader/Loader';
 import SecurityStatus from '@/components/SecurityStatus/SecurityStatus';
 import SolarSystemMap from '@/components/SolarSystemMap/SolarSystemMap';
@@ -96,7 +97,7 @@ export default function TopSystemsCard({
                   </div>
 
                   <span className="text-base font-medium text-ink-muted tabular-nums whitespace-nowrap shrink-0">
-                    {system.killCount}
+                    <RollingNumber value={system.killCount} />
                   </span>
                 </div>
               </div>
