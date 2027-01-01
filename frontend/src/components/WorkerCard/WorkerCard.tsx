@@ -80,10 +80,10 @@ function Metric({
   children: ReactNode;
 }) {
   return (
-    <div className="flex flex-col-reverse flex-1 px-4 py-3">
+    <div className="flex-1 px-4 py-3">
       <dt className="text-xs text-ink-muted">{label}</dt>
       <dd
-        className={`text-lg font-medium tabular-nums ${dim ? 'text-ink-faint' : 'text-white'}`}
+        className={`mt-1 text-lg font-medium tabular-nums ${dim ? 'text-ink-faint' : 'text-white'}`}
       >
         {children}
       </dd>
