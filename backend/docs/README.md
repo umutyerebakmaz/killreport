@@ -70,6 +70,7 @@ the containing file, and run `yarn docs:check-links` from the repository root.
 ## Operations
 
 - [systemd](ops/systemd.md) — process management and scheduling (services and timers)
+- [dekit guide](guides/en/dekit.md) ([Türkçe](guides/tr/dekit.md)) — running the API, frontend and workers locally
 - [Daily Workflows](ops/daily.md) — daily backend workflows
 - [Performance Improvements](ops/performance-improvements.md) — killmail query performance
 - [SDE Schematic Map Import](ops/sde-map-2d.md) — the 2D layout `/map` opens on, and the caches to clear after it
