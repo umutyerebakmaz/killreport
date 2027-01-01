@@ -1250,6 +1250,21 @@ export enum LeaderboardPeriod {
   Week = 'WEEK'
 }
 
+/**
+ * What a live killmail feed is about. An entity matches as the victim or as any
+ * of the attackers, a place by where the killmail happened, as in KillmailFilter.
+ * Every field given must match; with none, every killmail does.
+ */
+export type LiveKillmailScope = {
+  allianceId?: InputMaybe<Scalars['Int']['input']>;
+  characterId?: InputMaybe<Scalars['Int']['input']>;
+  constellationId?: InputMaybe<Scalars['Int']['input']>;
+  corporationId?: InputMaybe<Scalars['Int']['input']>;
+  factionId?: InputMaybe<Scalars['Int']['input']>;
+  regionId?: InputMaybe<Scalars['Int']['input']>;
+  systemId?: InputMaybe<Scalars['Int']['input']>;
+};
+
 /** Bounds of the nodes in the scene, in metres. The camera's autofit comes from here. */
 export type MapBounds = {
   __typename?: 'MapBounds';
@@ -2743,7 +2758,8 @@ export type Subscription = {
   activeUsersUpdates: ActiveUsersPayload;
   /**
    * Subscribe to new killmails as they are added to the database
-   * Emits a new event whenever a killmail is saved
+   * Emits a new event whenever a killmail is saved; with a scope, only when the
+   * killmail is inside it
    */
   newKillmail: Killmail;
   /** Live sovereignty alerts (new/ended campaigns, territory changes). */
@@ -2753,6 +2769,11 @@ export type Subscription = {
    * Emits updates every 5 seconds
    */
   workerStatusUpdates: WorkerStatus;
+};
+
+
+export type SubscriptionNewKillmailArgs = {
+  scope?: InputMaybe<LiveKillmailScope>;
 };
 
 export type SyncMyKillmailsInput = {
@@ -3537,10 +3558,12 @@ export type MostValuableKillmailsQueryVariables = Exact<{
 
 export type MostValuableKillmailsQuery = { __typename?: 'Query', mostValuableKillmails: Array<{ __typename?: 'Killmail', id: string, killmailTime: string, totalValue?: number | null, victim?: { __typename?: 'Victim', character?: { __typename?: 'Character', id: number, name: string } | null, corporation?: { __typename?: 'Corporation', id: number, name: string } | null, alliance?: { __typename?: 'Alliance', id: number, name: string } | null, shipType: { __typename?: 'Type', id: number, name: string, metaGroupId?: number | null, dogmaAttributes: Array<{ __typename?: 'TypeDogmaAttribute', attribute_id: number, value: number }> } } | null, solarSystem: { __typename?: 'SolarSystem', id: number, name: string, securityStatus?: number | null, constellation?: { __typename?: 'Constellation', id: number, region?: { __typename?: 'Region', id: number, name: string } | null } | null }, finalBlow?: { __typename?: 'Attacker', character?: { __typename?: 'Character', id: number, name: string } | null, corporation?: { __typename?: 'Corporation', id: number, name: string } | null, alliance?: { __typename?: 'Alliance', id: number, name: string } | null } | null }> };
 
-export type NewKillmailSubscriptionVariables = Exact<{ [key: string]: never; }>;
+export type NewKillmailSubscriptionVariables = Exact<{
+  scope?: InputMaybe<LiveKillmailScope>;
+}>;
 
 
-export type NewKillmailSubscription = { __typename?: 'Subscription', newKillmail: { __typename?: 'Killmail', id: string, killmailTime: string, totalValue?: number | null, attackerCount: number, solo: boolean, npc: boolean, isWarRelated: boolean, solarSystem: { __typename?: 'SolarSystem', id: number, name: string, securityStatus?: number | null, constellation?: { __typename?: 'Constellation', id: number, name: string, region?: { __typename?: 'Region', id: number, name: string } | null } | null }, victim?: { __typename?: 'Victim', damageTaken: number, character?: { __typename?: 'Character', id: number, name: string } | null, corporation?: { __typename?: 'Corporation', id: number, name: string } | null, alliance?: { __typename?: 'Alliance', id: number, name: string } | null, shipType: { __typename?: 'Type', id: number, name: string, metaGroupId?: number | null, group?: { __typename?: 'ItemGroup', name: string } | null, dogmaAttributes: Array<{ __typename?: 'TypeDogmaAttribute', attribute_id: number, value: number }> } } | null, finalBlow?: { __typename?: 'Attacker', character?: { __typename?: 'Character', id: number, name: string } | null, corporation?: { __typename?: 'Corporation', id: number, name: string } | null, alliance?: { __typename?: 'Alliance', id: number, name: string } | null } | null } };
+export type NewKillmailSubscription = { __typename?: 'Subscription', newKillmail: { __typename?: 'Killmail', id: string, killmailTime: string, totalValue?: number | null, attackerCount: number, solo: boolean, npc: boolean, isWarRelated: boolean, solarSystem: { __typename?: 'SolarSystem', id: number, name: string, securityStatus?: number | null, constellation?: { __typename?: 'Constellation', id: number, name: string, region?: { __typename?: 'Region', id: number, name: string } | null } | null }, victim?: { __typename?: 'Victim', factionId?: number | null, damageTaken: number, character?: { __typename?: 'Character', id: number, name: string } | null, corporation?: { __typename?: 'Corporation', id: number, name: string } | null, alliance?: { __typename?: 'Alliance', id: number, name: string } | null, shipType: { __typename?: 'Type', id: number, name: string, metaGroupId?: number | null, group?: { __typename?: 'ItemGroup', name: string } | null, dogmaAttributes: Array<{ __typename?: 'TypeDogmaAttribute', attribute_id: number, value: number }> } } | null, finalBlow?: { __typename?: 'Attacker', character?: { __typename?: 'Character', id: number, name: string } | null, corporation?: { __typename?: 'Corporation', id: number, name: string } | null, alliance?: { __typename?: 'Alliance', id: number, name: string } | null } | null } };
 
 export type RegionsQueryVariables = Exact<{
   filter?: InputMaybe<RegionFilter>;
@@ -8839,8 +8862,8 @@ export type MostValuableKillmailsLazyQueryHookResult = ReturnType<typeof useMost
 export type MostValuableKillmailsSuspenseQueryHookResult = ReturnType<typeof useMostValuableKillmailsSuspenseQuery>;
 export type MostValuableKillmailsQueryResult = Apollo.QueryResult<MostValuableKillmailsQuery, MostValuableKillmailsQueryVariables>;
 export const NewKillmailDocument = gql`
-    subscription NewKillmail {
-  newKillmail {
+    subscription NewKillmail($scope: LiveKillmailScope) {
+  newKillmail(scope: $scope) {
     id
     killmailTime
     totalValue
@@ -8874,6 +8897,7 @@ export const NewKillmailDocument = gql`
         id
         name
       }
+      factionId
       shipType {
         id
         name
@@ -8918,6 +8942,7 @@ export const NewKillmailDocument = gql`
  * @example
  * const { data, loading, error } = useNewKillmailSubscription({
  *   variables: {
+ *      scope: // value for 'scope'
  *   },
  * });
  */

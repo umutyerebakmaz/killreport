@@ -1,8 +1,10 @@
 import { act, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { flags } = vi.hoisted(() => ({
+const { flags, url, subscription } = vi.hoisted(() => ({
   flags: { current: undefined as unknown },
+  url: { current: '' },
+  subscription: vi.fn<(options: object) => unknown>(() => ({})),
 }));
 
 const character = {
@@ -31,11 +33,12 @@ vi.mock('@/generated/graphql', async (importOriginal) => {
     useCharacterTopShipsQuery: none,
     useCharacterTopShipTargetsQuery: none,
     useKillmailsDateCountsQuery: none,
+    useNewKillmailSubscription: (options: object) => subscription(options),
   };
 });
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn() }),
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => new URLSearchParams(url.current),
 }));
 vi.mock('@/components/Loader/Loader', () => ({ Loader: () => null }));
 vi.mock('@/components/KillmailsTable', () => ({ default: () => null }));
@@ -59,6 +62,7 @@ async function renderPage() {
 describe('character detail page', () => {
   beforeEach(() => {
     flags.current = undefined;
+    url.current = '';
   });
 
   it("shows the pilot's Intel flags", async () => {
@@ -76,6 +80,25 @@ describe('character detail page', () => {
     );
     expect(badges).toEqual(['CYNO', 'TITAN']);
   });
+
+  it('follows the pilot live on the first page of the killmails tab', async () => {
+    await renderPage();
+
+    expect(subscription.mock.lastCall?.[0]).toMatchObject({
+      skip: false,
+      variables: { scope: { characterId: character.id } },
+    });
+  });
+
+  it.each(['tab=bio', 'tab=killmails&page=2'])(
+    'has the live feed off on ?%s',
+    async (query) => {
+      url.current = query;
+      await renderPage();
+
+      expect(subscription.mock.lastCall?.[0]).toMatchObject({ skip: true });
+    },
+  );
 
   it('renders without badges while the flags load', async () => {
     await renderPage();

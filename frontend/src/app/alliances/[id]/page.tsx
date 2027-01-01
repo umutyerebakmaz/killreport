@@ -27,6 +27,7 @@ import {
   useKillmailsDateCountsQuery,
   TrackedEntityType,
 } from '@/generated/graphql';
+import { useLiveKillmails } from '@/hooks/useLiveKillmails';
 import { useTabList } from '@/hooks/useTabList';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -34,7 +35,6 @@ import { use, useCallback, useEffect, useMemo, useState } from 'react';
 import EveImage from '@/components/ui/EveImage';
 import DiscordWebhookButton from '@/components/DiscordWebhook/DiscordWebhookButton';
 import TrackButton from '@/components/Tracker/TrackButton';
-import { dayTotalsOf } from '@/utils/killmailDays';
 
 interface AllianceDetailPageProps {
   params: Promise<{ id: string }>;
@@ -168,24 +168,22 @@ export default function AllianceDetailPage({
     skip: activeTab !== 'growth',
   });
 
-  // Memoize killmails array
-  const killmails = useMemo(
-    () => killmailsData?.killmails.items || [],
-    [killmailsData],
-  );
-
   // Memoize corporations array
   const corporations = useMemo(
     () => corporationsData?.corporations.items || [],
     [corporationsData],
   );
 
-  const dayTotals = useMemo(
-    () => dayTotalsOf(dateCountsData?.killmailsDateCounts),
-    [dateCountsData],
-  );
-
   const pageInfo = killmailsData?.killmails.pageInfo;
+  const { killmails, animatingKillmails, dayTotals, totalCount } =
+    useLiveKillmails({
+      scope: { allianceId: parseInt(id) },
+      live: activeTab === 'killmails' && currentPage === 1,
+      pageSize,
+      fetched: killmailsData?.killmails.items,
+      dateCounts: dateCountsData?.killmailsDateCounts,
+      totalCount: pageInfo?.totalCount,
+    });
   const totalPages = pageInfo?.totalPages || 0;
 
   const corporationsPageInfo = corporationsData?.corporations.pageInfo;
@@ -512,11 +510,12 @@ export default function AllianceDetailPage({
               <div className="lg:col-span-3">
                 <KillmailsTable
                   killmails={killmails}
+                  animatingKillmails={animatingKillmails}
                   loading={killmailsLoading}
                   allianceId={parseInt(id)}
                   dayTotals={dayTotals}
                   showBalance
-                  totalCount={pageInfo?.totalCount}
+                  totalCount={totalCount}
                 />
 
                 {killmails.length > 0 && (

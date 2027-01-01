@@ -25,11 +25,11 @@ import {
   useFactionTopShipTargetsQuery,
   useKillmailsDateCountsQuery,
 } from '@/generated/graphql';
+import { useLiveKillmails } from '@/hooks/useLiveKillmails';
 import { useTabList } from '@/hooks/useTabList';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { use, useCallback, useEffect, useMemo, useState } from 'react';
-import { dayTotalsOf } from '@/utils/killmailDays';
 
 interface FactionDetailPageProps {
   params: Promise<{ id: string }>;
@@ -111,22 +111,21 @@ export default function FactionDetailPage({ params }: FactionDetailPageProps) {
     skip: activeTab !== 'killmails',
   });
 
-  const killmails = useMemo(
-    () => killmailsData?.killmails.items || [],
-    [killmailsData],
-  );
-
   const corporations = useMemo(
     () => corporationsData?.corporations.items || [],
     [corporationsData],
   );
 
-  const dayTotals = useMemo(
-    () => dayTotalsOf(dateCountsData?.killmailsDateCounts),
-    [dateCountsData],
-  );
-
   const pageInfo = killmailsData?.killmails.pageInfo;
+  const { killmails, animatingKillmails, dayTotals, totalCount } =
+    useLiveKillmails({
+      scope: { factionId },
+      live: activeTab === 'killmails' && currentPage === 1,
+      pageSize,
+      fetched: killmailsData?.killmails.items,
+      dateCounts: dateCountsData?.killmailsDateCounts,
+      totalCount: pageInfo?.totalCount,
+    });
   const totalPages = pageInfo?.totalPages || 0;
 
   const corporationsPageInfo = corporationsData?.corporations.pageInfo;
@@ -407,10 +406,11 @@ export default function FactionDetailPage({ params }: FactionDetailPageProps) {
               <div className="lg:col-span-3">
                 <KillmailsTable
                   killmails={killmails}
+                  animatingKillmails={animatingKillmails}
                   loading={killmailsLoading}
                   dayTotals={dayTotals}
                   showBalance
-                  totalCount={pageInfo?.totalCount}
+                  totalCount={totalCount}
                 />
 
                 {killmails.length > 0 && (

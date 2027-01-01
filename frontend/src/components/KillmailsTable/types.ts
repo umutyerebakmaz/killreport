@@ -17,8 +17,8 @@ export type Killmail =
   | NonNullable<CorporationKillmailsQuery['killmails']['items'][number]>
   | NonNullable<AllianceKillmailsQuery['killmails']['items'][number]>
   // The live feed deliberately does not select `attackers` - a fleet fight
-  // carries hundreds of them and the only reader (getKillmailRowStyles entity
-  // highlighting) is never active on the page the subscription runs on.
+  // carries hundreds of them, and the only reader (getKillmailRowStyles entity
+  // highlighting) can tell a live row's side from its victim alone.
   | (NewKillmailSubscription['newKillmail'] & { attackers?: undefined });
 
 export interface KillmailsTableProps {

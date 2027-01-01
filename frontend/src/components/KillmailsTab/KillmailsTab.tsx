@@ -10,8 +10,7 @@ import {
   useKillmailsDateCountsQuery,
   useKillmailsQuery,
 } from '@/generated/graphql';
-import { useMemo } from 'react';
-import { dayTotalsOf } from '@/utils/killmailDays';
+import { useLiveKillmails } from '@/hooks/useLiveKillmails';
 
 /**
  * What the tab is scoped to. These three are the fields KillmailFilter and
@@ -97,17 +96,16 @@ export default function KillmailsTab({
     variables: { filter: scope },
   });
 
-  const killmails = useMemo(
-    () => killmailsData?.killmails.items || [],
-    [killmailsData],
-  );
-
-  const dayTotals = useMemo(
-    () => dayTotalsOf(dateCountsData?.killmailsDateCounts),
-    [dateCountsData],
-  );
-
   const pageInfo = killmailsData?.killmails.pageInfo;
+  const { killmails, animatingKillmails, dayTotals, totalCount } =
+    useLiveKillmails({
+      scope,
+      live: currentPage === 1,
+      pageSize,
+      fetched: killmailsData?.killmails.items,
+      dateCounts: dateCountsData?.killmailsDateCounts,
+      totalCount: pageInfo?.totalCount,
+    });
   const totalPages = pageInfo?.totalPages || 0;
 
   return (
@@ -117,9 +115,10 @@ export default function KillmailsTab({
 
         <KillmailsTable
           killmails={killmails}
+          animatingKillmails={animatingKillmails}
           loading={killmailsLoading}
           dayTotals={dayTotals}
-          totalCount={pageInfo?.totalCount}
+          totalCount={totalCount}
         />
 
         {killmails.length > 0 && (

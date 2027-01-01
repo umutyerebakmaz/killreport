@@ -31,9 +31,13 @@ export function getKillmailRowStyles({
   );
 
   // Check if the entity is among the attackers
+  // A live row carries no attackers. It is only on an entity's page because the
+  // entity is on the killmail, so one it did not lose is one it attacked in.
   // For corporations/alliances: check if ANY attacker belongs to that entity
   // For characters: check if the character is in the attackers list
+  const isLiveRow = km.attackers === undefined;
   const isAttacker = Boolean(
+    (isLiveRow && (characterId || corporationId || allianceId)) ||
     (characterId &&
       km.attackers?.some((a) => a.character?.id === characterId)) ||
     (corporationId &&

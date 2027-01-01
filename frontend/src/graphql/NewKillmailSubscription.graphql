@@ -1,5 +1,5 @@
-subscription NewKillmail {
-  newKillmail {
+subscription NewKillmail($scope: LiveKillmailScope) {
+  newKillmail(scope: $scope) {
     id
     killmailTime
     totalValue
@@ -33,6 +33,7 @@ subscription NewKillmail {
         id
         name
       }
+      factionId
       shipType {
         id
         name

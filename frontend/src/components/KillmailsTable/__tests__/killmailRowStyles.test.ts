@@ -125,6 +125,35 @@ describe('getKillmailRowStyles', () => {
     });
   });
 
+  describe('live rows, which carry no attackers', () => {
+    const live = (victim: object) =>
+      killmail({ victim, attackers: undefined } as Partial<Killmail>);
+
+    it('reads one the entity did not lose as its kill', () => {
+      expect(
+        getKillmailRowStyles({
+          killmail: live({ alliance: { id: 7 } }),
+          allianceId: ALLIANCE,
+        }),
+      ).toMatchObject({ totalValueColor: 'text-green-500' });
+    });
+
+    it('still reads a loss as a loss', () => {
+      expect(
+        getKillmailRowStyles({
+          killmail: live({ alliance: { id: ALLIANCE } }),
+          allianceId: ALLIANCE,
+        }),
+      ).toMatchObject({ totalValueColor: 'text-destroyed' });
+    });
+
+    it('stays neutral on a page about no entity', () => {
+      expect(getKillmailRowStyles({ killmail: live({}) })).toMatchObject({
+        totalValueColor: 'text-isk',
+      });
+    });
+  });
+
   it('prefers the loss when the entity is on both sides of the same kill', () => {
     const km = killmail({
       victim: { character: { id: CHARACTER } },
