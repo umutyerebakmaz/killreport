@@ -2349,10 +2349,6 @@ export type QueueStatus = {
   name: Scalars['String']['output'];
   /** Worker script name (e.g., worker:info:corporations) */
   workerName?: Maybe<Scalars['String']['output']>;
-  /** Process ID of the running worker */
-  workerPid?: Maybe<Scalars['Int']['output']>;
-  /** Is the worker process running (detected via ps aux) */
-  workerRunning: Scalars['Boolean']['output'];
 };
 
 export type Race = {
@@ -2674,11 +2670,11 @@ export type StandaloneWorkerStatus = {
   __typename?: 'StandaloneWorkerStatus';
   /** Description of what this worker does */
   description: Scalars['String']['output'];
+  /** When the worker last made progress (ISO 8601, UTC); null if it never has */
+  lastProgressAt?: Maybe<Scalars['String']['output']>;
   /** Name of the worker */
   name: Scalars['String']['output'];
-  /** Process ID if running */
-  pid?: Maybe<Scalars['Int']['output']>;
-  /** Is the worker currently running */
+  /** Is the worker currently running: it made progress in the last 15 minutes */
   running: Scalars['Boolean']['output'];
 };
 
@@ -4403,8 +4399,6 @@ export type QueueStatusResolvers<ContextType = any, ParentType extends Resolvers
   messageCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   name?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   workerName?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
-  workerPid?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
-  workerRunning?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
 };
 
 export type RaceResolvers<ContextType = any, ParentType extends ResolversParentTypes['Race'] = ResolversParentTypes['Race']> = {
@@ -4596,8 +4590,8 @@ export type SovereigntyStructureInfoResolvers<ContextType = any, ParentType exte
 
 export type StandaloneWorkerStatusResolvers<ContextType = any, ParentType extends ResolversParentTypes['StandaloneWorkerStatus'] = ResolversParentTypes['StandaloneWorkerStatus']> = {
   description?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  lastProgressAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   name?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
-  pid?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   running?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
 };
 

@@ -85,9 +85,11 @@ async function getMonitoringChannel(): Promise<amqp.Channel | null> {
 
     // Create new connection if needed
     lastConnectionAttempt = now;
-    const conn = (await amqp.connect(
-      config.rabbitmq.url,
-    )) as unknown as amqp.Connection;
+    // The timeout covers a broker that accepts the connection but never
+    // answers; without it every monitoring round would leave a socket hanging.
+    const conn = (await amqp.connect(config.rabbitmq.url, {
+      timeout: 5000,
+    })) as unknown as amqp.Connection;
     monitoringConnection = conn;
 
     conn.on('error', () => {

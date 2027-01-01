@@ -112,7 +112,7 @@ SELECT COUNT(*) FROM characters;
 ```
 
 Queue depth through the API:
-`query { workerStatus { queueName messageCount consumerCount } }`.
+`query { workerStatus { queues { name messageCount consumerCount } } }`.
 
 ## Schedule
 

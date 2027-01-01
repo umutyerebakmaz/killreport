@@ -271,9 +271,11 @@ not exceed it.
 ```graphql
 query {
   workerStatus {
-    queueName
-    messageCount
-    consumerCount
+    queues {
+      name
+      messageCount
+      consumerCount
+    }
   }
 }
 ```

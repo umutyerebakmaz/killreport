@@ -2,6 +2,7 @@
 
 import Loader from '@/components/Loader';
 import { useWorkerStatusSubscriptionSubscription } from '@/generated/graphql';
+import { formatTimeAgo } from '@/utils/date';
 import { groupQueues } from '@/utils/queueGroups';
 
 interface QueueInfo {
@@ -10,8 +11,6 @@ interface QueueInfo {
   consumerCount: number;
   active: boolean;
   health: 'OK' | 'STALLED';
-  workerRunning: boolean;
-  workerPid?: number | null;
   workerName?: string | null;
 }
 
@@ -237,7 +236,7 @@ function StandaloneWorkerSection({ workers }: any) {
               <th className="text-left th-cell">Status</th>
               <th className="text-left th-cell">Worker Name</th>
               <th className="text-left th-cell">Description</th>
-              <th className="text-center th-cell">Process ID</th>
+              <th className="text-center th-cell">Last progress</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-white/10">
@@ -270,13 +269,11 @@ function StandaloneWorkerSection({ workers }: any) {
                   </span>
                 </td>
                 <td className="px-2 py-4 text-center md:px-4">
-                  {worker.pid ? (
-                    <span className="font-mono text-xs font-medium text-success md:text-sm">
-                      {worker.pid}
-                    </span>
-                  ) : (
-                    <span className="text-xs text-ink-faint md:text-sm">-</span>
-                  )}
+                  <span className="text-xs text-ink-muted md:text-sm">
+                    {worker.lastProgressAt
+                      ? formatTimeAgo(worker.lastProgressAt, true)
+                      : '-'}
+                  </span>
                 </td>
               </tr>
             ))}
@@ -299,11 +296,9 @@ function QueueSection({ title, subtitle, queues }: any) {
           <thead className="bg-surface-inset">
             <tr>
               <th className="text-left th-cell">Queue Status</th>
-              <th className="text-left th-cell">Worker Process</th>
               <th className="text-left th-cell">Queue Name</th>
               <th className="text-center th-cell">Pending Jobs</th>
               <th className="text-center th-cell">Consumers</th>
-              <th className="text-center th-cell">PID</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-white/5">
@@ -329,33 +324,17 @@ function QueueSection({ title, subtitle, queues }: any) {
                   </div>
                 </td>
                 <td className="px-2 py-4 md:px-4">
-                  <div className="flex items-center gap-2">
-                    <div
-                      className={`w-3 h-3 rounded-full ${
-                        queue.workerRunning ? 'bg-success' : 'bg-ink-faint'
-                      }`}
-                    ></div>
-                    <span
-                      className={`text-xs md:text-sm font-medium ${
-                        queue.workerRunning ? 'text-success' : 'text-ink-faint'
-                      }`}
-                    >
-                      {queue.workerRunning ? 'Running' : 'Stopped'}
-                    </span>
-                  </div>
-                  {queue.workerName && (
-                    <div className="mt-0.5 text-xs font-mono text-ink-faint">
-                      {queue.workerName}
-                    </div>
-                  )}
-                </td>
-                <td className="px-2 py-4 md:px-4">
                   <div className="text-xs font-medium text-gray-300 md:text-sm">
                     {formatQueueName(queue.name)}
                   </div>
                   <div className="mt-0.5 text-xs font-mono text-ink-faint">
                     {queue.name}
                   </div>
+                  {queue.workerName && (
+                    <div className="mt-0.5 text-xs font-mono text-ink-faint">
+                      {queue.workerName}
+                    </div>
+                  )}
                 </td>
                 <td className="px-2 py-4 text-center md:px-4">
                   <span
@@ -393,15 +372,6 @@ function QueueSection({ title, subtitle, queues }: any) {
                   >
                     {queue.consumerCount}
                   </span>
-                </td>
-                <td className="px-2 py-4 text-center md:px-4">
-                  {queue.workerPid ? (
-                    <span className="font-mono text-xs font-medium text-success md:text-sm">
-                      {queue.workerPid}
-                    </span>
-                  ) : (
-                    <span className="text-xs text-ink-faint md:text-sm">-</span>
-                  )}
                 </td>
               </tr>
             ))}

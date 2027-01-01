@@ -186,9 +186,11 @@ Via GraphQL:
 ```graphql
 query {
   workerStatus {
-    queueName
-    messageCount
-    consumerCount
+    queues {
+      name
+      messageCount
+      consumerCount
+    }
   }
 }
 ```

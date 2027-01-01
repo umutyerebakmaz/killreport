@@ -2343,10 +2343,6 @@ export type QueueStatus = {
   name: Scalars['String']['output'];
   /** Worker script name (e.g., worker:info:corporations) */
   workerName?: Maybe<Scalars['String']['output']>;
-  /** Process ID of the running worker */
-  workerPid?: Maybe<Scalars['Int']['output']>;
-  /** Is the worker process running (detected via ps aux) */
-  workerRunning: Scalars['Boolean']['output'];
 };
 
 export type Race = {
@@ -2668,11 +2664,11 @@ export type StandaloneWorkerStatus = {
   __typename?: 'StandaloneWorkerStatus';
   /** Description of what this worker does */
   description: Scalars['String']['output'];
+  /** When the worker last made progress (ISO 8601, UTC); null if it never has */
+  lastProgressAt?: Maybe<Scalars['String']['output']>;
   /** Name of the worker */
   name: Scalars['String']['output'];
-  /** Process ID if running */
-  pid?: Maybe<Scalars['Int']['output']>;
-  /** Is the worker currently running */
+  /** Is the worker currently running: it made progress in the last 15 minutes */
   running: Scalars['Boolean']['output'];
 };
 
@@ -3867,17 +3863,7 @@ export type UntrackMutation = { __typename?: 'Mutation', untrack: boolean };
 export type WorkerStatusSubscriptionSubscriptionVariables = Exact<{ [key: string]: never; }>;
 
 
-export type WorkerStatusSubscriptionSubscription = { __typename?: 'Subscription', workerStatusUpdates: { __typename?: 'WorkerStatus', timestamp: string, healthy: boolean, databaseSizeMB: number, redis?: { __typename?: 'RedisMetrics', connected: boolean, memoryUsage: string, totalKeys: number, connectedClients: number, totalCommandsProcessed: number, commandsPerSecond: number, uptimeInSeconds: number } | null, queues: Array<{ __typename?: 'QueueStatus', name: string, messageCount: number, consumerCount: number, active: boolean, health: QueueHealth, workerRunning: boolean, workerPid?: number | null, workerName?: string | null }>, standaloneWorkers: Array<{ __typename?: 'StandaloneWorkerStatus', name: string, running: boolean, pid?: number | null, description: string }> } };
-
-export type WorkerStatusUpdatesSubscriptionVariables = Exact<{ [key: string]: never; }>;
-
-
-export type WorkerStatusUpdatesSubscription = { __typename?: 'Subscription', workerStatusUpdates: { __typename?: 'WorkerStatus', timestamp: string, healthy: boolean, databaseSizeMB: number, redis?: { __typename?: 'RedisMetrics', memoryUsage: string, totalKeys: number, connectedClients: number, uptimeInSeconds: number } | null, queues: Array<{ __typename?: 'QueueStatus', name: string, messageCount: number, consumerCount: number, active: boolean, health: QueueHealth }> } };
-
-export type WorkerStatusQueryVariables = Exact<{ [key: string]: never; }>;
-
-
-export type WorkerStatusQuery = { __typename?: 'Query', workerStatus: { __typename?: 'WorkerStatus', timestamp: string, healthy: boolean, queues: Array<{ __typename?: 'QueueStatus', name: string, messageCount: number, consumerCount: number, active: boolean, health: QueueHealth }> } };
+export type WorkerStatusSubscriptionSubscription = { __typename?: 'Subscription', workerStatusUpdates: { __typename?: 'WorkerStatus', timestamp: string, healthy: boolean, databaseSizeMB: number, redis?: { __typename?: 'RedisMetrics', connected: boolean, memoryUsage: string, totalKeys: number, connectedClients: number, totalCommandsProcessed: number, commandsPerSecond: number, uptimeInSeconds: number } | null, queues: Array<{ __typename?: 'QueueStatus', name: string, messageCount: number, consumerCount: number, active: boolean, health: QueueHealth, workerName?: string | null }>, standaloneWorkers: Array<{ __typename?: 'StandaloneWorkerStatus', name: string, running: boolean, lastProgressAt?: string | null, description: string }> } };
 
 export const BattleReportTeamUnitFieldsFragmentDoc = gql`
     fragment BattleReportTeamUnitFields on BattleReportTeamUnit {
@@ -11533,14 +11519,12 @@ export const WorkerStatusSubscriptionDocument = gql`
       consumerCount
       active
       health
-      workerRunning
-      workerPid
       workerName
     }
     standaloneWorkers {
       name
       running
-      pid
+      lastProgressAt
       description
     }
   }
@@ -11568,97 +11552,3 @@ export function useWorkerStatusSubscriptionSubscription(baseOptions?: Apollo.Sub
       }
 export type WorkerStatusSubscriptionSubscriptionHookResult = ReturnType<typeof useWorkerStatusSubscriptionSubscription>;
 export type WorkerStatusSubscriptionSubscriptionResult = Apollo.SubscriptionResult<WorkerStatusSubscriptionSubscription>;
-export const WorkerStatusUpdatesDocument = gql`
-    subscription WorkerStatusUpdates {
-  workerStatusUpdates {
-    timestamp
-    healthy
-    databaseSizeMB
-    redis {
-      memoryUsage
-      totalKeys
-      connectedClients
-      uptimeInSeconds
-    }
-    queues {
-      name
-      messageCount
-      consumerCount
-      active
-      health
-    }
-  }
-}
-    `;
-
-/**
- * __useWorkerStatusUpdatesSubscription__
- *
- * To run a query within a React component, call `useWorkerStatusUpdatesSubscription` and pass it any options that fit your needs.
- * When your component renders, `useWorkerStatusUpdatesSubscription` returns an object from Apollo Client that contains loading, error, and data properties
- * you can use to render your UI.
- *
- * @param baseOptions options that will be passed into the subscription, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
- *
- * @example
- * const { data, loading, error } = useWorkerStatusUpdatesSubscription({
- *   variables: {
- *   },
- * });
- */
-export function useWorkerStatusUpdatesSubscription(baseOptions?: Apollo.SubscriptionHookOptions<WorkerStatusUpdatesSubscription, WorkerStatusUpdatesSubscriptionVariables>) {
-        const options = {...defaultOptions, ...baseOptions}
-        return Apollo.useSubscription<WorkerStatusUpdatesSubscription, WorkerStatusUpdatesSubscriptionVariables>(WorkerStatusUpdatesDocument, options);
-      }
-export type WorkerStatusUpdatesSubscriptionHookResult = ReturnType<typeof useWorkerStatusUpdatesSubscription>;
-export type WorkerStatusUpdatesSubscriptionResult = Apollo.SubscriptionResult<WorkerStatusUpdatesSubscription>;
-export const WorkerStatusDocument = gql`
-    query WorkerStatus {
-  workerStatus {
-    timestamp
-    healthy
-    queues {
-      name
-      messageCount
-      consumerCount
-      active
-      health
-    }
-  }
-}
-    `;
-
-/**
- * __useWorkerStatusQuery__
- *
- * To run a query within a React component, call `useWorkerStatusQuery` and pass it any options that fit your needs.
- * When your component renders, `useWorkerStatusQuery` returns an object from Apollo Client that contains loading, error, and data properties
- * you can use to render your UI.
- *
- * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
- *
- * @example
- * const { data, loading, error } = useWorkerStatusQuery({
- *   variables: {
- *   },
- * });
- */
-export function useWorkerStatusQuery(baseOptions?: Apollo.QueryHookOptions<WorkerStatusQuery, WorkerStatusQueryVariables>) {
-        const options = {...defaultOptions, ...baseOptions}
-        return Apollo.useQuery<WorkerStatusQuery, WorkerStatusQueryVariables>(WorkerStatusDocument, options);
-      }
-export function useWorkerStatusLazyQuery(baseOptions?: Apollo.LazyQueryHookOptions<WorkerStatusQuery, WorkerStatusQueryVariables>) {
-          const options = {...defaultOptions, ...baseOptions}
-          return Apollo.useLazyQuery<WorkerStatusQuery, WorkerStatusQueryVariables>(WorkerStatusDocument, options);
-        }
-// @ts-ignore
-export function useWorkerStatusSuspenseQuery(baseOptions?: Apollo.SuspenseQueryHookOptions<WorkerStatusQuery, WorkerStatusQueryVariables>): Apollo.UseSuspenseQueryResult<WorkerStatusQuery, WorkerStatusQueryVariables>;
-export function useWorkerStatusSuspenseQuery(baseOptions?: Apollo.SkipToken | Apollo.SuspenseQueryHookOptions<WorkerStatusQuery, WorkerStatusQueryVariables>): Apollo.UseSuspenseQueryResult<WorkerStatusQuery | undefined, WorkerStatusQueryVariables>;
-export function useWorkerStatusSuspenseQuery(baseOptions?: Apollo.SkipToken | Apollo.SuspenseQueryHookOptions<WorkerStatusQuery, WorkerStatusQueryVariables>) {
-          const options = baseOptions === Apollo.skipToken ? baseOptions : {...defaultOptions, ...baseOptions}
-          return Apollo.useSuspenseQuery<WorkerStatusQuery, WorkerStatusQueryVariables>(WorkerStatusDocument, options);
-        }
-export type WorkerStatusQueryHookResult = ReturnType<typeof useWorkerStatusQuery>;
-export type WorkerStatusLazyQueryHookResult = ReturnType<typeof useWorkerStatusLazyQuery>;
-export type WorkerStatusSuspenseQueryHookResult = ReturnType<typeof useWorkerStatusSuspenseQuery>;
-export type WorkerStatusQueryResult = Apollo.QueryResult<WorkerStatusQuery, WorkerStatusQueryVariables>;

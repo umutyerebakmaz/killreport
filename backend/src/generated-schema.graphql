@@ -2010,12 +2010,6 @@ type QueueStatus {
 
   """Worker script name (e.g., worker:info:corporations)"""
   workerName: String
-
-  """Process ID of the running worker"""
-  workerPid: Int
-
-  """Is the worker process running (detected via ps aux)"""
-  workerRunning: Boolean!
 }
 
 type Race {
@@ -2361,13 +2355,17 @@ type StandaloneWorkerStatus {
   """Description of what this worker does"""
   description: String!
 
+  """
+  When the worker last made progress (ISO 8601, UTC); null if it never has
+  """
+  lastProgressAt: String
+
   """Name of the worker"""
   name: String!
 
-  """Process ID if running"""
-  pid: Int
-
-  """Is the worker currently running"""
+  """
+  Is the worker currently running: it made progress in the last 15 minutes
+  """
   running: Boolean!
 }
 

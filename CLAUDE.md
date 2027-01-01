@@ -211,7 +211,7 @@ Other debugging entry points:
 ```bash
 cd backend && yarn prisma:studio            # data browser on :5555
 # worker queue depths, through the API:
-#   query { workerStatus { queueName messageCount consumerCount } }
+#   query { workerStatus { queues { name messageCount consumerCount } } }
 ```
 
 ### Running a second checkout alongside this one

@@ -85,9 +85,11 @@ run-by-hand `killreport-queue-backfill-values`, which queues every killmail (see
 ```graphql
 query {
   workerStatus {
-    queueName
-    messageCount
-    consumerCount
+    queues {
+      name
+      messageCount
+      consumerCount
+    }
   }
 }
 ```
