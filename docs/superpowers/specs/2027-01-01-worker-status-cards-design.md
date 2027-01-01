@@ -45,6 +45,10 @@ karedir.
 - **redisq:** aynı kart, sayıların yerinde "Last progress". Durumu `Running`
   (yeşil) veya `Stopped` (kırmızı).
 
+**Değişen rakamlar:** yalnız değişen haneler 200 ms `ease-out` ile kayar; sayı
+artınca yeni hane alttan, azalınca üstten gelir. İlk açılışta ve azaltılmış
+harekette animasyon yoktur. Özetteki kutular da aynısını kullanır.
+
 ## Sayfa
 
 Yukarıdan aşağıya:

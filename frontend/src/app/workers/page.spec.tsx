@@ -28,7 +28,8 @@ const queue = (name: string, messageCount: number, consumerCount: number) => ({
 
 /** The value shown with a label, in a stat box or on a card. */
 const valueOf = (root: HTMLElement, label: string) =>
-  within(root).getByText(label).parentElement!.textContent!.replace(label, '');
+  within(root).getByText(label).parentElement!.querySelector('.sr-only')!
+    .textContent;
 
 function show(queues: ReturnType<typeof queue>[], redis: unknown = null) {
   result.data = {

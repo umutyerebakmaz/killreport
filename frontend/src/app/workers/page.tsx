@@ -1,6 +1,7 @@
 'use client';
 
 import Loader from '@/components/Loader';
+import RollingNumber from '@/components/RollingNumber/RollingNumber';
 import WorkerCard from '@/components/WorkerCard/WorkerCard';
 import { useWorkerStatusSubscriptionSubscription } from '@/generated/graphql';
 import {
@@ -210,7 +211,7 @@ function StatCard({
       <div
         className={`mt-1 text-2xl font-bold ${danger ? 'text-danger' : 'text-white'}`}
       >
-        {typeof value === 'string' ? value : value.toLocaleString('en-US')}
+        <RollingNumber value={value} />
       </div>
     </div>
   );

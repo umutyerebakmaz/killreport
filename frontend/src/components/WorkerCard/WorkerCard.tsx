@@ -1,3 +1,4 @@
+import RollingNumber from '@/components/RollingNumber/RollingNumber';
 import Tooltip from '@/components/Tooltip/Tooltip';
 import { formatTimeAgo } from '@/utils/date';
 import type { WorkerCardData, WorkerState } from '@/utils/workerCards';
@@ -50,10 +51,10 @@ export default function WorkerCard({ card }: { card: WorkerCardData }) {
         ) : (
           <>
             <Metric label="Pending" dim={off}>
-              {card.messageCount.toLocaleString('en-US')}
+              <RollingNumber value={card.messageCount} />
             </Metric>
             <Metric label="Consumers" dim={off}>
-              {card.consumerCount}
+              <RollingNumber value={card.consumerCount} />
             </Metric>
           </>
         )}
