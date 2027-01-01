@@ -18,14 +18,12 @@ subscription WorkerStatusSubscription {
       consumerCount
       active
       health
-      workerRunning
-      workerPid
       workerName
     }
     standaloneWorkers {
       name
       running
-      pid
+      lastProgressAt
       description
     }
   }
