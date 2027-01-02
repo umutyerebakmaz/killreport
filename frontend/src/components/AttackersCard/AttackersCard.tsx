@@ -1,14 +1,11 @@
 import AttackerRow from '@/components/AttackersCard/AttackerRow';
 import { KillmailQuery } from '@/generated/graphql';
-import {
-  ChevronDownIcon,
-  ChevronRightIcon,
-  ChevronUpIcon,
-} from '@heroicons/react/24/outline';
+import { ChevronDownIcon, ChevronUpIcon } from '@heroicons/react/24/outline';
 import Link from 'next/link';
 import { useState } from 'react';
 import EveImage from '../ui/EveImage';
 import AttackerBadge from '../ui/AttackerBadge';
+import Collapse from '../ui/Collapse';
 
 interface AttackersCardProps {
   attackers: NonNullable<KillmailQuery['killmail']>['attackers'];
@@ -20,6 +17,10 @@ export default function AttackersCard({
   killmail,
 }: AttackersCardProps) {
   const [showAll, setShowAll] = useState(false);
+  // The rest is rendered from the first opening on, not before: a big fight
+  // would load hundreds of portraits nobody asked for. It then stays, so that
+  // closing has something to slide shut.
+  const [restRendered, setRestRendered] = useState(false);
   const [expandedAlliances, setExpandedAlliances] = useState<Set<number>>(
     new Set(),
   );
@@ -117,10 +118,24 @@ export default function AttackersCard({
     });
   };
 
-  const displayedAttackers = showAll
-    ? sortedAttackers
-    : sortedAttackers.slice(0, initialCount);
-  const remainingCount = sortedAttackers.length - initialCount;
+  const firstAttackers = sortedAttackers.slice(0, initialCount);
+  const restAttackers = sortedAttackers.slice(initialCount);
+
+  const toggleRest = () => {
+    setRestRendered(true);
+    setShowAll(!showAll);
+  };
+
+  const attackerRow = (attacker: (typeof attackers)[0], index: number) => (
+    <AttackerRow
+      key={index}
+      attacker={attacker}
+      totalDamage={totalDamage}
+      isFinalBlow={attacker.finalBlow}
+      isTopDamage={attacker.damageDone === topDamageAmount}
+      killmail={killmail}
+    />
+  );
 
   return (
     <div>
@@ -137,38 +152,38 @@ export default function AttackersCard({
 
       {/* All Attackers */}
       <div className="flex flex-col divide-y divide-white/5">
-        {displayedAttackers.map((attacker, index) => (
-          <AttackerRow
-            key={index}
-            attacker={attacker}
-            totalDamage={totalDamage}
-            isFinalBlow={attacker.finalBlow}
-            isTopDamage={attacker.damageDone === topDamageAmount}
-            killmail={killmail}
-          />
-        ))}
+        {firstAttackers.map(attackerRow)}
       </div>
 
-      {/* Show More Button */}
-      {remainingCount > 0 && !showAll && (
-        <button
-          onClick={() => setShowAll(true)}
-          className="button button-secondary button-block"
-        >
-          <ChevronDownIcon className="w-5 h-5" />
-          <span>Show other {remainingCount} participants</span>
-        </button>
-      )}
+      {restAttackers.length > 0 && (
+        <>
+          <Collapse open={showAll}>
+            {restRendered && (
+              <div className="flex flex-col border-t divide-y border-white/5 divide-white/5">
+                {restAttackers.map(attackerRow)}
+              </div>
+            )}
+          </Collapse>
 
-      {/* Show Less Button */}
-      {showAll && sortedAttackers.length > initialCount && (
-        <button
-          onClick={() => setShowAll(false)}
-          className="button button-secondary button-block"
-        >
-          <ChevronUpIcon className="w-5 h-5" />
-          <span>Show less</span>
-        </button>
+          <button
+            type="button"
+            aria-expanded={showAll}
+            onClick={toggleRest}
+            className="button button-secondary button-block"
+          >
+            {showAll ? (
+              <>
+                <ChevronUpIcon className="w-5 h-5" />
+                <span>Show less</span>
+              </>
+            ) : (
+              <>
+                <ChevronDownIcon className="w-5 h-5" />
+                <span>Show other {restAttackers.length} participants</span>
+              </>
+            )}
+          </button>
+        </>
       )}
 
       {/* Involved Alliances and Corps */}
@@ -177,7 +192,9 @@ export default function AttackersCard({
           <h3 className="mb-3 text-sm font-medium text-ink-muted">
             Involved Alliances and Corps
           </h3>
-          <div className="divide-y divide-white/5">
+          {/* The ground is here and not on the rows: a bg utility on a
+              .card-row would also win over its hover */}
+          <div className="divide-y divide-white/5 bg-surface">
             {/* Alliances with nested corporations */}
             {allianceArray.map((alliance) => {
               const isExpanded = expandedAlliances.has(alliance.id);
@@ -190,40 +207,52 @@ export default function AttackersCard({
                   {/* Alliance Row */}
                   <div
                     onClick={() => toggleAlliance(alliance.id)}
-                    className="flex items-center gap-2 cursor-pointer card-row bg-surface"
+                    className="flex items-center gap-2 cursor-pointer card-row"
                   >
-                    {isExpanded ? (
-                      <ChevronDownIcon className="w-4 h-4 text-ink-muted" />
-                    ) : (
-                      <ChevronRightIcon className="w-4 h-4 text-ink-muted" />
-                    )}
                     <EveImage
                       kind="alliance"
                       id={alliance.id}
                       name={alliance.name}
                       size={32}
                     />
-                    <Link
-                      href={`/alliances/${alliance.id}`}
-                      className="flex-1 text-base text-gray-100 hover:text-accent-link"
-                      prefetch={false}
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      {alliance.name}
-                    </Link>
+                    {/* The link is only as wide as the name: the space after
+                        it belongs to the row, which opens the list */}
+                    <div className="flex-1 min-w-0">
+                      <Link
+                        href={`/alliances/${alliance.id}`}
+                        className="text-base text-gray-100 hover:text-accent-link"
+                        prefetch={false}
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        {alliance.name}
+                      </Link>
+                    </div>
                     <span className="px-2 py-0.5 text-xs font-medium text-ink-muted">
                       {alliance.totalCount}
                     </span>
+                    {/* No handler of its own: the click reaches the row */}
+                    <button
+                      type="button"
+                      aria-expanded={isExpanded}
+                      aria-label={`Show corporations of ${alliance.name}`}
+                      className="text-ink-muted"
+                    >
+                      <ChevronDownIcon
+                        aria-hidden
+                        className={`size-4 transition-transform duration-300 ease-in-out motion-reduce:transition-none ${isExpanded ? 'rotate-180' : ''}`}
+                      />
+                    </button>
                   </div>
 
-                  {/* Nested Corporations */}
-                  {isExpanded && (
-                    <div className="mt-1 ml-6 space-y-1">
+                  {/* Nested Corporations: no indent, so every logo and name
+                      keeps one left edge */}
+                  <Collapse open={isExpanded}>
+                    <div className="border-t divide-y border-white/5 divide-white/5">
                       {corporationsArray.map((corp) => (
                         <Link
                           key={`corp-${corp.id}`}
                           href={`/corporations/${corp.id}`}
-                          className="flex items-center gap-2 py-1.5 card-row bg-surface"
+                          className="flex items-center gap-2 card-row"
                           prefetch={false}
                         >
                           <EveImage
@@ -235,13 +264,14 @@ export default function AttackersCard({
                           <span className="flex-1 text-base text-gray-100">
                             {corp.name}
                           </span>
-                          <span className="px-1.5 py-0.5 text-xs font-medium text-ink-faint">
+                          <span className="px-2 py-0.5 text-xs font-medium text-ink-faint">
                             {corp.count}
                           </span>
+                          <div className="w-4" /> {/* Under the chevron */}
                         </Link>
                       ))}
                     </div>
-                  )}
+                  </Collapse>
                 </div>
               );
             })}
@@ -251,10 +281,9 @@ export default function AttackersCard({
               <Link
                 key={`independent-corp-${corp.id}`}
                 href={`/corporations/${corp.id}`}
-                className="flex items-center gap-2 card-row bg-surface"
+                className="flex items-center gap-2 card-row"
                 prefetch={false}
               >
-                <div className="w-4" /> {/* Spacer for alignment */}
                 <EveImage
                   kind="corporation"
                   id={corp.id}
@@ -267,6 +296,7 @@ export default function AttackersCard({
                 <span className="px-2 py-0.5 text-xs font-medium text-ink-muted">
                   {corp.count}
                 </span>
+                <div className="w-4" /> {/* Under the chevrons */}
               </Link>
             ))}
           </div>
